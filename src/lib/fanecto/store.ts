@@ -207,7 +207,7 @@ export const useFanecto = createWithEqualityFn<FanectoState & FanectoActions>()(
             ? s.savedIds.filter((id) => id !== propertyId)
             : [...s.savedIds, propertyId],
         })),
-      sendMessage: (conversationId, body) => {
+      sendMessage: (conversationId, body, extras) => {
         const s = get();
         const user = s.currentUser();
         if (!user) return { blocked: true };
@@ -228,10 +228,13 @@ export const useFanecto = createWithEqualityFn<FanectoState & FanectoActions>()(
           }
         }
 
+        const hasContent = Boolean(body.trim()) || Boolean(extras?.attachments?.length) || Boolean(extras?.voiceUrl);
+        if (!hasContent) return { blocked: true };
+
         let warned: string | undefined;
         let circumventionWarnings = conv.circumventionWarnings;
         let restricted: boolean = conv.restricted;
-        if (conv.context === "rental") {
+        if (conv.context === "rental" && body.trim()) {
           const hit = detectCircumvention(body);
           if (hit) {
             warned = hit;
@@ -243,10 +246,14 @@ export const useFanecto = createWithEqualityFn<FanectoState & FanectoActions>()(
           id: nid("m"),
           conversationId,
           senderId: user.id,
-          body,
+          body: body.trim() || (extras?.voiceUrl ? "Voice note" : extras?.attachments?.length ? "Attachment" : ""),
           createdAt: now(),
           flagged: Boolean(warned),
           warning: warned,
+          attachments: extras?.attachments,
+          voiceUrl: extras?.voiceUrl,
+          voiceDurationSec: extras?.voiceDurationSec,
+          status: "sent",
         };
         set({
           messages: [...s.messages, msg],
@@ -257,6 +264,38 @@ export const useFanecto = createWithEqualityFn<FanectoState & FanectoActions>()(
           ),
         });
         return { warned, blocked: restricted && circumventionWarnings >= 3 };
+      },
+      markConversationRead: (conversationId) => {
+        const s = get();
+        const user = s.currentUser();
+        if (!user) return;
+        set({
+          conversations: s.conversations.map((c) =>
+            c.id === conversationId
+              ? {
+                  ...c,
+                  lastReadAt: { ...(c.lastReadAt ?? {}), [user.id]: now() },
+                }
+              : c,
+          ),
+        });
+      },
+      unreadConversationCount: () => {
+        const s = get();
+        const user = s.currentUser();
+        if (!user) return 0;
+        return s.conversations.filter((c) => {
+          if (!c.participantIds.includes(user.id)) return false;
+          const lastRead = c.lastReadAt?.[user.id];
+          const msgs = s.messages.filter((m) => m.conversationId === c.id);
+          if (!msgs.length) return false;
+          const latestOther = msgs
+            .filter((m) => m.senderId !== user.id)
+            .sort((a, b) => b.createdAt.localeCompare(a.createdAt))[0];
+          if (!latestOther) return false;
+          if (!lastRead) return true;
+          return latestOther.createdAt > lastRead;
+        }).length;
       },
       startRentalConversation: (propertyId) => {
         const s = get();
@@ -1386,7 +1425,7 @@ export const useFanecto = createWithEqualityFn<FanectoState & FanectoActions>()(
       resetDemo: () => set({ ...seed(), sessionUserId: get().sessionUserId }),
     }),
     {
-      name: "fanecto-demo-v2",
+      name: "fanecto-demo-v3",
       skipHydration: true,
       partialize: (s) => ({
         sessionUserId: s.sessionUserId,

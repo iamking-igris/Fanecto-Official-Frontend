@@ -1,54 +1,84 @@
-import { Link, useNavigate } from "@tanstack/react-router";
+import { Link, useNavigate, useRouterState } from "@tanstack/react-router";
 import {
   ChevronLeft,
   ClipboardCheck,
-  MoreVertical,
+  FileText,
+  Image as ImageIcon,
+  Info,
+  Mic,
   Paperclip,
+  Pause,
+  Play,
   Search,
   Send,
   ShieldAlert,
+  Square,
+  X,
 } from "lucide-react";
-import { useEffect, useMemo, useRef, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { EmptyState } from "@/components/fanecto/empty-state";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { ScrollArea } from "@/components/ui/scroll-area";
+import {
+  Sheet,
+  SheetContent,
+  SheetHeader,
+  SheetTitle,
+} from "@/components/ui/sheet";
 import { formatDateTime, formatNaira, relativeTime } from "@/lib/fanecto/format";
 import { canAccessRoommateChat } from "@/lib/fanecto/roommate-logic";
 import { useCurrentFanectoUser, useFanecto } from "@/lib/fanecto/store";
+import type { ChatAttachment } from "@/lib/fanecto/types";
+import { isConversationUnread } from "@/lib/fanecto/unread";
 import { cn } from "@/lib/utils";
+
+const MAX_FILE_BYTES = 8 * 1024 * 1024;
+const ALLOWED_MIME_PREFIXES = ["image/", "application/pdf", "text/", "audio/"];
+const ALLOWED_EXT = [".pdf", ".png", ".jpg", ".jpeg", ".gif", ".webp", ".txt", ".doc", ".docx"];
 
 function contextLabel(context: string) {
   switch (context) {
     case "rental":
       return "Property inquiry";
     case "inspection":
-      return "Inspection chat";
+      return "Inspection";
     case "roommate":
-      return "Roommate connection";
+      return "Roommate";
     case "agreement":
       return "Agreement";
     default:
-      return "Conversation";
+      return "Chat";
   }
 }
 
-function contextHint(context: string) {
-  switch (context) {
-    case "rental":
-      return "Keep rent payments on Fanecto. Off-platform payment to avoid the 5% fee may trigger a warning.";
-    case "inspection":
-      return "Contact sharing is allowed after inspection payment succeeds.";
-    case "roommate":
-      return "Contact sharing unlocks after the ₦3,000 connection payment.";
-    default:
-      return "Messages stay inside Fanecto.";
-  }
+function formatBytes(n: number) {
+  if (n < 1024) return `${n} B`;
+  if (n < 1024 * 1024) return `${(n / 1024).toFixed(1)} KB`;
+  return `${(n / (1024 * 1024)).toFixed(1)} MB`;
+}
+
+function attachmentKind(mime: string, name: string): ChatAttachment["kind"] {
+  if (mime.startsWith("image/")) return "image";
+  if (mime.startsWith("audio/")) return "audio";
+  if (mime === "application/pdf" || name.toLowerCase().endsWith(".pdf")) return "document";
+  return "other";
+}
+
+function isAllowedFile(file: File) {
+  if (file.size > MAX_FILE_BYTES) return { ok: false as const, error: "File must be under 8 MB" };
+  const lower = file.name.toLowerCase();
+  const extOk = ALLOWED_EXT.some((e) => lower.endsWith(e));
+  const mimeOk = ALLOWED_MIME_PREFIXES.some((p) => file.type.startsWith(p)) || !file.type;
+  if (!extOk && !mimeOk) return { ok: false as const, error: "Unsupported file type" };
+  return { ok: true as const };
 }
 
 export function Inbox({ initialId }: { initialId?: string }) {
   const user = useCurrentFanectoUser();
   const navigate = useNavigate();
+  const pathname = useRouterState({ select: (s) => s.location.pathname });
+
   const conversations = useFanecto((s) =>
     s.conversations.filter((c) => user && c.participantIds.includes(user.id)),
   );
@@ -56,28 +86,132 @@ export function Inbox({ initialId }: { initialId?: string }) {
   const users = useFanecto((s) => s.users);
   const properties = useFanecto((s) => s.properties);
   const inspections = useFanecto((s) => s.inspections);
-  const sendMessage = useFanecto((s) => s.sendMessage);
+  const roommateListings = useFanecto((s) => s.roommateListings);
   const roommateConnections = useFanecto((s) => s.roommateConnections);
-  const [active, setActive] = useState<string | undefined>(initialId ?? conversations[0]?.id);
+  const sendMessage = useFanecto((s) => s.sendMessage);
+  const markConversationRead = useFanecto((s) => s.markConversationRead);
+  const acceptRoommate = useFanecto((s) => s.acceptRoommateConnection);
+  const declineRoommate = useFanecto((s) => s.declineRoommateConnection);
+
+  /** URL is source of truth when present */
+  const urlId = initialId;
+  const [localActive, setLocalActive] = useState<string | undefined>(undefined);
+  const active = urlId && conversations.some((c) => c.id === urlId) ? urlId : localActive;
+
+  const [mobileChat, setMobileChat] = useState(Boolean(urlId));
+  const [detailsOpen, setDetailsOpen] = useState(false);
   const [draft, setDraft] = useState("");
   const [sending, setSending] = useState(false);
   const [query, setQuery] = useState("");
-  const bottomRef = useRef<HTMLDivElement>(null);
+  const [filter, setFilter] = useState<"all" | "unread" | "rental" | "inspection" | "roommate">("all");
+  const [pendingFiles, setPendingFiles] = useState<ChatAttachment[]>([]);
+  const [fileError, setFileError] = useState<string | null>(null);
+  const [recording, setRecording] = useState(false);
+  const [recordSecs, setRecordSecs] = useState(0);
+  const [voicePreview, setVoicePreview] = useState<{ url: string; duration: number } | null>(null);
+  const [voiceError, setVoiceError] = useState<string | null>(null);
+  const [invalidId, setInvalidId] = useState(false);
 
-  const conv = conversations.find((c) => c.id === active);
+  const bottomRef = useRef<HTMLDivElement>(null);
+  const fileInputRef = useRef<HTMLInputElement>(null);
+  const mediaRecorderRef = useRef<MediaRecorder | null>(null);
+  const chunksRef = useRef<Blob[]>([]);
+  const recordTimerRef = useRef<number | null>(null);
+  const recordStartRef = useRef<number>(0);
+
+  const messagesBase = useMemo(() => {
+    if (!user) return "/messages";
+    if (user.role === "landlord") return "/landlord/messages";
+    if (user.role === "agent") return "/agent/messages";
+    if (user.role === "inspector") return "/inspector/messages";
+    return "/messages";
+  }, [user]);
+
+  const setActiveConversation = useCallback(
+    (id: string | undefined, opts?: { mobile?: boolean }) => {
+      setLocalActive(id);
+      if (opts?.mobile !== undefined) setMobileChat(opts.mobile);
+      else if (id) setMobileChat(true);
+
+      // Clear composer drafts when switching conversations
+      setDraft("");
+      setPendingFiles((prev) => {
+        prev.forEach((a) => a.previewUrl && URL.revokeObjectURL(a.previewUrl));
+        return [];
+      });
+      setFileError(null);
+      if (voicePreview?.url) URL.revokeObjectURL(voicePreview.url);
+      setVoicePreview(null);
+      setVoiceError(null);
+      stopRecordingInternal();
+
+      const base = pathname.split("?")[0] || messagesBase;
+      if (id) {
+        void navigate({ to: base, search: { c: id } as { c: string } });
+      } else {
+        void navigate({ to: base, search: {} as Record<string, never> });
+      }
+    },
+    [navigate, pathname, messagesBase, voicePreview?.url],
+  );
+
+  function stopRecordingInternal() {
+    try {
+      mediaRecorderRef.current?.stop();
+    } catch {
+      /* ignore */
+    }
+    mediaRecorderRef.current = null;
+    if (recordTimerRef.current) {
+      window.clearInterval(recordTimerRef.current);
+      recordTimerRef.current = null;
+    }
+    setRecording(false);
+  }
+
+  // Resolve invalid / missing URL id
+  useEffect(() => {
+    if (!urlId) {
+      setInvalidId(false);
+      if (!localActive && conversations[0]) {
+        setLocalActive(conversations[0].id);
+      }
+      return;
+    }
+    const exists = conversations.some((c) => c.id === urlId);
+    setInvalidId(!exists);
+    if (exists) {
+      setLocalActive(urlId);
+      setMobileChat(true);
+    }
+  }, [urlId, conversations, localActive]);
+
+  useEffect(() => {
+    if (active && !invalidId) markConversationRead(active);
+  }, [active, invalidId, markConversationRead]);
+
+  const conv = active ? conversations.find((c) => c.id === active) : undefined;
 
   const filteredConversations = useMemo(() => {
-    if (!query.trim()) return conversations;
-    const q = query.toLowerCase();
-    return conversations.filter((c) => {
-      const other = users.find((u) => c.participantIds.includes(u.id) && u.id !== user?.id);
-      return (
-        c.title.toLowerCase().includes(q) ||
-        other?.displayName.toLowerCase().includes(q) ||
-        false
-      );
-    });
-  }, [conversations, query, users, user?.id]);
+    let list = conversations;
+    if (filter === "unread" && user) {
+      list = list.filter((c) => isConversationUnread(c, user.id, messages));
+    } else if (filter !== "all") {
+      list = list.filter((c) => c.context === filter);
+    }
+    if (query.trim()) {
+      const q = query.toLowerCase();
+      list = list.filter((c) => {
+        const other = users.find((u) => c.participantIds.includes(u.id) && u.id !== user?.id);
+        return (
+          c.title.toLowerCase().includes(q) ||
+          (other?.displayName.toLowerCase().includes(q) ?? false) ||
+          c.id.toLowerCase().includes(q)
+        );
+      });
+    }
+    return [...list].sort((a, b) => b.updatedAt.localeCompare(a.updatedAt));
+  }, [conversations, query, users, user, filter, messages]);
 
   const thread = useMemo(
     () =>
@@ -87,33 +221,53 @@ export function Inbox({ initialId }: { initialId?: string }) {
     [messages, active],
   );
 
-  const property = conv?.propertyId
-    ? properties.find((p) => p.id === conv.propertyId)
-    : undefined;
+  const other = useMemo(() => {
+    if (!conv || !user) return null;
+    return users.find((u) => conv.participantIds.includes(u.id) && u.id !== user.id) ?? null;
+  }, [conv, users, user]);
+
+  const property = conv?.propertyId ? properties.find((p) => p.id === conv.propertyId) : undefined;
   const inspection = conv?.inspectionId
     ? inspections.find((i) => i.id === conv.inspectionId)
     : undefined;
+  const roommateListing = conv?.roommateListingId
+    ? roommateListings.find((l) => l.id === conv.roommateListingId)
+    : undefined;
+  const roommateConnection =
+    conv?.roommateListingId && user
+      ? roommateConnections.find(
+          (c) =>
+            c.listingId === conv.roommateListingId &&
+            c.paid &&
+            (c.seekerId === user.id || c.creatorId === user.id),
+        )
+      : undefined;
+
   const roommateChatAvailable =
     !user || !conv || conv.context !== "roommate"
       ? true
-      : canAccessRoommateChat(
-          conv.roommateListingId
-            ? roommateConnections.find(
-                (c) =>
-                  c.listingId === conv.roommateListingId &&
-                  c.paid &&
-                  (c.seekerId === user.id || c.creatorId === user.id),
-              )
-            : undefined,
-        );
+      : canAccessRoommateChat(roommateConnection);
+  const inspectionChatLocked =
+    conv?.context === "inspection" && inspection && !inspection.chatUnlocked;
+  const canCompose =
+    Boolean(conv) &&
+    !conv?.restricted &&
+    roommateChatAvailable &&
+    !inspectionChatLocked;
 
   useEffect(() => {
     bottomRef.current?.scrollIntoView({ behavior: "smooth" });
   }, [thread.length, active]);
 
+  // Cleanup object URLs on unmount
   useEffect(() => {
-    if (initialId) setActive(initialId);
-  }, [initialId]);
+    return () => {
+      pendingFiles.forEach((a) => a.previewUrl && URL.revokeObjectURL(a.previewUrl));
+      if (voicePreview?.url) URL.revokeObjectURL(voicePreview.url);
+      stopRecordingInternal();
+    };
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
 
   if (!user) return null;
 
@@ -121,225 +275,383 @@ export function Inbox({ initialId }: { initialId?: string }) {
     return (
       <EmptyState
         title="No conversations yet"
-        body="Open a property and tap Message to start an inquiry. The home stays linked to the chat so you never lose context."
+        body="Open a property and start an inquiry, or connect on a roommate post after paying the connection fee."
       />
     );
   }
 
-  const other = conv ? users.find((u) => conv.participantIds.includes(u.id) && u.id !== user.id) : null;
-  const showThread = Boolean(active);
+  if (invalidId && urlId) {
+    return (
+      <EmptyState
+        title="Conversation not found"
+        body="This link doesn’t match a chat you can access."
+        action={
+          <Button
+            variant="outline"
+            onClick={() => {
+              setInvalidId(false);
+              setActiveConversation(conversations[0]?.id, { mobile: false });
+            }}
+          >
+            Back to inbox
+          </Button>
+        }
+      />
+    );
+  }
 
-  const handleSend = (e: React.FormEvent) => {
-    e.preventDefault();
-    if (!draft.trim() || !active || conv?.restricted || !roommateChatAvailable) return;
+  const chatDeepLink = (cid: string) => `${messagesBase}?c=${cid}`;
+
+  const handleSend = (e?: React.FormEvent) => {
+    e?.preventDefault();
+    if (!active || !canCompose || sending) return;
+    const hasText = Boolean(draft.trim());
+    const hasFiles = pendingFiles.length > 0;
+    const hasVoice = Boolean(voicePreview);
+    if (!hasText && !hasFiles && !hasVoice) return;
+
     setSending(true);
-    sendMessage(active, draft.trim());
-    setDraft("");
-    setTimeout(() => setSending(false), 250);
+    const result = sendMessage(active, draft, {
+      attachments: hasFiles ? pendingFiles : undefined,
+      voiceUrl: voicePreview?.url,
+      voiceDurationSec: voicePreview?.duration,
+    });
+    if (!result.blocked) {
+      setDraft("");
+      setPendingFiles([]);
+      setVoicePreview(null);
+    }
+    setTimeout(() => setSending(false), 200);
   };
 
+  const onPickFiles = (files: FileList | null) => {
+    if (!files?.length) return;
+    setFileError(null);
+    const next: ChatAttachment[] = [];
+    Array.from(files).forEach((file) => {
+      const check = isAllowedFile(file);
+      if (!check.ok) {
+        setFileError(check.error);
+        return;
+      }
+      const url = URL.createObjectURL(file);
+      next.push({
+        id: `att-${Date.now()}-${Math.random().toString(36).slice(2, 7)}`,
+        name: file.name,
+        mimeType: file.type || "application/octet-stream",
+        size: file.size,
+        previewUrl: url,
+        kind: attachmentKind(file.type, file.name),
+      });
+    });
+    if (next.length) setPendingFiles((p) => [...p, ...next]);
+    if (fileInputRef.current) fileInputRef.current.value = "";
+  };
+
+  const removePending = (id: string) => {
+    setPendingFiles((prev) => {
+      const target = prev.find((a) => a.id === id);
+      if (target?.previewUrl) URL.revokeObjectURL(target.previewUrl);
+      return prev.filter((a) => a.id !== id);
+    });
+  };
+
+  const startRecording = async () => {
+    setVoiceError(null);
+    if (!canCompose) return;
+    if (typeof MediaRecorder === "undefined") {
+      setVoiceError("Voice notes aren’t supported in this browser.");
+      return;
+    }
+    try {
+      const stream = await navigator.mediaDevices.getUserMedia({ audio: true });
+      const mr = new MediaRecorder(stream);
+      chunksRef.current = [];
+      mr.ondataavailable = (ev) => {
+        if (ev.data.size) chunksRef.current.push(ev.data);
+      };
+      mr.onstop = () => {
+        stream.getTracks().forEach((t) => t.stop());
+        const blob = new Blob(chunksRef.current, { type: mr.mimeType || "audio/webm" });
+        const url = URL.createObjectURL(blob);
+        const duration = Math.max(1, Math.round((Date.now() - recordStartRef.current) / 1000));
+        setVoicePreview({ url, duration });
+        setRecording(false);
+        if (recordTimerRef.current) {
+          window.clearInterval(recordTimerRef.current);
+          recordTimerRef.current = null;
+        }
+      };
+      mediaRecorderRef.current = mr;
+      recordStartRef.current = Date.now();
+      setRecordSecs(0);
+      recordTimerRef.current = window.setInterval(() => {
+        setRecordSecs(Math.round((Date.now() - recordStartRef.current) / 1000));
+      }, 250);
+      mr.start();
+      setRecording(true);
+    } catch {
+      setVoiceError("Microphone permission denied or unavailable.");
+    }
+  };
+
+  const stopRecording = () => {
+    try {
+      mediaRecorderRef.current?.stop();
+    } catch {
+      /* ignore */
+    }
+  };
+
+  const cancelVoice = () => {
+    stopRecordingInternal();
+    if (voicePreview?.url) URL.revokeObjectURL(voicePreview.url);
+    setVoicePreview(null);
+    setRecordSecs(0);
+  };
+
+  const canSend =
+    canCompose &&
+    !sending &&
+    (Boolean(draft.trim()) || pendingFiles.length > 0 || Boolean(voicePreview));
+
   return (
-    <div className="grid h-[min(72vh,680px)] overflow-hidden rounded-2xl border border-border bg-card shadow-[var(--shadow-border)] lg:grid-cols-[18rem_1fr_16rem]">
-      {/* Conversation list */}
-      <div
+    <div
+      className={cn(
+        "flex overflow-hidden rounded-2xl border border-border bg-card",
+        /* Fill page under app header + mobile bottom nav */
+        "-mx-4 -mt-2 h-[calc(100dvh-4.5rem)] min-h-[24rem] sm:-mx-0 sm:mt-0",
+        "lg:h-[calc(100dvh-5.5rem)]",
+      )}
+    >
+      {/* —— Inbox —— */}
+      <aside
         className={cn(
-          "flex flex-col border-b border-border lg:border-b-0 lg:border-r",
-          showThread && "hidden lg:flex",
+          "flex w-full flex-col border-r border-border md:w-[17.5rem] md:shrink-0 lg:w-72",
+          mobileChat ? "hidden md:flex" : "flex",
         )}
       >
-        <div className="border-b border-border px-3 py-3">
-          <p className="text-sm font-semibold">Messages</p>
-          <p className="text-xs text-muted-foreground">
-            {conversations.length} conversation{conversations.length === 1 ? "" : "s"}
-          </p>
-          <div className="relative mt-2">
+        <div className="shrink-0 space-y-2 border-b border-border px-3 py-3">
+          <div className="flex items-center justify-between">
+            <h1 className="text-sm font-semibold tracking-tight">Inbox</h1>
+            <span className="text-[11px] text-muted-foreground">{conversations.length}</span>
+          </div>
+          <div className="relative">
             <Search className="pointer-events-none absolute left-2.5 top-1/2 size-3.5 -translate-y-1/2 text-muted-foreground" />
             <Input
               value={query}
               onChange={(e) => setQuery(e.target.value)}
-              placeholder="Search people or homes…"
-              className="h-9 pl-8 text-sm"
+              placeholder="Search…"
+              className="h-8 border-0 bg-secondary/70 pl-8 text-sm shadow-none focus-visible:ring-1"
             />
           </div>
+          <div className="flex flex-wrap gap-1">
+            {(["all", "unread", "rental", "inspection", "roommate"] as const).map((f) => (
+              <button
+                key={f}
+                type="button"
+                onClick={() => setFilter(f)}
+                className={cn(
+                  "rounded-md px-2 py-0.5 text-[10px] font-medium uppercase tracking-wide",
+                  filter === f
+                    ? "bg-foreground text-background"
+                    : "bg-secondary text-muted-foreground hover:text-foreground",
+                )}
+              >
+                {f === "rental"
+                  ? "Rentals"
+                  : f === "inspection"
+                    ? "Inspections"
+                    : f === "roommate"
+                      ? "Roommates"
+                      : f}
+              </button>
+            ))}
+          </div>
         </div>
-        <ScrollArea className="flex-1">
-          <ul>
-            {filteredConversations.map((c) => {
-              const o = users.find((u) => c.participantIds.includes(u.id) && u.id !== user.id);
-              const last = messages
-                .filter((m) => m.conversationId === c.id)
-                .sort((a, b) => b.createdAt.localeCompare(a.createdAt))[0];
-              const isActive = c.id === active;
-              const prop = c.propertyId ? properties.find((p) => p.id === c.propertyId) : null;
-              return (
-                <li key={c.id}>
-                  <button
-                    type="button"
-                    onClick={() => setActive(c.id)}
-                    className={cn(
-                      "flex w-full items-start gap-3 px-3 py-3 text-left transition-colors duration-150",
-                      isActive ? "bg-secondary" : "hover:bg-secondary/50",
-                    )}
-                  >
-                    <img
-                      src={o?.avatar}
-                      alt=""
-                      className="mt-0.5 size-10 shrink-0 rounded-full object-cover ring-1 ring-border"
-                    />
-                    <div className="min-w-0 flex-1">
-                      <div className="flex items-baseline justify-between gap-2">
-                        <span className="truncate text-sm font-medium">{o?.displayName ?? "User"}</span>
-                        <span className="shrink-0 text-[11px] text-muted-foreground">
-                          {relativeTime(c.updatedAt)}
-                        </span>
-                      </div>
-                      <p className="mt-0.5 truncate text-[11px] font-medium text-primary/90">
-                        {contextLabel(c.context)}
-                        {prop ? ` · ${prop.area}` : ""}
-                      </p>
-                      {last ? (
-                        <p className="mt-0.5 line-clamp-1 text-xs text-muted-foreground">
-                          {last.senderId === user.id ? "You: " : ""}
-                          {last.body}
-                        </p>
-                      ) : (
-                        <p className="mt-0.5 line-clamp-1 text-xs text-muted-foreground">{c.title}</p>
-                      )}
-                      {c.restricted ? (
-                        <span className="mt-1 inline-flex items-center gap-1 text-[10px] font-medium text-destructive">
-                          <ShieldAlert className="size-3" /> Restricted
-                        </span>
-                      ) : null}
-                    </div>
-                  </button>
-                </li>
-              );
-            })}
-          </ul>
-        </ScrollArea>
-      </div>
 
-      {/* Thread */}
-      <div className={cn("flex min-h-0 flex-col", !showThread && "hidden lg:flex")}>
+        <ScrollArea className="min-h-0 flex-1">
+          {filteredConversations.length === 0 ? (
+            <p className="px-4 py-8 text-center text-sm text-muted-foreground">No matches</p>
+          ) : (
+            <ul>
+              {filteredConversations.map((c) => {
+                const o = users.find((u) => c.participantIds.includes(u.id) && u.id !== user.id);
+                const last = messages
+                  .filter((m) => m.conversationId === c.id)
+                  .sort((a, b) => b.createdAt.localeCompare(a.createdAt))[0];
+                const isActive = c.id === active;
+                const unread = isConversationUnread(c, user.id, messages);
+                return (
+                  <li key={c.id}>
+                    <button
+                      type="button"
+                      data-conversation-id={c.id}
+                      onClick={() => setActiveConversation(c.id, { mobile: true })}
+                      className={cn(
+                        "flex w-full gap-2.5 border-b border-border/60 px-3 py-2.5 text-left transition-colors",
+                        isActive ? "bg-secondary" : "hover:bg-secondary/40",
+                      )}
+                    >
+                      <div className="relative shrink-0">
+                        <img
+                          src={o?.avatar}
+                          alt=""
+                          className="size-9 rounded-full object-cover"
+                        />
+                        {unread ? (
+                          <span className="absolute -right-0.5 -top-0.5 size-2 rounded-full bg-primary ring-2 ring-card" />
+                        ) : null}
+                      </div>
+                      <div className="min-w-0 flex-1">
+                        <div className="flex items-baseline justify-between gap-2">
+                          <span
+                            className={cn(
+                              "truncate text-[13px]",
+                              unread ? "font-semibold" : "font-medium",
+                            )}
+                          >
+                            {o?.displayName ?? "User"}
+                          </span>
+                          <span className="shrink-0 text-[10px] text-muted-foreground">
+                            {relativeTime(c.updatedAt)}
+                          </span>
+                        </div>
+                        <p className="truncate text-[10px] text-muted-foreground">
+                          {contextLabel(c.context)}
+                        </p>
+                        <p
+                          className={cn(
+                            "mt-0.5 line-clamp-1 text-xs",
+                            unread ? "text-foreground" : "text-muted-foreground",
+                          )}
+                        >
+                          {last
+                            ? `${last.senderId === user.id ? "You: " : ""}${last.body}`
+                            : c.title}
+                        </p>
+                      </div>
+                    </button>
+                  </li>
+                );
+              })}
+            </ul>
+          )}
+        </ScrollArea>
+      </aside>
+
+      {/* —— Thread (keyed by conversation id) —— */}
+      <section
+        key={active ?? "none"}
+        className={cn(
+          "flex min-h-0 min-w-0 flex-1 flex-col",
+          !mobileChat ? "hidden md:flex" : "flex",
+        )}
+      >
         {conv && other ? (
           <>
-            <div className="flex items-center gap-2 border-b border-border px-3 py-2.5">
+            <header className="flex shrink-0 items-center gap-2 border-b border-border px-3 py-2.5">
               <button
                 type="button"
-                className="inline-flex size-9 items-center justify-center rounded-full text-muted-foreground transition-colors hover:bg-secondary lg:hidden"
-                onClick={() => setActive(undefined)}
-                aria-label="Back to conversations"
+                className="flex size-8 items-center justify-center rounded-lg hover:bg-secondary md:hidden"
+                onClick={() => {
+                  setMobileChat(false);
+                  void navigate({ to: pathname.split("?")[0] || messagesBase, search: {} as Record<string, never> });
+                }}
+                aria-label="Back to inbox"
               >
                 <ChevronLeft className="size-5" />
               </button>
-              <button
-                type="button"
-                className="flex min-w-0 flex-1 items-center gap-2 text-left"
-                onClick={() => {
-                  /* profile entry point — route to role profile where available */
-                }}
+              <Link
+                to="/people/$id"
+                params={{ id: other.id }}
+                search={{ from: chatDeepLink(conv.id) }}
+                className="flex min-w-0 flex-1 items-center gap-2.5 rounded-lg py-0.5 hover:bg-secondary/50"
               >
                 <img
                   src={other.avatar}
                   alt=""
-                  className="size-9 shrink-0 rounded-full object-cover ring-1 ring-border"
+                  className="size-9 shrink-0 rounded-full object-cover"
                 />
                 <div className="min-w-0">
                   <p className="truncate text-sm font-semibold">{other.displayName}</p>
                   <p className="truncate text-[11px] text-muted-foreground">
-                    {contextLabel(conv.context)} · {other.role}
+                    {contextLabel(conv.context)}
+                    {other.role ? ` · ${other.role}` : ""}
                   </p>
                 </div>
+              </Link>
+              <button
+                type="button"
+                className="flex size-9 shrink-0 items-center justify-center rounded-lg hover:bg-secondary lg:hidden"
+                onClick={() => setDetailsOpen(true)}
+                aria-label="Conversation details"
+              >
+                <Info className="size-4" />
               </button>
-              <Button type="button" size="icon" variant="ghost" className="size-9 shrink-0" aria-label="More">
-                <MoreVertical className="size-4" />
-              </Button>
-            </div>
+            </header>
 
-            <div className="border-b border-border bg-secondary/40 px-4 py-2 text-[11px] leading-relaxed text-muted-foreground">
-              {contextHint(conv.context)}
-              {conv.restricted ? (
-                <span className="mt-1 block font-medium text-destructive">
-                  This thread is restricted after repeated off-platform payment warnings.
-                </span>
-              ) : null}
-            </div>
+            {conv.context === "rental" ? (
+              <p className="shrink-0 border-b border-border bg-secondary/40 px-3 py-1.5 text-[11px] text-muted-foreground">
+                Keep rental payments on Fanecto (5% platform fee).
+              </p>
+            ) : null}
 
-            {/* Mobile property strip */}
-            {property ? (
-              <div className="flex items-center gap-3 border-b border-border bg-card px-3 py-2 lg:hidden">
-                <img src={property.images[0]} alt="" className="size-12 rounded-lg object-cover" />
-                <div className="min-w-0 flex-1">
-                  <p className="truncate text-xs font-medium">{property.title}</p>
-                  <p className="truncate text-[11px] text-muted-foreground">
-                    {property.area} · {formatNaira(property.annualRent)}/yr
-                  </p>
-                </div>
-                <Button asChild size="sm" variant="outline">
-                  <Link to="/properties/$id" params={{ id: property.id }}>
-                    View
-                  </Link>
-                </Button>
+            {conv.restricted ? (
+              <div className="flex items-center gap-2 border-b border-destructive/20 bg-destructive/5 px-3 py-2 text-xs text-destructive">
+                <ShieldAlert className="size-3.5 shrink-0" />
+                This conversation is restricted.
               </div>
             ) : null}
 
-            <ScrollArea className="flex-1">
-              <div className="space-y-3 p-4">
+            <ScrollArea className="min-h-0 flex-1 px-3 py-3">
+              <div className="mx-auto flex max-w-2xl flex-col gap-1.5">
                 {thread.length === 0 ? (
-                  <p className="py-8 text-center text-sm text-muted-foreground">
-                    No messages yet. Ask about availability, viewing times or what is included in the rent.
+                  <p className="py-12 text-center text-sm text-muted-foreground">
+                    No messages yet. Say hello.
                   </p>
                 ) : (
-                  thread.map((m, idx) => {
+                  thread.map((m, i) => {
                     const mine = m.senderId === user.id;
-                    const prev = thread[idx - 1];
-                    const showAvatar = !mine && (!prev || prev.senderId !== m.senderId);
-                    const sender = users.find((u) => u.id === m.senderId);
+                    const prev = thread[i - 1];
+                    const showTime =
+                      !prev ||
+                      new Date(m.createdAt).getTime() - new Date(prev.createdAt).getTime() >
+                        5 * 60 * 1000;
                     return (
                       <div
                         key={m.id}
-                        className={cn("flex items-end gap-2", mine ? "justify-end" : "justify-start")}
+                        className={cn("flex flex-col", mine ? "items-end" : "items-start")}
                       >
-                        {!mine && (
-                          <div className="size-7 shrink-0">
-                            {showAvatar ? (
-                              <img
-                                src={sender?.avatar}
-                                alt=""
-                                className="size-7 rounded-full object-cover ring-1 ring-border"
-                              />
-                            ) : null}
-                          </div>
-                        )}
+                        {showTime ? (
+                          <span className="mb-1 mt-2 text-[10px] text-muted-foreground">
+                            {formatDateTime(m.createdAt)}
+                          </span>
+                        ) : null}
                         <div
                           className={cn(
-                            "max-w-[78%] rounded-2xl px-3.5 py-2 text-sm leading-relaxed shadow-sm",
+                            "max-w-[min(85%,24rem)] space-y-2 rounded-2xl px-3 py-2 text-sm leading-relaxed",
                             mine
                               ? "rounded-br-md bg-primary text-primary-foreground"
                               : "rounded-bl-md bg-secondary text-foreground",
+                            m.flagged && "ring-1 ring-destructive/40",
                           )}
                         >
-                          <p className="whitespace-pre-wrap break-words">{m.body}</p>
-                          <p
-                            className={cn(
-                              "mt-1 text-[10px] tabular-nums",
-                              mine ? "text-primary-foreground/70" : "text-muted-foreground",
-                            )}
-                          >
-                            {formatDateTime(m.createdAt)}
-                          </p>
-                          {m.warning ? (
-                            <p className="mt-2 flex items-start gap-1.5 rounded-lg bg-warning/20 px-2 py-1.5 text-[11px] text-warning">
-                              <ShieldAlert className="mt-0.5 size-3.5 shrink-0" />
-                              <span>
-                                Warning: {m.warning}
-                                {conv.circumventionWarnings
-                                  ? ` (${conv.circumventionWarnings} so far)`
-                                  : ""}
-                              </span>
-                            </p>
+                          {m.voiceUrl ? (
+                            <VoiceBubble url={m.voiceUrl} duration={m.voiceDurationSec ?? 0} mine={mine} />
+                          ) : null}
+                          {m.attachments?.map((a) => (
+                            <AttachmentBubble key={a.id} attachment={a} mine={mine} />
+                          ))}
+                          {m.body && m.body !== "Voice note" && m.body !== "Attachment" ? (
+                            <p>{m.body}</p>
                           ) : null}
                         </div>
+                        {m.warning ? (
+                          <p className="mt-0.5 max-w-[min(85%,24rem)] text-[10px] text-destructive">
+                            {m.warning}
+                          </p>
+                        ) : null}
                       </div>
                     );
                   })
@@ -348,139 +660,458 @@ export function Inbox({ initialId }: { initialId?: string }) {
               </div>
             </ScrollArea>
 
-            <form
-              className="flex items-end gap-2 border-t border-border bg-card p-3"
-              onSubmit={handleSend}
-            >
-              <Button
-                type="button"
-                size="icon"
-                variant="ghost"
-                className="size-10 shrink-0 text-muted-foreground"
-                disabled={conv.restricted}
-                aria-label="Attach"
-              >
-                <Paperclip className="size-4" />
-              </Button>
-              <Input
-                value={draft}
-                onChange={(e) => setDraft(e.target.value)}
-                placeholder={conv.restricted || !roommateChatAvailable ? "This thread is inactive" : "Write a message…"}
-                disabled={conv.restricted || !roommateChatAvailable || sending}
-                className="min-h-10 flex-1 rounded-full border-border bg-secondary/50 px-4"
-                autoComplete="off"
-              />
-              <Button
-                type="submit"
-                size="icon"
-                disabled={conv.restricted || !roommateChatAvailable || !draft.trim() || sending}
-                className="size-10 shrink-0 rounded-full"
-                aria-label="Send"
-              >
-                <Send className="size-4" />
-              </Button>
-            </form>
-          </>
-        ) : (
-          <div className="hidden flex-1 flex-col items-center justify-center gap-2 p-8 text-center lg:flex">
-            <p className="text-sm font-medium">Select a conversation</p>
-            <p className="max-w-xs text-xs text-muted-foreground">
-              Choose a thread. Property inquiries keep the home attached so you can book an inspection or open the
-              listing without searching again.
-            </p>
-          </div>
-        )}
-      </div>
+            {/* Composer */}
+            <div className="shrink-0 border-t border-border bg-card px-3 py-2 pb-[max(0.5rem,env(safe-area-inset-bottom))]">
+              {!canCompose ? (
+                <p className="mb-2 text-xs text-muted-foreground">
+                  {conv.restricted
+                    ? "Messaging unavailable."
+                    : inspectionChatLocked
+                      ? "Pay the inspection fee to unlock this chat."
+                      : "Chat locked for this roommate request."}
+                </p>
+              ) : null}
 
-      {/* Desktop context panel */}
-      <aside className="hidden border-l border-border lg:flex lg:flex-col">
-        {conv && other ? (
-          <>
-            <div className="border-b border-border px-4 py-3">
-              <p className="text-xs font-semibold uppercase tracking-[0.12em] text-muted-foreground">
-                {property ? "Property" : "Details"}
-              </p>
-            </div>
-            <ScrollArea className="flex-1">
-              <div className="space-y-4 p-4">
-                {property ? (
-                  <div className="space-y-3">
-                    <img
-                      src={property.images[0]}
-                      alt=""
-                      className="aspect-[4/3] w-full rounded-xl object-cover"
-                    />
-                    <div>
-                      <p className="font-medium leading-snug">{property.title}</p>
-                      <p className="mt-1 text-sm text-muted-foreground">
-                        {property.area}, {property.city}
-                      </p>
-                      <p className="mt-1 text-sm font-semibold tabular-nums">
-                        {formatNaira(property.annualRent)}
-                        <span className="font-normal text-muted-foreground"> / year</span>
-                      </p>
-                    </div>
-                    <div className="flex flex-col gap-2">
-                      <Button asChild size="sm">
-                        <Link to="/properties/$id" params={{ id: property.id }}>
-                          View property
-                        </Link>
-                      </Button>
-                      {conv.context === "rental" ? (
-                        <Button
-                          size="sm"
-                          variant="outline"
-                          onClick={() => {
-                            void navigate({ to: "/properties/$id", params: { id: property.id } });
-                          }}
-                        >
-                          <ClipboardCheck className="mr-1.5 size-3.5" />
-                          Book inspection
-                        </Button>
-                      ) : null}
-                    </div>
-                  </div>
-                ) : (
-                  <p className="text-sm text-muted-foreground">No property linked to this conversation.</p>
-                )}
+              {pendingFiles.length > 0 ? (
+                <ul className="mb-2 flex flex-wrap gap-2">
+                  {pendingFiles.map((a) => (
+                    <li
+                      key={a.id}
+                      className="flex max-w-full items-center gap-2 rounded-lg border border-border bg-secondary/50 px-2 py-1 text-xs"
+                    >
+                      {a.kind === "image" && a.previewUrl ? (
+                        <img src={a.previewUrl} alt="" className="size-8 rounded object-cover" />
+                      ) : (
+                        <FileText className="size-4 shrink-0" />
+                      )}
+                      <span className="min-w-0 truncate">
+                        {a.name} · {formatBytes(a.size)}
+                      </span>
+                      <button
+                        type="button"
+                        className="shrink-0 rounded p-0.5 hover:bg-secondary"
+                        onClick={() => removePending(a.id)}
+                        aria-label="Remove attachment"
+                      >
+                        <X className="size-3.5" />
+                      </button>
+                    </li>
+                  ))}
+                </ul>
+              ) : null}
 
-                {inspection ? (
-                  <div className="rounded-xl bg-secondary/60 p-3 text-sm">
-                    <p className="text-xs font-semibold uppercase tracking-[0.12em] text-muted-foreground">
-                      Inspection
-                    </p>
-                    <p className="mt-1 font-medium capitalize">{inspection.status.replaceAll("_", " ")}</p>
-                    <p className="mt-1 text-xs text-muted-foreground">
-                      Fee {formatNaira(inspection.fee)} · chat{" "}
-                      {inspection.chatUnlocked ? "unlocked" : "locked until payment"}
-                    </p>
-                    <Button asChild size="sm" variant="outline" className="mt-2 w-full">
-                      <Link to="/inspections">Open inspections</Link>
-                    </Button>
-                  </div>
-                ) : null}
-
-                <div className="rounded-xl border border-border p-3">
-                  <p className="text-xs font-semibold uppercase tracking-[0.12em] text-muted-foreground">
-                    Person
-                  </p>
-                  <div className="mt-2 flex items-center gap-2">
-                    <img src={other.avatar} alt="" className="size-10 rounded-full object-cover" />
-                    <div>
-                      <p className="text-sm font-medium">{other.displayName}</p>
-                      <p className="text-xs capitalize text-muted-foreground">{other.role}</p>
-                    </div>
-                  </div>
+              {recording ? (
+                <div className="mb-2 flex items-center gap-3 rounded-lg bg-destructive/10 px-3 py-2 text-sm">
+                  <span className="size-2 animate-pulse rounded-full bg-destructive" />
+                  Recording {recordSecs}s
+                  <Button type="button" size="sm" variant="outline" onClick={stopRecording}>
+                    <Square className="mr-1 size-3" /> Stop
+                  </Button>
+                  <Button type="button" size="sm" variant="ghost" onClick={cancelVoice}>
+                    Cancel
+                  </Button>
                 </div>
-              </div>
-            </ScrollArea>
+              ) : null}
+
+              {voicePreview && !recording ? (
+                <div className="mb-2 flex items-center gap-2 rounded-lg border border-border bg-secondary/40 px-2 py-1.5">
+                  <VoiceBubble url={voicePreview.url} duration={voicePreview.duration} mine />
+                  <Button type="button" size="sm" variant="ghost" onClick={cancelVoice}>
+                    Discard
+                  </Button>
+                </div>
+              ) : null}
+
+              {fileError ? <p className="mb-1 text-xs text-destructive">{fileError}</p> : null}
+              {voiceError ? <p className="mb-1 text-xs text-destructive">{voiceError}</p> : null}
+
+              <form
+                onSubmit={handleSend}
+                className="flex items-end gap-1.5"
+              >
+                <input
+                  ref={fileInputRef}
+                  type="file"
+                  className="hidden"
+                  multiple
+                  accept="image/*,.pdf,.txt,.doc,.docx,audio/*"
+                  onChange={(e) => onPickFiles(e.target.files)}
+                />
+                <Button
+                  type="button"
+                  size="icon"
+                  variant="ghost"
+                  className="size-10 shrink-0"
+                  disabled={!canCompose}
+                  onClick={() => fileInputRef.current?.click()}
+                  aria-label="Attach file"
+                >
+                  <Paperclip className="size-4" />
+                </Button>
+                <textarea
+                  value={draft}
+                  onChange={(e) => setDraft(e.target.value)}
+                  onKeyDown={(e) => {
+                    if (e.key === "Enter" && !e.shiftKey) {
+                      e.preventDefault();
+                      handleSend();
+                    }
+                  }}
+                  rows={1}
+                  placeholder={canCompose ? "Write a message…" : "Messaging unavailable"}
+                  disabled={!canCompose || sending}
+                  className="max-h-28 min-h-10 flex-1 resize-none rounded-xl border-0 bg-secondary/60 px-3 py-2.5 text-sm shadow-none outline-none focus-visible:ring-1 focus-visible:ring-ring"
+                />
+                <Button
+                  type="button"
+                  size="icon"
+                  variant="ghost"
+                  className="size-10 shrink-0"
+                  disabled={!canCompose || recording}
+                  onClick={() => (recording ? stopRecording() : startRecording())}
+                  aria-label={recording ? "Stop recording" : "Record voice note"}
+                >
+                  <Mic className={cn("size-4", recording && "text-destructive")} />
+                </Button>
+                <Button
+                  type="submit"
+                  size="icon"
+                  className="size-10 shrink-0"
+                  disabled={!canSend}
+                  aria-label="Send"
+                >
+                  <Send className="size-4" />
+                </Button>
+              </form>
+            </div>
           </>
         ) : (
-          <div className="flex flex-1 items-center justify-center p-6 text-center text-xs text-muted-foreground">
-            Select a conversation to see the linked property and next actions.
+          <div className="flex flex-1 items-center justify-center p-6 text-sm text-muted-foreground">
+            Select a conversation
           </div>
         )}
+      </section>
+
+      {/* —— Details desktop —— */}
+      <aside
+        key={`details-${active ?? "none"}`}
+        className="hidden min-h-0 w-64 shrink-0 flex-col border-l border-border bg-secondary/20 lg:flex xl:w-72"
+      >
+        <div className="border-b border-border px-3 py-2.5">
+          <p className="text-[11px] font-semibold uppercase tracking-wider text-muted-foreground">
+            Details
+          </p>
+        </div>
+        <ScrollArea className="min-h-0 flex-1 p-3">
+          <DetailsBody
+            conv={conv}
+            other={other}
+            property={property}
+            inspection={inspection}
+            roommateListing={roommateListing}
+            roommateConnection={roommateConnection}
+            userId={user.id}
+            userRole={user.role}
+            chatDeepLink={chatDeepLink}
+            acceptRoommate={acceptRoommate}
+            declineRoommate={declineRoommate}
+          />
+        </ScrollArea>
       </aside>
+
+      {/* Mobile details sheet */}
+      <Sheet open={detailsOpen} onOpenChange={setDetailsOpen}>
+        <SheetContent
+          side="bottom"
+          className="max-h-[85dvh] overflow-y-auto rounded-t-2xl pb-[max(1rem,env(safe-area-inset-bottom))]"
+        >
+          <SheetHeader className="text-left">
+            <SheetTitle>Details</SheetTitle>
+          </SheetHeader>
+          <div className="mt-4">
+            <DetailsBody
+              conv={conv}
+              other={other}
+              property={property}
+              inspection={inspection}
+              roommateListing={roommateListing}
+              roommateConnection={roommateConnection}
+              userId={user.id}
+              userRole={user.role}
+              chatDeepLink={chatDeepLink}
+              acceptRoommate={acceptRoommate}
+              declineRoommate={declineRoommate}
+              onNavigate={() => setDetailsOpen(false)}
+            />
+          </div>
+        </SheetContent>
+      </Sheet>
+    </div>
+  );
+}
+
+function DetailsBody({
+  conv,
+  other,
+  property,
+  inspection,
+  roommateListing,
+  roommateConnection,
+  userId,
+  userRole,
+  chatDeepLink,
+  acceptRoommate,
+  declineRoommate,
+  onNavigate,
+}: {
+  conv: ReturnType<typeof useFanecto.getState>["conversations"][0] | undefined;
+  other: ReturnType<typeof useFanecto.getState>["users"][0] | null;
+  property: ReturnType<typeof useFanecto.getState>["properties"][0] | undefined;
+  inspection: ReturnType<typeof useFanecto.getState>["inspections"][0] | undefined;
+  roommateListing: ReturnType<typeof useFanecto.getState>["roommateListings"][0] | undefined;
+  roommateConnection: ReturnType<typeof useFanecto.getState>["roommateConnections"][0] | undefined;
+  userId: string;
+  userRole: string;
+  chatDeepLink: (id: string) => string;
+  acceptRoommate: (id: string) => void;
+  declineRoommate: (id: string) => void;
+  onNavigate?: () => void;
+}) {
+  if (!conv) {
+    return <p className="text-sm text-muted-foreground">Select a conversation</p>;
+  }
+
+  return (
+    <div className="space-y-3">
+      {other ? (
+        <Link
+          to="/people/$id"
+          params={{ id: other.id }}
+          search={{ from: chatDeepLink(conv.id) }}
+          onClick={onNavigate}
+          className="flex items-center gap-2.5 rounded-xl border border-border bg-card p-3 transition-colors hover:bg-secondary/40"
+        >
+          <img src={other.avatar} alt="" className="size-10 rounded-full object-cover" />
+          <div className="min-w-0">
+            <p className="truncate text-sm font-medium">{other.displayName}</p>
+            <p className="text-xs capitalize text-muted-foreground">{other.role}</p>
+            <p className="text-[11px] text-primary">View profile</p>
+          </div>
+        </Link>
+      ) : null}
+
+      {conv.context === "rental" && property ? (
+        <div className="overflow-hidden rounded-xl border border-border bg-card">
+          {property.images[0] ? (
+            <img src={property.images[0]} alt="" className="aspect-[16/10] w-full object-cover" />
+          ) : null}
+          <div className="space-y-1 p-3">
+            <p className="text-sm font-medium leading-snug">{property.title}</p>
+            <p className="text-xs text-muted-foreground">
+              {property.area}, {property.city}
+            </p>
+            <p className="text-sm tabular-nums">{formatNaira(property.annualRent)}/yr</p>
+            <Button asChild size="sm" variant="outline" className="mt-2 w-full">
+              <Link to="/properties/$id" params={{ id: property.id }} onClick={onNavigate}>
+                View property
+              </Link>
+            </Button>
+          </div>
+        </div>
+      ) : null}
+
+      {conv.context === "inspection" && inspection ? (
+        <div className="space-y-2 rounded-xl border border-border bg-card p-3">
+          <div className="flex items-center gap-2 text-sm font-medium">
+            <ClipboardCheck className="size-4 text-primary" />
+            Inspection
+          </div>
+          <p className="text-xs capitalize text-muted-foreground">
+            Status: {inspection.status.replace(/_/g, " ")}
+          </p>
+          {inspection.scheduledAt ? (
+            <p className="text-xs text-muted-foreground">{formatDateTime(inspection.scheduledAt)}</p>
+          ) : null}
+          <p className="text-xs tabular-nums text-muted-foreground">
+            Fee {formatNaira(inspection.fee)}
+            {inspection.chatUnlocked ? " · Chat unlocked" : " · Chat locked"}
+          </p>
+          {property ? (
+            <Button asChild size="sm" variant="outline" className="w-full">
+              <Link to="/properties/$id" params={{ id: property.id }} onClick={onNavigate}>
+                View property
+              </Link>
+            </Button>
+          ) : null}
+          {userRole === "inspector" ? (
+            <Button asChild size="sm" className="w-full">
+              <Link
+                to="/inspector/inspections/$id"
+                params={{ id: inspection.id }}
+                onClick={onNavigate}
+              >
+                Open inspection
+              </Link>
+            </Button>
+          ) : (
+            <Button asChild size="sm" variant="outline" className="w-full">
+              <Link to="/inspections" search={{ id: inspection.id }} onClick={onNavigate}>
+                Open inspection
+              </Link>
+            </Button>
+          )}
+        </div>
+      ) : null}
+
+      {conv.context === "roommate" ? (
+        <div className="space-y-2 rounded-xl border border-border bg-card p-3">
+          {roommateListing ? (
+            <>
+              {roommateListing.images?.[0] ? (
+                <img
+                  src={roommateListing.images[0]}
+                  alt=""
+                  className="aspect-[16/10] w-full rounded-lg object-cover"
+                />
+              ) : null}
+              <p className="text-sm font-medium leading-snug">{roommateListing.title}</p>
+              <p className="text-xs text-muted-foreground">{roommateListing.location}</p>
+              <Button asChild size="sm" variant="outline" className="w-full">
+                <Link
+                  to="/roommates/$id"
+                  params={{ id: roommateListing.id }}
+                  onClick={onNavigate}
+                >
+                  View listing
+                </Link>
+              </Button>
+            </>
+          ) : (
+            <p className="text-xs text-muted-foreground">No linked roommate listing.</p>
+          )}
+          {roommateConnection ? (
+            <p className="text-xs capitalize text-muted-foreground">
+              Request: {roommateConnection.status}
+              {roommateConnection.paid ? " · fee paid" : ""}
+            </p>
+          ) : null}
+          {roommateConnection?.status === "pending" &&
+          roommateConnection.creatorId === userId ? (
+            <div className="flex gap-2 pt-1">
+              <Button
+                size="sm"
+                className="flex-1"
+                onClick={() => acceptRoommate(roommateConnection.id)}
+              >
+                Accept
+              </Button>
+              <Button
+                size="sm"
+                variant="outline"
+                className="flex-1"
+                onClick={() => declineRoommate(roommateConnection.id)}
+              >
+                Decline
+              </Button>
+            </div>
+          ) : null}
+        </div>
+      ) : null}
+
+      {conv.context === "rental" && !property ? (
+        <p className="text-sm text-muted-foreground">No property linked to this conversation.</p>
+      ) : null}
+      {conv.context === "inspection" && !inspection ? (
+        <p className="text-sm text-muted-foreground">No inspection linked.</p>
+      ) : null}
+    </div>
+  );
+}
+
+function AttachmentBubble({
+  attachment,
+  mine,
+}: {
+  attachment: ChatAttachment;
+  mine: boolean;
+}) {
+  return (
+    <div className={cn("flex items-center gap-2 text-xs", mine ? "text-primary-foreground/90" : "")}>
+      {attachment.kind === "image" && attachment.previewUrl ? (
+        <img
+          src={attachment.previewUrl}
+          alt={attachment.name}
+          className="max-h-40 max-w-full rounded-lg object-cover"
+        />
+      ) : (
+        <>
+          {attachment.kind === "image" ? (
+            <ImageIcon className="size-4 shrink-0" />
+          ) : (
+            <FileText className="size-4 shrink-0" />
+          )}
+          <span className="truncate">
+            {attachment.name} · {formatBytes(attachment.size)}
+          </span>
+          {attachment.previewUrl ? (
+            <a
+              href={attachment.previewUrl}
+              download={attachment.name}
+              className="underline opacity-80"
+              onClick={(e) => e.stopPropagation()}
+            >
+              Open
+            </a>
+          ) : null}
+        </>
+      )}
+    </div>
+  );
+}
+
+function VoiceBubble({
+  url,
+  duration,
+  mine,
+}: {
+  url: string;
+  duration: number;
+  mine?: boolean;
+}) {
+  const audioRef = useRef<HTMLAudioElement>(null);
+  const [playing, setPlaying] = useState(false);
+
+  return (
+    <div className="flex min-w-[10rem] items-center gap-2">
+      <button
+        type="button"
+        className={cn(
+          "flex size-8 items-center justify-center rounded-full",
+          mine ? "bg-primary-foreground/20" : "bg-background/80",
+        )}
+        onClick={() => {
+          const a = audioRef.current;
+          if (!a) return;
+          if (a.paused) {
+            void a.play();
+            setPlaying(true);
+          } else {
+            a.pause();
+            setPlaying(false);
+          }
+        }}
+        aria-label={playing ? "Pause" : "Play"}
+      >
+        {playing ? <Pause className="size-3.5" /> : <Play className="size-3.5" />}
+      </button>
+      <span className="text-xs tabular-nums opacity-80">{duration}s</span>
+      <audio
+        ref={audioRef}
+        src={url}
+        preload="metadata"
+        onEnded={() => setPlaying(false)}
+        className="hidden"
+      />
     </div>
   );
 }

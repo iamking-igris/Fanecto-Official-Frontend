@@ -30,6 +30,7 @@ import {
 import { ROLE_HOME, ROLE_LABEL } from "@/lib/fanecto/constants";
 import { initials } from "@/lib/fanecto/format";
 import { useCurrentFanectoUser, useFanecto } from "@/lib/fanecto/store";
+import { isConversationUnread } from "@/lib/fanecto/unread";
 import type { Role } from "@/lib/fanecto/types";
 import { cn } from "@/lib/utils";
 
@@ -175,6 +176,18 @@ export function AppShell({
 
   const moreActive = moreItems.some((item) => isActivePath(pathname, item.to, ROLE_HOME[role]));
 
+  const conversations = useFanecto((s) => s.conversations);
+  const messages = useFanecto((s) => s.messages);
+  const hasUnreadMessages = useMemo(() => {
+    if (!user) return false;
+    return conversations.some(
+      (conv) =>
+        conv.participantIds.includes(user.id) && isConversationUnread(conv, user.id, messages),
+    );
+  }, [user, conversations, messages]);
+
+  const isMessagesNav = (to: string) => to.includes("messages");
+
   return (
     <div className={cn("min-h-dvh bg-background", dark && "bg-ops")}>
       <div className="flex min-h-dvh">
@@ -206,7 +219,15 @@ export function AppShell({
                         : "text-muted-foreground hover:bg-secondary/80 hover:text-foreground",
                   )}
                 >
-                  <Icon className="size-4 shrink-0" />
+                  <span className="relative inline-flex size-5 shrink-0 items-center justify-center">
+                    <Icon className="size-4" />
+                    {isMessagesNav(item.to) && hasUnreadMessages ? (
+                      <span
+                        className="absolute right-0 top-0 size-2 rounded-full bg-primary ring-2 ring-card"
+                        aria-label="Unread messages"
+                      />
+                    ) : null}
+                  </span>
                   {item.label}
                 </Link>
               );
@@ -281,7 +302,15 @@ export function AppShell({
                 active ? "text-primary" : dark ? "text-ops-foreground/60" : "text-muted-foreground",
               )}
             >
-              <Icon className={cn("size-4 transition-transform duration-150", active && "scale-110")} />
+              <span className="relative inline-flex size-6 items-center justify-center">
+                <Icon className={cn("size-4 transition-transform duration-150", active && "scale-110")} />
+                {isMessagesNav(item.to) && hasUnreadMessages ? (
+                  <span
+                    className="absolute right-0 top-0 size-2 rounded-full bg-primary ring-2 ring-card"
+                    aria-label="Unread messages"
+                  />
+                ) : null}
+              </span>
               {item.label}
             </Link>
           );
@@ -325,7 +354,15 @@ export function AppShell({
                     active ? "bg-secondary text-foreground" : "text-foreground hover:bg-secondary/70",
                   )}
                 >
-                  <Icon className="size-4 shrink-0 text-primary" />
+                  <span className="relative inline-flex size-5 shrink-0 items-center justify-center">
+                    <Icon className="size-4 text-primary" />
+                    {isMessagesNav(item.to) && hasUnreadMessages ? (
+                      <span
+                        className="absolute right-0 top-0 size-2 rounded-full bg-primary ring-2 ring-card"
+                        aria-label="Unread messages"
+                      />
+                    ) : null}
+                  </span>
                   {item.label}
                 </Link>
               );

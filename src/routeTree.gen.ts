@@ -60,6 +60,7 @@ import { Route as LandlordMessagesRouteImport } from './routes/landlord/messages
 import { Route as LandlordPaymentsRouteImport } from './routes/landlord/payments'
 import { Route as LandlordProfileRouteImport } from './routes/landlord/profile'
 import { Route as LandlordVerificationRouteImport } from './routes/landlord/verification'
+import { Route as PeopleIdRouteImport } from './routes/people/$id'
 import { Route as PropertiesIndexRouteImport } from './routes/properties/index'
 import { Route as PropertiesIdRouteImport } from './routes/properties/$id'
 import { Route as RoommatesIndexRouteImport } from './routes/roommates/index'
@@ -334,6 +335,11 @@ const LandlordVerificationRoute = LandlordVerificationRouteImport.update({
   path: '/landlord/verification',
   getParentRoute: () => rootRouteImport,
 } as any)
+const PeopleIdRoute = PeopleIdRouteImport.update({
+  id: '/people/$id',
+  path: '/people/$id',
+  getParentRoute: () => rootRouteImport,
+} as any)
 const PropertiesIndexRoute = PropertiesIndexRouteImport.update({
   id: '/properties/',
   path: '/properties/',
@@ -475,6 +481,7 @@ export interface FileRoutesByFullPath {
   '/landlord/payments': typeof LandlordPaymentsRoute
   '/landlord/profile': typeof LandlordProfileRoute
   '/landlord/verification': typeof LandlordVerificationRoute
+  '/people/$id': typeof PeopleIdRoute
   '/properties/$id': typeof PropertiesIdRoute
   '/roommates/$id': typeof RoommatesIdRoute
   '/roommates/new': typeof RoommatesNewRoute
@@ -546,6 +553,7 @@ export interface FileRoutesByTo {
   '/landlord/payments': typeof LandlordPaymentsRoute
   '/landlord/profile': typeof LandlordProfileRoute
   '/landlord/verification': typeof LandlordVerificationRoute
+  '/people/$id': typeof PeopleIdRoute
   '/properties/$id': typeof PropertiesIdRoute
   '/roommates/$id': typeof RoommatesIdRoute
   '/roommates/new': typeof RoommatesNewRoute
@@ -618,6 +626,7 @@ export interface FileRoutesById {
   '/landlord/payments': typeof LandlordPaymentsRoute
   '/landlord/profile': typeof LandlordProfileRoute
   '/landlord/verification': typeof LandlordVerificationRoute
+  '/people/$id': typeof PeopleIdRoute
   '/properties/$id': typeof PropertiesIdRoute
   '/roommates/$id': typeof RoommatesIdRoute
   '/roommates/new': typeof RoommatesNewRoute
@@ -691,6 +700,7 @@ export interface FileRouteTypes {
     | '/landlord/payments'
     | '/landlord/profile'
     | '/landlord/verification'
+    | '/people/$id'
     | '/properties/$id'
     | '/roommates/$id'
     | '/roommates/new'
@@ -762,6 +772,7 @@ export interface FileRouteTypes {
     | '/landlord/payments'
     | '/landlord/profile'
     | '/landlord/verification'
+    | '/people/$id'
     | '/properties/$id'
     | '/roommates/$id'
     | '/roommates/new'
@@ -833,6 +844,7 @@ export interface FileRouteTypes {
     | '/landlord/payments'
     | '/landlord/profile'
     | '/landlord/verification'
+    | '/people/$id'
     | '/properties/$id'
     | '/roommates/$id'
     | '/roommates/new'
@@ -905,6 +917,7 @@ export interface RootRouteChildren {
   LandlordPaymentsRoute: typeof LandlordPaymentsRoute
   LandlordProfileRoute: typeof LandlordProfileRoute
   LandlordVerificationRoute: typeof LandlordVerificationRoute
+  PeopleIdRoute: typeof PeopleIdRoute
   PropertiesIdRoute: typeof PropertiesIdRoute
   RoommatesIdRoute: typeof RoommatesIdRoute
   RoommatesNewRoute: typeof RoommatesNewRoute
@@ -1287,6 +1300,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof LandlordVerificationRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/people/$id': {
+      id: '/people/$id'
+      path: '/people/$id'
+      fullPath: '/people/$id'
+      preLoaderRoute: typeof PeopleIdRouteImport
+      parentRoute: typeof rootRouteImport
+    }
     '/properties/': {
       id: '/properties/'
       path: '/properties'
@@ -1465,6 +1485,7 @@ const rootRouteChildren: RootRouteChildren = {
   LandlordPaymentsRoute: LandlordPaymentsRoute,
   LandlordProfileRoute: LandlordProfileRoute,
   LandlordVerificationRoute: LandlordVerificationRoute,
+  PeopleIdRoute: PeopleIdRoute,
   PropertiesIdRoute: PropertiesIdRoute,
   RoommatesIdRoute: RoommatesIdRoute,
   RoommatesNewRoute: RoommatesNewRoute,

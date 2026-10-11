@@ -390,6 +390,18 @@ export interface Conversation {
   circumventionWarnings: number;
   restricted: boolean;
   updatedAt: string;
+  /** Per-user last-read ISO timestamp (mock). Missing = never read. */
+  lastReadAt?: Record<string, string>;
+}
+
+export interface ChatAttachment {
+  id: string;
+  name: string;
+  mimeType: string;
+  size: number;
+  /** Local object URL for mock preview only — not a server URL */
+  previewUrl?: string;
+  kind: "image" | "document" | "audio" | "other";
 }
 
 export interface ChatMessage {
@@ -400,6 +412,12 @@ export interface ChatMessage {
   createdAt: string;
   flagged?: boolean;
   warning?: string;
+  attachments?: ChatAttachment[];
+  /** Voice note duration in seconds */
+  voiceDurationSec?: number;
+  /** Local object URL for mock audio playback */
+  voiceUrl?: string;
+  status?: "sending" | "sent" | "failed";
 }
 
 export interface Review {
