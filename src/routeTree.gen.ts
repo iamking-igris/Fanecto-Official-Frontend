@@ -27,6 +27,7 @@ import { Route as ProfileRouteImport } from './routes/profile'
 import { Route as RegisterRouteImport } from './routes/register'
 import { Route as SavedRouteImport } from './routes/saved'
 import { Route as SettingsRouteImport } from './routes/settings'
+import { Route as SupportRouteImport } from './routes/support'
 import { Route as TermsRouteImport } from './routes/terms'
 import { Route as AdminIndexRouteImport } from './routes/admin/index'
 import { Route as AdminAuditLogsRouteImport } from './routes/admin/audit-logs'
@@ -51,6 +52,7 @@ import { Route as InspectorAvailabilityRouteImport } from './routes/inspector/av
 import { Route as InspectorDashboardRouteImport } from './routes/inspector/dashboard'
 import { Route as InspectorEarningsRouteImport } from './routes/inspector/earnings'
 import { Route as InspectorMessagesRouteImport } from './routes/inspector/messages'
+import { Route as InspectorPayoutsRouteImport } from './routes/inspector/payouts'
 import { Route as InspectorProfileRouteImport } from './routes/inspector/profile'
 import { Route as InspectorReportsRouteImport } from './routes/inspector/reports'
 import { Route as LandlordIndexRouteImport } from './routes/landlord/index'
@@ -66,6 +68,12 @@ import { Route as PropertiesIdRouteImport } from './routes/properties/$id'
 import { Route as RoommatesIndexRouteImport } from './routes/roommates/index'
 import { Route as RoommatesIdRouteImport } from './routes/roommates/$id'
 import { Route as RoommatesNewRouteImport } from './routes/roommates/new'
+import { Route as SettingsIndexRouteImport } from './routes/settings.index'
+import { Route as SettingsAccountRouteImport } from './routes/settings.account'
+import { Route as SettingsLegalRouteImport } from './routes/settings.legal'
+import { Route as SettingsNotificationsRouteImport } from './routes/settings.notifications'
+import { Route as SettingsSecurityRouteImport } from './routes/settings.security'
+import { Route as SettingsVerificationRouteImport } from './routes/settings.verification'
 import { Route as AdminAgreementsIndexRouteImport } from './routes/admin/agreements/index'
 import { Route as AdminAgreementsIdRouteImport } from './routes/admin/agreements/$id'
 import { Route as AgentAgreementsIndexRouteImport } from './routes/agent/agreements/index'
@@ -168,6 +176,11 @@ const SavedRoute = SavedRouteImport.update({
 const SettingsRoute = SettingsRouteImport.update({
   id: '/settings',
   path: '/settings',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const SupportRoute = SupportRouteImport.update({
+  id: '/support',
+  path: '/support',
   getParentRoute: () => rootRouteImport,
 } as any)
 const TermsRoute = TermsRouteImport.update({
@@ -290,6 +303,11 @@ const InspectorMessagesRoute = InspectorMessagesRouteImport.update({
   path: '/inspector/messages',
   getParentRoute: () => rootRouteImport,
 } as any)
+const InspectorPayoutsRoute = InspectorPayoutsRouteImport.update({
+  id: '/inspector/payouts',
+  path: '/inspector/payouts',
+  getParentRoute: () => rootRouteImport,
+} as any)
 const InspectorProfileRoute = InspectorProfileRouteImport.update({
   id: '/inspector/profile',
   path: '/inspector/profile',
@@ -364,6 +382,36 @@ const RoommatesNewRoute = RoommatesNewRouteImport.update({
   id: '/roommates/new',
   path: '/roommates/new',
   getParentRoute: () => rootRouteImport,
+} as any)
+const SettingsIndexRoute = SettingsIndexRouteImport.update({
+  id: '/',
+  path: '/',
+  getParentRoute: () => SettingsRoute,
+} as any)
+const SettingsAccountRoute = SettingsAccountRouteImport.update({
+  id: '/account',
+  path: '/account',
+  getParentRoute: () => SettingsRoute,
+} as any)
+const SettingsLegalRoute = SettingsLegalRouteImport.update({
+  id: '/legal',
+  path: '/legal',
+  getParentRoute: () => SettingsRoute,
+} as any)
+const SettingsNotificationsRoute = SettingsNotificationsRouteImport.update({
+  id: '/notifications',
+  path: '/notifications',
+  getParentRoute: () => SettingsRoute,
+} as any)
+const SettingsSecurityRoute = SettingsSecurityRouteImport.update({
+  id: '/security',
+  path: '/security',
+  getParentRoute: () => SettingsRoute,
+} as any)
+const SettingsVerificationRoute = SettingsVerificationRouteImport.update({
+  id: '/verification',
+  path: '/verification',
+  getParentRoute: () => SettingsRoute,
 } as any)
 const AdminAgreementsIndexRoute = AdminAgreementsIndexRouteImport.update({
   id: '/admin/agreements/',
@@ -450,7 +498,8 @@ export interface FileRoutesByFullPath {
   '/profile': typeof ProfileRoute
   '/register': typeof RegisterRoute
   '/saved': typeof SavedRoute
-  '/settings': typeof SettingsRoute
+  '/settings': typeof SettingsRouteWithChildren
+  '/support': typeof SupportRoute
   '/terms': typeof TermsRoute
   '/admin/audit-logs': typeof AdminAuditLogsRoute
   '/admin/inspections': typeof AdminInspectionsRoute
@@ -473,6 +522,7 @@ export interface FileRoutesByFullPath {
   '/inspector/dashboard': typeof InspectorDashboardRoute
   '/inspector/earnings': typeof InspectorEarningsRoute
   '/inspector/messages': typeof InspectorMessagesRoute
+  '/inspector/payouts': typeof InspectorPayoutsRoute
   '/inspector/profile': typeof InspectorProfileRoute
   '/inspector/reports': typeof InspectorReportsRoute
   '/landlord/agents': typeof LandlordAgentsRoute
@@ -485,11 +535,17 @@ export interface FileRoutesByFullPath {
   '/properties/$id': typeof PropertiesIdRoute
   '/roommates/$id': typeof RoommatesIdRoute
   '/roommates/new': typeof RoommatesNewRoute
+  '/settings/account': typeof SettingsAccountRoute
+  '/settings/legal': typeof SettingsLegalRoute
+  '/settings/notifications': typeof SettingsNotificationsRoute
+  '/settings/security': typeof SettingsSecurityRoute
+  '/settings/verification': typeof SettingsVerificationRoute
   '/admin/': typeof AdminIndexRoute
   '/agent/': typeof AgentIndexRoute
   '/landlord/': typeof LandlordIndexRoute
   '/properties/': typeof PropertiesIndexRoute
   '/roommates/': typeof RoommatesIndexRoute
+  '/settings/': typeof SettingsIndexRoute
   '/admin/agreements/$id': typeof AdminAgreementsIdRoute
   '/agent/agreements/$id': typeof AgentAgreementsIdRoute
   '/agent/properties/new': typeof AgentPropertiesNewRoute
@@ -522,7 +578,7 @@ export interface FileRoutesByTo {
   '/profile': typeof ProfileRoute
   '/register': typeof RegisterRoute
   '/saved': typeof SavedRoute
-  '/settings': typeof SettingsRoute
+  '/support': typeof SupportRoute
   '/terms': typeof TermsRoute
   '/admin/audit-logs': typeof AdminAuditLogsRoute
   '/admin/inspections': typeof AdminInspectionsRoute
@@ -545,6 +601,7 @@ export interface FileRoutesByTo {
   '/inspector/dashboard': typeof InspectorDashboardRoute
   '/inspector/earnings': typeof InspectorEarningsRoute
   '/inspector/messages': typeof InspectorMessagesRoute
+  '/inspector/payouts': typeof InspectorPayoutsRoute
   '/inspector/profile': typeof InspectorProfileRoute
   '/inspector/reports': typeof InspectorReportsRoute
   '/landlord/agents': typeof LandlordAgentsRoute
@@ -557,11 +614,17 @@ export interface FileRoutesByTo {
   '/properties/$id': typeof PropertiesIdRoute
   '/roommates/$id': typeof RoommatesIdRoute
   '/roommates/new': typeof RoommatesNewRoute
+  '/settings/account': typeof SettingsAccountRoute
+  '/settings/legal': typeof SettingsLegalRoute
+  '/settings/notifications': typeof SettingsNotificationsRoute
+  '/settings/security': typeof SettingsSecurityRoute
+  '/settings/verification': typeof SettingsVerificationRoute
   '/admin': typeof AdminIndexRoute
   '/agent': typeof AgentIndexRoute
   '/landlord': typeof LandlordIndexRoute
   '/properties': typeof PropertiesIndexRoute
   '/roommates': typeof RoommatesIndexRoute
+  '/settings': typeof SettingsIndexRoute
   '/admin/agreements/$id': typeof AdminAgreementsIdRoute
   '/agent/agreements/$id': typeof AgentAgreementsIdRoute
   '/agent/properties/new': typeof AgentPropertiesNewRoute
@@ -595,7 +658,8 @@ export interface FileRoutesById {
   '/profile': typeof ProfileRoute
   '/register': typeof RegisterRoute
   '/saved': typeof SavedRoute
-  '/settings': typeof SettingsRoute
+  '/settings': typeof SettingsRouteWithChildren
+  '/support': typeof SupportRoute
   '/terms': typeof TermsRoute
   '/admin/audit-logs': typeof AdminAuditLogsRoute
   '/admin/inspections': typeof AdminInspectionsRoute
@@ -618,6 +682,7 @@ export interface FileRoutesById {
   '/inspector/dashboard': typeof InspectorDashboardRoute
   '/inspector/earnings': typeof InspectorEarningsRoute
   '/inspector/messages': typeof InspectorMessagesRoute
+  '/inspector/payouts': typeof InspectorPayoutsRoute
   '/inspector/profile': typeof InspectorProfileRoute
   '/inspector/reports': typeof InspectorReportsRoute
   '/landlord/agents': typeof LandlordAgentsRoute
@@ -630,11 +695,17 @@ export interface FileRoutesById {
   '/properties/$id': typeof PropertiesIdRoute
   '/roommates/$id': typeof RoommatesIdRoute
   '/roommates/new': typeof RoommatesNewRoute
+  '/settings/account': typeof SettingsAccountRoute
+  '/settings/legal': typeof SettingsLegalRoute
+  '/settings/notifications': typeof SettingsNotificationsRoute
+  '/settings/security': typeof SettingsSecurityRoute
+  '/settings/verification': typeof SettingsVerificationRoute
   '/admin/': typeof AdminIndexRoute
   '/agent/': typeof AgentIndexRoute
   '/landlord/': typeof LandlordIndexRoute
   '/properties/': typeof PropertiesIndexRoute
   '/roommates/': typeof RoommatesIndexRoute
+  '/settings/': typeof SettingsIndexRoute
   '/admin/agreements/$id': typeof AdminAgreementsIdRoute
   '/agent/agreements/$id': typeof AgentAgreementsIdRoute
   '/agent/properties/new': typeof AgentPropertiesNewRoute
@@ -670,6 +741,7 @@ export interface FileRouteTypes {
     | '/register'
     | '/saved'
     | '/settings'
+    | '/support'
     | '/terms'
     | '/admin/audit-logs'
     | '/admin/inspections'
@@ -692,6 +764,7 @@ export interface FileRouteTypes {
     | '/inspector/dashboard'
     | '/inspector/earnings'
     | '/inspector/messages'
+    | '/inspector/payouts'
     | '/inspector/profile'
     | '/inspector/reports'
     | '/landlord/agents'
@@ -704,11 +777,17 @@ export interface FileRouteTypes {
     | '/properties/$id'
     | '/roommates/$id'
     | '/roommates/new'
+    | '/settings/account'
+    | '/settings/legal'
+    | '/settings/notifications'
+    | '/settings/security'
+    | '/settings/verification'
     | '/admin/'
     | '/agent/'
     | '/landlord/'
     | '/properties/'
     | '/roommates/'
+    | '/settings/'
     | '/admin/agreements/$id'
     | '/agent/agreements/$id'
     | '/agent/properties/new'
@@ -741,7 +820,7 @@ export interface FileRouteTypes {
     | '/profile'
     | '/register'
     | '/saved'
-    | '/settings'
+    | '/support'
     | '/terms'
     | '/admin/audit-logs'
     | '/admin/inspections'
@@ -764,6 +843,7 @@ export interface FileRouteTypes {
     | '/inspector/dashboard'
     | '/inspector/earnings'
     | '/inspector/messages'
+    | '/inspector/payouts'
     | '/inspector/profile'
     | '/inspector/reports'
     | '/landlord/agents'
@@ -776,11 +856,17 @@ export interface FileRouteTypes {
     | '/properties/$id'
     | '/roommates/$id'
     | '/roommates/new'
+    | '/settings/account'
+    | '/settings/legal'
+    | '/settings/notifications'
+    | '/settings/security'
+    | '/settings/verification'
     | '/admin'
     | '/agent'
     | '/landlord'
     | '/properties'
     | '/roommates'
+    | '/settings'
     | '/admin/agreements/$id'
     | '/agent/agreements/$id'
     | '/agent/properties/new'
@@ -814,6 +900,7 @@ export interface FileRouteTypes {
     | '/register'
     | '/saved'
     | '/settings'
+    | '/support'
     | '/terms'
     | '/admin/audit-logs'
     | '/admin/inspections'
@@ -836,6 +923,7 @@ export interface FileRouteTypes {
     | '/inspector/dashboard'
     | '/inspector/earnings'
     | '/inspector/messages'
+    | '/inspector/payouts'
     | '/inspector/profile'
     | '/inspector/reports'
     | '/landlord/agents'
@@ -848,11 +936,17 @@ export interface FileRouteTypes {
     | '/properties/$id'
     | '/roommates/$id'
     | '/roommates/new'
+    | '/settings/account'
+    | '/settings/legal'
+    | '/settings/notifications'
+    | '/settings/security'
+    | '/settings/verification'
     | '/admin/'
     | '/agent/'
     | '/landlord/'
     | '/properties/'
     | '/roommates/'
+    | '/settings/'
     | '/admin/agreements/$id'
     | '/agent/agreements/$id'
     | '/agent/properties/new'
@@ -886,7 +980,8 @@ export interface RootRouteChildren {
   ProfileRoute: typeof ProfileRoute
   RegisterRoute: typeof RegisterRoute
   SavedRoute: typeof SavedRoute
-  SettingsRoute: typeof SettingsRoute
+  SettingsRoute: typeof SettingsRouteWithChildren
+  SupportRoute: typeof SupportRoute
   TermsRoute: typeof TermsRoute
   AdminAuditLogsRoute: typeof AdminAuditLogsRoute
   AdminInspectionsRoute: typeof AdminInspectionsRoute
@@ -909,6 +1004,7 @@ export interface RootRouteChildren {
   InspectorDashboardRoute: typeof InspectorDashboardRoute
   InspectorEarningsRoute: typeof InspectorEarningsRoute
   InspectorMessagesRoute: typeof InspectorMessagesRoute
+  InspectorPayoutsRoute: typeof InspectorPayoutsRoute
   InspectorProfileRoute: typeof InspectorProfileRoute
   InspectorReportsRoute: typeof InspectorReportsRoute
   LandlordAgentsRoute: typeof LandlordAgentsRoute
@@ -1067,6 +1163,13 @@ declare module '@tanstack/react-router' {
       path: '/settings'
       fullPath: '/settings'
       preLoaderRoute: typeof SettingsRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/support': {
+      id: '/support'
+      path: '/support'
+      fullPath: '/support'
+      preLoaderRoute: typeof SupportRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/terms': {
@@ -1237,6 +1340,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof InspectorMessagesRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/inspector/payouts': {
+      id: '/inspector/payouts'
+      path: '/inspector/payouts'
+      fullPath: '/inspector/payouts'
+      preLoaderRoute: typeof InspectorPayoutsRouteImport
+      parentRoute: typeof rootRouteImport
+    }
     '/inspector/profile': {
       id: '/inspector/profile'
       path: '/inspector/profile'
@@ -1342,6 +1452,48 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof RoommatesNewRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/settings/': {
+      id: '/settings/'
+      path: '/'
+      fullPath: '/settings/'
+      preLoaderRoute: typeof SettingsIndexRouteImport
+      parentRoute: typeof SettingsRoute
+    }
+    '/settings/account': {
+      id: '/settings/account'
+      path: '/account'
+      fullPath: '/settings/account'
+      preLoaderRoute: typeof SettingsAccountRouteImport
+      parentRoute: typeof SettingsRoute
+    }
+    '/settings/legal': {
+      id: '/settings/legal'
+      path: '/legal'
+      fullPath: '/settings/legal'
+      preLoaderRoute: typeof SettingsLegalRouteImport
+      parentRoute: typeof SettingsRoute
+    }
+    '/settings/notifications': {
+      id: '/settings/notifications'
+      path: '/notifications'
+      fullPath: '/settings/notifications'
+      preLoaderRoute: typeof SettingsNotificationsRouteImport
+      parentRoute: typeof SettingsRoute
+    }
+    '/settings/security': {
+      id: '/settings/security'
+      path: '/security'
+      fullPath: '/settings/security'
+      preLoaderRoute: typeof SettingsSecurityRouteImport
+      parentRoute: typeof SettingsRoute
+    }
+    '/settings/verification': {
+      id: '/settings/verification'
+      path: '/verification'
+      fullPath: '/settings/verification'
+      preLoaderRoute: typeof SettingsVerificationRouteImport
+      parentRoute: typeof SettingsRoute
+    }
     '/admin/agreements/': {
       id: '/admin/agreements/'
       path: '/admin/agreements'
@@ -1436,6 +1588,28 @@ declare module '@tanstack/react-router' {
   }
 }
 
+interface SettingsRouteChildren {
+  SettingsAccountRoute: typeof SettingsAccountRoute
+  SettingsLegalRoute: typeof SettingsLegalRoute
+  SettingsNotificationsRoute: typeof SettingsNotificationsRoute
+  SettingsSecurityRoute: typeof SettingsSecurityRoute
+  SettingsVerificationRoute: typeof SettingsVerificationRoute
+  SettingsIndexRoute: typeof SettingsIndexRoute
+}
+
+const SettingsRouteChildren: SettingsRouteChildren = {
+  SettingsAccountRoute: SettingsAccountRoute,
+  SettingsLegalRoute: SettingsLegalRoute,
+  SettingsNotificationsRoute: SettingsNotificationsRoute,
+  SettingsSecurityRoute: SettingsSecurityRoute,
+  SettingsVerificationRoute: SettingsVerificationRoute,
+  SettingsIndexRoute: SettingsIndexRoute,
+}
+
+const SettingsRouteWithChildren = SettingsRoute._addFileChildren(
+  SettingsRouteChildren,
+)
+
 const rootRouteChildren: RootRouteChildren = {
   IndexRoute: IndexRoute,
   AboutRoute: AboutRoute,
@@ -1454,7 +1628,8 @@ const rootRouteChildren: RootRouteChildren = {
   ProfileRoute: ProfileRoute,
   RegisterRoute: RegisterRoute,
   SavedRoute: SavedRoute,
-  SettingsRoute: SettingsRoute,
+  SettingsRoute: SettingsRouteWithChildren,
+  SupportRoute: SupportRoute,
   TermsRoute: TermsRoute,
   AdminAuditLogsRoute: AdminAuditLogsRoute,
   AdminInspectionsRoute: AdminInspectionsRoute,
@@ -1477,6 +1652,7 @@ const rootRouteChildren: RootRouteChildren = {
   InspectorDashboardRoute: InspectorDashboardRoute,
   InspectorEarningsRoute: InspectorEarningsRoute,
   InspectorMessagesRoute: InspectorMessagesRoute,
+  InspectorPayoutsRoute: InspectorPayoutsRoute,
   InspectorProfileRoute: InspectorProfileRoute,
   InspectorReportsRoute: InspectorReportsRoute,
   LandlordAgentsRoute: LandlordAgentsRoute,

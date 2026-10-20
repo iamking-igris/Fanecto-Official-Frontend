@@ -10,7 +10,7 @@ const FAQS = [
   { q: "Do I need an agent to list or rent?", a: "No. Landlords can list directly. Agents are optional and must be verified before publishing. Any agent commission is agreed between landlord and agent and is separate from Fanecto’s 5% fee." },
   { q: "How do roommate connections work?", a: "Posting a roommate listing is free. The person who wants to connect pays ₦3,000 once. After payment, chat unlocks. There are no roommate reviews." },
   { q: "What does a physical inspection cover?", a: "An inspector visits the property and files a structured report on condition, utilities and how the unit compares to the listing. It is not legal title verification or a guarantee of safety or ownership." },
-  { q: "When can I message an inspector?", a: "After successful payment of the inspection fee. Chat stays locked until payment succeeds." },
+  { q: "When can I message an inspector?", a: "Right after you choose one. Chat is open before payment; you only pay after accepting their payment request." },
   { q: "How is the inspection fee split?", a: "80% goes to the inspector and 20% to Fanecto. The fee amount is shown before you pay." },
   { q: "Can landlords update availability manually?", a: "Yes. Total units and available units can be updated. Occupied is derived as total minus available. Changes are recorded in availability history." },
 ];

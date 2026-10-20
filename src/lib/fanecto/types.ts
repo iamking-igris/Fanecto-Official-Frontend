@@ -61,7 +61,14 @@ export type PropertyAuthorizationStatus =
   | "reschedule_suggested";
 
 export type InspectionReportStatus = "not_submitted" | "draft" | "ready";
-export type InspectionPayoutStatus = "pending" | "processing" | "paid" | "not_applicable";
+export type InspectionPayoutStatus =
+  | "not_applicable"
+  | "pending"
+  | "eligible"
+  | "processing"
+  | "paid"
+  | "failed"
+  | "on_hold";
 
 export type PaymentKind = "rental" | "inspection" | "roommate";
 
@@ -94,6 +101,25 @@ export type ConversationContext = "rental" | "inspection" | "roommate" | "agreem
 
 export type ReviewTarget = "landlord" | "agent" | "inspector";
 
+export interface NotificationPreferences {
+  emailTransactional: boolean;
+  emailMarketing: boolean;
+  pushMessages: boolean;
+  pushPayments: boolean;
+  pushInspections: boolean;
+}
+
+export interface SupportTicket {
+  id: string;
+  userId: string;
+  category: string;
+  subject: string;
+  description: string;
+  relatedRef?: string;
+  status: "submitted" | "in_review" | "resolved";
+  createdAt: string;
+}
+
 export interface User {
   id: string;
   role: Role;
@@ -117,6 +143,27 @@ export interface User {
   serviceAreas?: string[];
   inspectionFee?: number;
   completedInspections?: number;
+  notificationPreferences?: NotificationPreferences;
+  /** Active payout account id for inspectors */
+  payoutAccountId?: string;
+  experienceYears?: number;
+  inspectionTypes?: string[];
+  onboardingGuideDismissed?: boolean;
+  /** Structured weekly availability — undefined means never configured */
+  availability?: InspectorAvailabilityConfig;
+  /** Optional public indicative fee range (₦). Both blank = not published. */
+  feeRangeMin?: number;
+  feeRangeMax?: number;
+  /** First-time inspector welcome seen */
+  welcomeSeen?: boolean;
+  /** Product tour completed or skipped */
+  tourCompleted?: boolean;
+  /** Optional checklist dismiss after required setup */
+  onboardingCardDismissed?: boolean;
+  /** Mock identity submission timestamp */
+  identitySubmittedAt?: string;
+  identityDocumentLabel?: string;
+  identityReviewNote?: string;
 }
 
 export interface Property {
@@ -236,6 +283,10 @@ export interface Inspection {
   suggestedScheduledAt?: string;
   submittedAt?: string;
   completedAt?: string;
+  refundStatus?: RefundStatus;
+  cancellationReason?: string;
+  cancelledAt?: string;
+  cancelledBy?: string;
   /** Student's rating for THIS inspection (0 = not rated) */
   clientRating?: number;
   ratingSubmitted?: boolean;
@@ -271,6 +322,9 @@ export interface InspectionPayment {
   createdAt: string;
   settledAt?: string;
   reference: string;
+  quoteId?: string;
+  failureReason?: string;
+  refundedAt?: string;
 }
 
 export interface RoommatePayment {
@@ -284,6 +338,156 @@ export interface RoommatePayment {
   reference: string;
 }
 
+
+export type RentFrequency = "monthly" | "quarterly" | "annually";
+
+export type RentObligationStatus = "upcoming" | "due" | "overdue" | "paid" | "cancelled";
+
+/** Confirmed student tenancy — required before showing rent schedules. */
+export interface Tenancy {
+  id: string;
+  propertyId: string;
+  tenantId: string;
+  landlordId: string;
+  agentId?: string;
+  annualRent: number;
+  frequency: RentFrequency;
+  /** ISO date-only preferred */
+  startDate: string;
+  status: "active" | "ended";
+}
+
+export interface RentObligation {
+  id: string;
+  tenancyId: string;
+  propertyId: string;
+  tenantId: string;
+  /** Label for period e.g. Oct 2026 */
+  periodLabel: string;
+  periodStart: string;
+  periodEnd: string;
+  /** Due date ISO */
+  dueDate: string;
+  amount: number;
+  frequency: RentFrequency;
+  status: RentObligationStatus;
+}
+
+
+/** Inspector payout destination — mock only; never treat as bank-verified without provider. */
+export type PayoutAccountStatus =
+  | "not_started"
+  | "incomplete"
+  | "awaiting_confirmation"
+  | "ready_for_review"
+  | "verified"
+  | "action_required";
+
+export interface PayoutAccount {
+  id: string;
+  userId: string;
+  bankName: string;
+  /** Full number stored only in demo; UI must mask */
+  accountNumber: string;
+  accountName: string;
+  /** Simulated name-resolution result for demo */
+  resolvedAccountName?: string;
+  status: PayoutAccountStatus;
+  consentVersion?: string;
+  consentAt?: string;
+  updatedAt: string;
+}
+
+export interface PayoutConsentRecord {
+  id: string;
+  userId: string;
+  payoutAccountId: string;
+  consentVersion: string;
+  consentText: string;
+  confirmed: boolean;
+  createdAt: string;
+  resolvedAccountName?: string;
+  bankName: string;
+  /** Masked account for audit display */
+  accountNumberMasked: string;
+}
+
+export type RefundStatus =
+  | "not_applicable"
+  | "eligible"
+  | "initiated"
+  | "processing"
+  | "refunded"
+  | "failed"
+  | "under_review";
+
+export interface Payout {
+  id: string;
+  inspectionId: string;
+  earningId?: string;
+  inspectorId: string;
+  amount: number;
+  payoutAccountId?: string;
+  status: "eligible" | "processing" | "paid" | "failed";
+  attempts: { at: string; status: string; reason?: string }[];
+  idempotencyKey: string;
+  createdAt: string;
+  updatedAt: string;
+}
+
+export interface InspectionRefund {
+  id: string;
+  inspectionId: string;
+  paymentId?: string;
+  amount: number;
+  status: RefundStatus;
+  reason: string;
+  createdAt: string;
+  updatedAt: string;
+  /** Mock idempotency key */
+  idempotencyKey: string;
+}
+
+/** Inspector-created structured quote (authoritative payment request for inspections). */
+export type InspectionQuoteStatus =
+  | "draft"
+  | "awaiting_student"
+  | "accepted"
+  | "declined"
+  | "changes_requested"
+  | "superseded"
+  | "payment_pending"
+  | "paid"
+  | "cancelled";
+
+export interface InspectionQuote {
+  id: string;
+  inspectionId: string;
+  conversationId?: string;
+  propertyId: string;
+  inspectorId: string;
+  studentId: string;
+  scheduledAt: string;
+  inspectionFee: number;
+  transportFee: number;
+  otherFee: number;
+  otherLabel?: string;
+  totalPayable: number;
+  fanectoShare: number;
+  inspectorShare: number;
+  note?: string;
+  status: InspectionQuoteStatus;
+  supersededBy?: string;
+  createdAt: string;
+  respondedAt?: string;
+  /** 1-based version per inspection */
+  version?: number;
+  withdrawnAt?: string;
+  changeRequestNote?: string;
+  changeRequestedAt?: string;
+  acceptedAt?: string;
+  paymentId?: string;
+}
 
 export interface PaymentRequest {
   id: string;
@@ -362,7 +566,7 @@ export interface AgentAgreement {
   startDate: string;
   endDate?: string;
   status: AgreementStatus;
-  version: number;
+  version?: number;
   history: { at: string; actorId: string; action: string; note?: string }[];
   landlordAccepted: boolean;
   agentAccepted: boolean;
@@ -418,6 +622,9 @@ export interface ChatMessage {
   /** Local object URL for mock audio playback */
   voiceUrl?: string;
   status?: "sending" | "sent" | "failed";
+  /** Structured message kinds for inspection workflow */
+  kind?: "text" | "quote" | "quote_changes" | "system";
+  quoteId?: string;
 }
 
 export interface Review {
@@ -489,3 +696,32 @@ export interface VerificationRecord {
 
 export const INSPECTION_DISCLAIMER =
   "This report records what the inspector physically observed at the property. It is not a legal title search, ownership confirmation, or government record verification.";
+
+/** Inspector weekly availability — blank until the inspector configures it. */
+export type DayKey = "mon" | "tue" | "wed" | "thu" | "fri" | "sat" | "sun";
+
+export type InspectorAvailabilityStatus = "not_configured" | "paused" | "open";
+
+export interface AvailabilityTimeSlot {
+  id: string;
+  /** HH:mm 24h */
+  start: string;
+  /** HH:mm 24h */
+  end: string;
+}
+
+export type DayAvailabilityMode = "unconfigured" | "unavailable" | "available";
+
+export interface DayAvailability {
+  mode: DayAvailabilityMode;
+  /** Preserved when mode is unavailable so pause-day does not destroy hours */
+  slots: AvailabilityTimeSlot[];
+}
+
+export interface InspectorAvailabilityConfig {
+  status: InspectorAvailabilityStatus;
+  week: Record<DayKey, DayAvailability>;
+  /** Prefer this list; mirrored to User.serviceAreas for discovery */
+  serviceAreas: string[];
+  updatedAt?: string;
+}

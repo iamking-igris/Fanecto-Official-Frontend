@@ -99,6 +99,7 @@ export const users: User[] = [
     joinedAt: "2025-03-11T09:00:00.000Z",
     serviceAreas: ["Yaba", "Akoka", "Surulere", "Gbagada", "Ikeja", "Maryland"],
     inspectionFee: 25000,
+    payoutAccountId: "pa-ngozi",
     completedInspections: 48,
   },
   {
@@ -256,6 +257,26 @@ export const users: User[] = [
     reviewCount: 9,
     joinedAt: "2025-09-09T09:00:00.000Z",
   },
+  {
+    id: "u-ada-insp",
+    role: "inspector",
+    firstName: "Ada",
+    lastName: "Okeke",
+    displayName: "Ada Okeke",
+    email: "ada.okeke@fanecto.demo",
+    phone: "+2348011199001",
+    avatar: "https://api.dicebear.com/9.x/avataaars/svg?seed=AdaOkeke",
+    city: "Lagos",
+    area: "Yaba",
+    bio: "",
+    accountStatus: "active",
+    verificationStatus: "unverified",
+    fanectoVerified: false,
+    serviceAreas: [],
+    inspectionFee: 25000,
+    completedInspections: 0,
+    joinedAt: "2026-10-01T10:00:00.000Z",
+  },
 ];
 
 export const verificationRecords: VerificationRecord[] = [
@@ -316,5 +337,6 @@ export const demoPersonas = [
   { id: "u-funke", blurb: "Direct listings, agent relationship, active agreement." },
   { id: "u-tunde", blurb: "Verified agent with leads, listings and an agreement." },
   { id: "u-ngozi", blurb: "Upcoming and completed inspections, earnings." },
+  { id: "u-ada-insp", blurb: "New inspector — incomplete onboarding checklist." },
   { id: "u-adaeze", blurb: "Pending verification, reports, settlement issues." },
 ] as const;

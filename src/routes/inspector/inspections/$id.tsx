@@ -179,7 +179,12 @@ function View({ id }: { id: string }) {
       isDraft: false,
       disclaimer: INSPECTION_DISCLAIMER,
     };
-    completeInspection(id, finalReport);
+    const r = completeInspection(id, finalReport);
+    if (r && typeof r === "object" && "ok" in r && !r.ok) {
+      toast.error(r.error ?? "Could not submit report");
+      return;
+    }
+    toast.success("Report submitted — earnings eligible (demo)");
     setSubmitOpen(false);
     setShowReport(false);
     toast.success("Inspection report submitted");
@@ -371,7 +376,7 @@ function View({ id }: { id: string }) {
 
       {!inspection.chatUnlocked ? (
         <p className="text-sm text-muted-foreground">
-          Message client unlocks after the client pays the inspection fee.
+          You can message the client any time about this inspection the inspection fee.
         </p>
       ) : null}
 

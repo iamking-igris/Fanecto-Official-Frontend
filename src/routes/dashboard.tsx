@@ -36,6 +36,13 @@ function StudentDashboard() {
   const paymentRequests = useFanecto((s) =>
     s.paymentRequests.filter((r) => r.toUserId === user?.id && r.status === "awaiting_payment"),
   );
+  const inspectionQuoteRequests = useFanecto((s) =>
+    s.inspectionQuotes.filter(
+      (q) =>
+        q.studentId === user?.id &&
+        (q.status === "awaiting_student" || q.status === "accepted"),
+    ),
+  );
   const conversations = useFanecto((s) =>
     s.conversations.filter((c) => user && c.participantIds.includes(user.id)),
   );
@@ -96,6 +103,21 @@ function StudentDashboard() {
       {prompts.map((p) => (
         <ReviewCard key={p.id} promptId={p.id} title={p.title} />
       ))}
+
+      {inspectionQuoteRequests.length > 0 ? (
+        <section className="space-y-3">
+          <h2 className="font-display text-xl font-medium">Inspection payment requests</h2>
+          <Card className="p-4 sm:p-5">
+            <p className="text-sm text-muted-foreground">
+              You have {inspectionQuoteRequests.length} open inspection payment request
+              {inspectionQuoteRequests.length === 1 ? "" : "s"} from an inspector.
+            </p>
+            <Button asChild size="sm" className="mt-3">
+              <Link to="/payments">Review on Payments</Link>
+            </Button>
+          </Card>
+        </section>
+      ) : null}
 
       {/* Actionable: payment requests */}
       {paymentRequests.length > 0 ? (

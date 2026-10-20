@@ -7,6 +7,14 @@ import { Stars } from "@/components/fanecto/stars";
 import { InspectionPill } from "@/components/fanecto/status-pill";
 import { RoleGate } from "@/components/layout/role-gate";
 import { Button } from "@/components/ui/button";
+import {
+  Dialog,
+  DialogContent,
+  DialogDescription,
+  DialogFooter,
+  DialogHeader,
+  DialogTitle,
+} from "@/components/ui/dialog";
 import { Card } from "@/components/ui/card";
 import { Textarea } from "@/components/ui/textarea";
 import { formatDateTime, formatNaira, inspectionSplit } from "@/lib/fanecto/format";
@@ -43,6 +51,10 @@ function InspectionsPage() {
   const properties = useFanecto((s) => s.properties);
   const users = useFanecto((s) => s.users);
   const conversations = useFanecto((s) => s.conversations);
+  const payments = useFanecto((s) => s.payments);
+  const refunds = useFanecto((s) => s.inspectionRefunds);
+  const cancelInspection = useFanecto((s) => s.cancelInspection);
+  const [cancelOpen, setCancelOpen] = useState(false);
 
   const filtered = useMemo(() => {
     return inspections.filter((i) => {
@@ -91,7 +103,7 @@ function InspectionsPage() {
         />
         <EmptyState
           title="No inspections yet"
-          body="Open a home and book an inspector. Chat stays locked until payment succeeds. The report is physical observation — not a title search."
+          body="Open a home and book an inspector. Choose an inspector, chat about timing and cost, then pay only after you accept their payment request. The report is physical observation — not a title search."
           action={
             <Button asChild>
               <Link to="/properties">Find a home</Link>
@@ -265,21 +277,12 @@ function InspectionDetail({
       {/* State messages */}
       {inspection.status === "awaiting_property_authorization" ? (
         <p className="rounded-xl bg-secondary/60 px-3 py-2 text-sm">
-          The inspector accepted your request. The landlord or authorized agent must approve property access
-          before this inspection is confirmed.
+          Payment received. The landlord or authorised agent must approve property access before this visit is
+          confirmed. Paying does not unlock the property.
         </p>
       ) : null}
-      {inspection.status === "access_declined" ? (
-        <p className="rounded-xl bg-secondary/60 px-3 py-2 text-sm">
-          Property access was not authorized, so this inspection cannot proceed. You may request another time
-          or choose another listing.
-        </p>
-      ) : null}
-      {inspection.status === "declined" ? (
-        <p className="rounded-xl bg-secondary/60 px-3 py-2 text-sm">
-          This inspector declined the appointment. Payment status is under review.
-        </p>
-      ) : null}
+      
+      
       {inspection.status === "confirmed" || inspection.status === "scheduled" ? (
         <p className="rounded-xl bg-secondary/40 px-3 py-2 text-sm">
           ✓ Inspector accepted · ✓ Property access authorized
@@ -291,6 +294,17 @@ function InspectionDetail({
         </p>
       ) : null}
 
+      
+      {inspection.status === "requested" || inspection.status === "payment_pending" ? (
+        <p className="rounded-xl bg-secondary/40 px-3 py-2 text-sm">
+          Negotiate in chat. The inspector sends a formal quote; you pay only after you accept it.
+        </p>
+      ) : null}
+
+      {["cancelled", "access_declined", "declined", "no_show"].includes(inspection.status) ? (
+        <RefundStatusCard inspectionId={inspection.id} status={inspection.status} />
+      ) : null}
+
       {/* Actions — same area, state-aware */}
       <div className="flex flex-wrap gap-2 border-t pt-4">
         {hasReport ? (
@@ -299,6 +313,11 @@ function InspectionDetail({
               View report
             </Link>
           </Button>
+        ) : null}
+        {!["completed", "report_ready", "settled", "settlement_pending", "cancelled"].includes(
+          inspection.status,
+        ) ? (
+          <CancelInspectionButton inspectionId={inspectionId} />
         ) : null}
         <Button asChild variant="outline" size="sm">
           <Link
@@ -328,6 +347,162 @@ function InspectionDetail({
         />
       ) : null}
     </Card>
+  );
+}
+
+
+
+function RefundStatusCard({
+  inspectionId,
+  status,
+}: {
+  inspectionId: string;
+  status: string;
+}) {
+  const refunds = useFanecto((s) =>
+    s.inspectionRefunds.filter((r) => r.inspectionId === inspectionId),
+  );
+  const refund = refunds[0];
+  const payment = useFanecto((s) =>
+    s.payments.find(
+      (p) =>
+        p.kind === "inspection" &&
+        (p as { inspectionId?: string }).inspectionId === inspectionId &&
+        (p.status === "captured" || p.status === "settled" || p.status === "refunded"),
+    ),
+  );
+  const reason =
+    status === "access_declined"
+      ? "Access was refused."
+      : status === "declined"
+        ? "The inspector declined this appointment."
+        : status === "no_show"
+          ? "Marked as not completed (simulation)."
+          : "This inspection was cancelled.";
+  if (!refund && !payment) {
+    return (
+      <div className="rounded-xl border border-border bg-card p-4 text-sm">
+        <p className="font-medium">{reason}</p>
+        <p className="mt-1 text-muted-foreground">No payment was taken, so there&apos;s nothing to refund.</p>
+      </div>
+    );
+  }
+  const steps = ["initiated", "processing", "refunded"] as const;
+  const idx =
+    refund?.status === "failed"
+      ? -1
+      : steps.indexOf((refund?.status as (typeof steps)[number]) ?? "initiated");
+  return (
+    <div className="space-y-3 rounded-xl border border-border bg-card p-4">
+      <div className="flex flex-wrap items-center justify-between gap-2">
+        <p className="font-medium">{reason}</p>
+        <span className="rounded-full bg-secondary px-2 py-0.5 text-[11px] font-semibold capitalize">
+          {refund ? `Refund ${refund.status.replace(/_/g, " ")}` : "No refund record"}
+        </span>
+      </div>
+      {refund ? (
+        <>
+          <p className="text-sm tabular-nums">
+            Amount: {formatNaira(refund.amount)} · Ref {refund.id}
+          </p>
+          <p className="text-xs text-muted-foreground">
+            Demo only — not a real bank transfer.
+          </p>
+          {refund.status === "failed" ? (
+            <p className="text-sm text-destructive">Refund needs attention.</p>
+          ) : (
+            <ol className="flex flex-wrap gap-2 text-[11px]">
+              {steps.map((s, i) => (
+                <li
+                  key={s}
+                  className={
+                    i <= idx
+                      ? "rounded-full bg-primary/10 px-2 py-0.5 font-medium text-primary"
+                      : "rounded-full bg-secondary px-2 py-0.5 text-muted-foreground"
+                  }
+                >
+                  {s === "initiated" ? "Started" : s === "processing" ? "Processing" : "Refunded"}
+                </li>
+              ))}
+            </ol>
+          )}
+        </>
+      ) : null}
+    </div>
+  );
+}
+
+
+function CancelInspectionButton({ inspectionId }: { inspectionId: string }) {
+  const cancelInspection = useFanecto((s) => s.cancelInspection);
+  const inspection = useFanecto((s) => s.inspections.find((i) => i.id === inspectionId));
+  const payments = useFanecto((s) => s.payments);
+  const properties = useFanecto((s) => s.properties);
+  const users = useFanecto((s) => s.users);
+  const [open, setOpen] = useState(false);
+  if (!inspection) return null;
+  const prop = properties.find((p) => p.id === inspection.propertyId);
+  const inspector = users.find((u) => u.id === inspection.inspectorId);
+  const captured = payments.find(
+    (p) =>
+      p.kind === "inspection" &&
+      (p as { inspectionId?: string }).inspectionId === inspectionId &&
+      (p.status === "captured" || p.status === "settled"),
+  ) as { amount: number } | undefined;
+  const paidAmount = captured?.amount ?? 0;
+
+  return (
+    <>
+      <Button size="sm" variant="outline" onClick={() => setOpen(true)}>
+        Cancel inspection
+      </Button>
+      <Dialog open={open} onOpenChange={setOpen}>
+        <DialogContent className="max-w-sm">
+          <DialogHeader>
+            <DialogTitle>Cancel this inspection?</DialogTitle>
+            <DialogDescription>
+              {prop?.title ?? "Property"} · {inspector?.displayName ?? "Inspector"}
+              {inspection.scheduledAt ? ` · ${formatDateTime(inspection.scheduledAt)}` : ""}
+            </DialogDescription>
+          </DialogHeader>
+          <div className="space-y-2 text-sm">
+            <p className="capitalize text-muted-foreground">
+              Status: {inspection.status.replace(/_/g, " ")}
+            </p>
+            {paidAmount > 0 ? (
+              <p>
+                Amount paid: <span className="font-medium tabular-nums">{formatNaira(paidAmount)}</span>. A full
+                refund of this amount will be started in the demo (not a real bank refund).
+              </p>
+            ) : (
+              <p>No payment has been captured for this inspection, so there is nothing to refund.</p>
+            )}
+          </div>
+          <DialogFooter>
+            <Button variant="outline" onClick={() => setOpen(false)}>
+              Go back
+            </Button>
+            <Button
+              variant="destructive"
+              onClick={() => {
+                const r = cancelInspection(inspectionId, "Student cancelled unfinished inspection");
+                if (!r.ok) toast.error(r.error);
+                else {
+                  toast.success(
+                    paidAmount > 0
+                      ? "Cancelled. Refund initiated (demo)."
+                      : "Cancelled. No payment to refund.",
+                  );
+                  setOpen(false);
+                }
+              }}
+            >
+              Confirm cancel
+            </Button>
+          </DialogFooter>
+        </DialogContent>
+      </Dialog>
+    </>
   );
 }
 

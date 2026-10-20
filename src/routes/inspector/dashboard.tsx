@@ -1,13 +1,31 @@
 import { createFileRoute, Link } from "@tanstack/react-router";
+import { useEffect, useMemo, useState } from "react";
+import {
+  Banknote,
+  CalendarClock,
+  CheckCircle2,
+  ClipboardList,
+  MapPin,
+  MessageSquare,
+  ShieldCheck,
+  Wallet,
+} from "lucide-react";
+import { InspectorTour } from "@/components/fanecto/inspector-tour";
 import { PageHeader } from "@/components/fanecto/page-header";
-import { Section, StatCard } from "@/components/fanecto/kit";
 import { InspectionPill } from "@/components/fanecto/status-pill";
 import { RoleGate } from "@/components/layout/role-gate";
 import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
 import { formatDateTime, formatNaira, inspectionSplit } from "@/lib/fanecto/format";
+import { selectInspectorEarnings, sumInspectorShare } from "@/lib/fanecto/inspection-earnings";
+import {
+  availabilityOpen,
+  getInspectorOnboarding,
+  identityStatus,
+} from "@/lib/fanecto/inspector-onboarding";
+import { resolveAvailability } from "@/lib/fanecto/inspector-availability";
 import { useCurrentFanectoUser, useFanecto } from "@/lib/fanecto/store";
-import type { Payment } from "@/lib/fanecto/types";
+import { cn } from "@/lib/utils";
 
 export const Route = createFileRoute("/inspector/dashboard")({
   component: () => (
@@ -22,130 +40,467 @@ function View() {
   const properties = useFanecto((s) => s.properties);
   const users = useFanecto((s) => s.users);
   const inspections = useFanecto((s) => s.inspections.filter((i) => i.inspectorId === user?.id));
+  const quotes = useFanecto((s) => s.inspectionQuotes);
+  const payoutAccounts = useFanecto((s) => s.payoutAccounts);
+  const dismissGuide = useFanecto((s) => s.dismissOnboardingGuide);
+  const [tourOpen, setTourOpen] = useState(false);
 
-  const newRequests = inspections.filter((i) =>
-    ["awaiting_confirmation", "paid"].includes(i.status),
+  useEffect(() => {
+    if (typeof window === "undefined") return;
+    const q = new URLSearchParams(window.location.search);
+    if (q.get("tour") === "1") setTourOpen(true);
+  }, []);
+
+  const newInquiries = inspections.filter((i) => {
+    if (i.status !== "requested") return false;
+    return !quotes.some(
+      (q) => q.inspectionId === i.id && q.status !== "superseded" && q.status !== "cancelled",
+    );
+  });
+  const legacyNew = inspections.filter((i) => ["awaiting_confirmation", "paid"].includes(i.status));
+  const newRequests = [...newInquiries, ...legacyNew];
+
+  const quoteAwaiting = inspections.filter((i) =>
+    quotes.some((q) => q.inspectionId === i.id && q.status === "awaiting_student"),
+  );
+  const awaitingPayment = inspections.filter(
+    (i) =>
+      i.status === "payment_pending" ||
+      quotes.some((q) => q.inspectionId === i.id && q.status === "accepted"),
   );
   const awaitingAuth = inspections.filter((i) => i.status === "awaiting_property_authorization");
   const upcoming = inspections.filter((i) =>
     ["confirmed", "scheduled", "in_progress"].includes(i.status),
   );
-  const completed = inspections.filter((i) =>
-    ["completed", "report_ready", "settlement_pending", "settled"].includes(i.status),
+  const reportsDue = inspections.filter(
+    (i) =>
+      ["in_progress", "confirmed", "scheduled"].includes(i.status) &&
+      i.propertyAuthorizationStatus === "approved" &&
+      i.reportStatus !== "ready",
   );
-  const earnings = useFanecto((s) =>
-    s.payments
-      .filter(
-        (p): p is Extract<Payment, { kind: "inspection" }> =>
-          p.kind === "inspection" &&
-          p.inspectorId === user?.id &&
-          (p.status === "settled" || p.status === "settlement_pending" || p.status === "captured"),
-      )
-      .reduce((a, p) => a + p.inspectorShare, 0),
-  );
+
+  const money = useFanecto((s) => {
+    if (!user) return { eligible: 0, pending: 0, paid: 0 };
+    const rows = selectInspectorEarnings(
+      {
+        inspections: s.inspections,
+        payments: s.payments,
+        inspectionQuotes: s.inspectionQuotes,
+        payouts: s.payouts,
+        properties: s.properties,
+      },
+      user.id,
+    );
+    return {
+      eligible: sumInspectorShare(rows, ["eligible"]),
+      pending: sumInspectorShare(rows, ["pending"]),
+      paid: sumInspectorShare(rows, ["paid"]),
+    };
+  });
+
+  const onboarding = user ? getInspectorOnboarding(user, payoutAccounts, true) : null;
+  const avail = user ? resolveAvailability(user) : null;
+  const openAvail = user ? availabilityOpen(user) : false;
+  const idStatus = user ? identityStatus(user) : "not_started";
+  const hasPayout = payoutAccounts.some((a) => a.userId === user?.id);
+
+  const nextAction = useMemo(() => {
+    if (!user || !onboarding) return null;
+    const next = onboarding.steps.find(
+      (s) => s.required && s.status !== "complete" && s.status !== "approved" && s.status !== "submitted",
+    );
+    if (next) return { label: next.label, href: next.href };
+    if (idStatus === "submitted") {
+      return { label: "Identity under review", href: "/settings/verification" };
+    }
+    if (openAvail) return { label: "View inspection requests", href: "/inspector/inspections" };
+    return { label: "Open availability when ready", href: "/inspector/availability" };
+  }, [user, onboarding, idStatus, openAvail]);
+
+  if (!user) return null;
+
+  const showBigOnboarding = onboarding?.showCard && !onboarding.complete;
 
   return (
-    <div className="space-y-8">
-      <PageHeader
-        kicker="Inspector workspace"
-        title={`Hello, ${user?.firstName}.`}
-        description="Manage inspection requests, appointments and reports. Payout becomes eligible only after you submit the final report. Fanecto retains 20% of the inspection fee."
-      />
+    <div className="space-y-8 pb-12">
+      <InspectorTour open={tourOpen} onClose={() => setTourOpen(false)} />
 
-      <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-5">
-        <StatCard label="New requests" value={newRequests.length} href="/inspector/inspections" />
-        <StatCard label="Awaiting auth" value={awaitingAuth.length} href="/inspector/inspections" />
-        <StatCard label="Upcoming" value={upcoming.length} href="/inspector/inspections" />
-        <StatCard label="Completed" value={completed.length} href="/inspector/reports" />
-        <StatCard label="Earnings (80%)" value={formatNaira(earnings)} href="/inspector/earnings" />
+      {/* Hero */}
+      <section className="overflow-hidden rounded-2xl border border-border bg-card shadow-[var(--shadow-border)]">
+        <div className="flex flex-col gap-5 p-5 sm:flex-row sm:items-center sm:justify-between sm:p-6">
+          <div className="flex min-w-0 items-start gap-4">
+            <img
+              src={user.avatar}
+              alt=""
+              className="size-14 shrink-0 rounded-full object-cover ring-2 ring-primary/15 sm:size-16"
+            />
+            <div className="min-w-0">
+              <p className="text-xs font-semibold uppercase tracking-[0.14em] text-primary">
+                Inspector workspace
+              </p>
+              <h1 className="mt-1 font-display text-2xl font-medium tracking-tight sm:text-3xl">
+                Hello, {user.firstName}.
+              </h1>
+              <p className="mt-1 max-w-xl text-sm text-muted-foreground">
+                Manage inspection requests, send formal quotes, submit reports, and track when your 80% share becomes
+                eligible — after the report, not before.
+              </p>
+              <div className="mt-3 flex flex-wrap gap-2">
+                <StatusChip
+                  icon={<ShieldCheck className="size-3.5" />}
+                  label={
+                    idStatus === "approved"
+                      ? "Identity approved"
+                      : idStatus === "submitted"
+                        ? "Identity under review"
+                        : "Identity not started"
+                  }
+                  tone={idStatus === "approved" ? "good" : idStatus === "submitted" ? "warn" : "muted"}
+                />
+                <StatusChip
+                  icon={<CalendarClock className="size-3.5" />}
+                  label={openAvail ? "Open for requests" : avail?.status === "paused" ? "Availability paused" : "Availability not open"}
+                  tone={openAvail ? "good" : "muted"}
+                />
+                <StatusChip
+                  icon={<Wallet className="size-3.5" />}
+                  label={hasPayout ? "Payout account on file" : "No payout account"}
+                  tone={hasPayout ? "good" : "warn"}
+                />
+              </div>
+            </div>
+          </div>
+          {nextAction ? (
+            <Button asChild className="shrink-0">
+              <Link to={nextAction.href as never}>{nextAction.label}</Link>
+            </Button>
+          ) : null}
+        </div>
+      </section>
+
+      {/* Welcome for brand-new */}
+      {!user.welcomeSeen ? (
+        <Card className="space-y-4 border-primary/25 p-5">
+          <div>
+            <p className="text-xs font-semibold uppercase tracking-[0.12em] text-primary">Welcome</p>
+            <h2 className="mt-1 font-display text-2xl font-medium">Welcome to Fanecto</h2>
+            <p className="mt-2 text-sm text-muted-foreground">
+              Complete identity, profile, availability and payout setup so you can receive inspection work with
+              confidence.
+            </p>
+          </div>
+          <div className="flex flex-wrap gap-2">
+            <Button onClick={() => useFanecto.getState().markWelcomeSeen()}>Start setup</Button>
+            <Button variant="outline" onClick={() => useFanecto.getState().markWelcomeSeen()}>
+              Continue to dashboard
+            </Button>
+          </div>
+        </Card>
+      ) : null}
+
+      {/* Onboarding */}
+      {user.welcomeSeen && showBigOnboarding && onboarding ? (
+        <section className="rounded-2xl border border-primary/20 bg-gradient-to-br from-card to-primary/[0.04] p-5 sm:p-6">
+          <div className="flex flex-wrap items-start justify-between gap-3">
+            <div>
+              <p className="text-xs font-semibold uppercase tracking-[0.12em] text-primary">Setup</p>
+              <h2 className="mt-1 font-display text-xl font-medium sm:text-2xl">Get ready for inspections</h2>
+              <p className="mt-1 text-sm text-muted-foreground">
+                Progress uses saved data only — visiting a page does not complete a step.
+              </p>
+            </div>
+            <div className="text-right">
+              <p className="font-display text-3xl tabular-nums text-primary">{onboarding.progress}%</p>
+              <p className="text-xs text-muted-foreground">required setup</p>
+            </div>
+          </div>
+          <div className="mt-4 h-2 overflow-hidden rounded-full bg-secondary">
+            <div
+              className="h-full rounded-full bg-primary transition-all"
+              style={{ width: `${onboarding.progress}%` }}
+            />
+          </div>
+          <ul className="mt-5 grid gap-2 sm:grid-cols-2">
+            {onboarding.steps.map((s) => (
+              <li
+                key={s.id}
+                className="flex items-center justify-between gap-2 rounded-xl border border-border/80 bg-card/80 px-3 py-2.5"
+              >
+                <div className="min-w-0">
+                  <p className="truncate text-sm font-medium">{s.label}</p>
+                  <p className="text-[11px] capitalize text-muted-foreground">
+                    {s.status.replace(/_/g, " ")}
+                    {!s.required ? " · optional" : ""}
+                  </p>
+                </div>
+                <Button asChild size="sm" variant="outline" className="shrink-0">
+                  <Link to={s.href as never}>
+                    {s.status === "complete" || s.status === "approved" ? "View" : "Continue"}
+                  </Link>
+                </Button>
+              </li>
+            ))}
+          </ul>
+          <div className="mt-4 flex flex-wrap gap-2">
+            <Button size="sm" onClick={() => setTourOpen(true)}>
+              Start product tour
+            </Button>
+            <Button size="sm" variant="ghost" onClick={() => dismissGuide()}>
+              Dismiss for now
+            </Button>
+          </div>
+        </section>
+      ) : user.welcomeSeen && onboarding?.complete ? (
+        <div className="flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-emerald-200/80 bg-emerald-50/50 px-4 py-3 text-sm">
+          <p className="flex items-center gap-2 font-medium text-emerald-950">
+            <CheckCircle2 className="size-4 text-emerald-700" />
+            Your inspector profile is set up
+            {idStatus === "submitted" ? " · identity still under review" : ""}
+          </p>
+          <Button size="sm" variant="outline" onClick={() => setTourOpen(true)}>
+            Restart tour
+          </Button>
+        </div>
+      ) : null}
+
+      {/* Stats — compact for empty new accounts */}
+      <div className="grid grid-cols-2 gap-2 sm:grid-cols-3 lg:grid-cols-6">
+        <MiniStat label="New inquiries" value={newRequests.length} href="/inspector/inspections" />
+        <MiniStat label="Quotes out" value={quoteAwaiting.length} href="/inspector/inspections" />
+        <MiniStat label="Awaiting pay" value={awaitingPayment.length} href="/inspector/inspections" />
+        <MiniStat label="Awaiting access" value={awaitingAuth.length} href="/inspector/inspections" />
+        <MiniStat label="Upcoming" value={upcoming.length} href="/inspector/inspections" />
+        <MiniStat label="Reports due" value={reportsDue.length} href="/inspector/inspections" />
       </div>
 
-      <Section
-        title="New requests"
-        action={
-          <Link to="/inspector/inspections" className="text-sm font-medium text-primary">
-            All jobs
-          </Link>
-        }
-      >
-        {newRequests.length === 0 ? (
-          <p className="text-sm text-muted-foreground">No new paid requests waiting for your response.</p>
-        ) : (
-          <ul className="space-y-3">
+      <div className="grid gap-6 lg:grid-cols-5">
+        {/* Work column */}
+        <div className="space-y-6 lg:col-span-3">
+          <WorkSection
+            title="New inquiries"
+            empty="No new inquiries. When a student starts an inspection conversation, it shows up here."
+            action={
+              <Link to="/inspector/inspections" className="text-sm font-medium text-primary">
+                All jobs
+              </Link>
+            }
+          >
             {newRequests.slice(0, 4).map((i) => {
               const p = properties.find((x) => x.id === i.propertyId);
               const client = users.find((u) => u.id === i.seekerId);
-              const split = inspectionSplit(i.fee);
               return (
-                <Card key={i.id} className="p-4">
-                  <div className="flex flex-wrap gap-4">
-                    {p?.images[0] ? (
-                      <img src={p.images[0]} alt="" className="size-20 shrink-0 rounded-xl object-cover" />
-                    ) : (
-                      <div className="size-20 shrink-0 rounded-xl bg-secondary" />
-                    )}
-                    <div className="min-w-0 flex-1 space-y-1">
-                      <div className="flex flex-wrap items-center gap-2">
-                        <p className="font-medium">{p?.title ?? "Property"}</p>
-                        <InspectionPill status={i.status} />
-                      </div>
-                      <p className="text-sm text-muted-foreground">
-                        {p?.area}, {p?.city} · Requested by {client?.displayName ?? "Client"}
-                      </p>
-                      <p className="text-sm text-muted-foreground">
-                        {i.scheduledAt ? formatDateTime(i.scheduledAt) : "Time to confirm"}
-                      </p>
-                      <p className="text-sm tabular-nums">
-                        Inspection {formatNaira(i.fee)} · Fanecto 20% {formatNaira(split.fanecto)} ·{" "}
-                        <span className="font-medium">You {formatNaira(split.inspector)}</span>
-                      </p>
-                      <div className="flex flex-wrap gap-2 pt-2">
-                        <Button asChild size="sm">
-                          <Link to="/inspector/inspections/$id" params={{ id: i.id }}>
-                            View request
-                          </Link>
-                        </Button>
-                      </div>
-                    </div>
-                  </div>
-                </Card>
+                <WorkRow
+                  key={i.id}
+                  title={p?.title ?? "Property"}
+                  meta={`${p?.area ?? ""}${p?.city ? `, ${p.city}` : ""} · ${client?.displayName ?? "Client"}`}
+                  status={<InspectionPill status={i.status} />}
+                  href={`/inspector/inspections/${i.id}`}
+                  image={p?.images?.[0]}
+                />
               );
             })}
-          </ul>
-        )}
-      </Section>
+          </WorkSection>
 
-      <Section title="Upcoming">
-        {upcoming.length === 0 ? (
-          <p className="text-sm text-muted-foreground">No confirmed appointments yet.</p>
-        ) : (
-          <ul className="space-y-2">
-            {upcoming.map((i) => {
+          <WorkSection
+            title="Upcoming inspections"
+            empty="No confirmed visits yet. Access approval and payment must complete before a visit is confirmed."
+          >
+            {upcoming.slice(0, 4).map((i) => {
               const p = properties.find((x) => x.id === i.propertyId);
-              const client = users.find((u) => u.id === i.seekerId);
-              const split = inspectionSplit(i.fee);
               return (
-                <li key={i.id}>
+                <WorkRow
+                  key={i.id}
+                  title={p?.title ?? "Property"}
+                  meta={i.scheduledAt ? formatDateTime(i.scheduledAt) : "Schedule pending"}
+                  status={<InspectionPill status={i.status} />}
+                  href={`/inspector/inspections/${i.id}`}
+                  image={p?.images?.[0]}
+                />
+              );
+            })}
+          </WorkSection>
+
+          <WorkSection
+            title="Reports due"
+            empty="No reports waiting. Submit the shared report after the visit — that unlocks payout eligibility."
+          >
+            {reportsDue.slice(0, 3).map((i) => {
+              const p = properties.find((x) => x.id === i.propertyId);
+              return (
+                <WorkRow
+                  key={i.id}
+                  title={p?.title ?? "Property"}
+                  meta="Access approved · report required"
+                  status={<InspectionPill status={i.status} />}
+                  href={`/inspector/inspections/${i.id}`}
+                  image={p?.images?.[0]}
+                />
+              );
+            })}
+          </WorkSection>
+        </div>
+
+        {/* Finance / shortcuts */}
+        <div className="space-y-4 lg:col-span-2">
+          <section className="rounded-2xl border border-border bg-card p-5">
+            <div className="flex items-center gap-2">
+              <Banknote className="size-4 text-primary" />
+              <h2 className="font-display text-lg font-medium">Earnings</h2>
+            </div>
+            <p className="mt-1 text-xs text-muted-foreground">
+              Eligible only after report submission. Demo figures — not bank transfers.
+            </p>
+            <dl className="mt-4 space-y-3">
+              <div className="flex justify-between text-sm">
+                <dt className="text-muted-foreground">Pending (awaiting report)</dt>
+                <dd className="tabular-nums font-medium">{formatNaira(money.pending)}</dd>
+              </div>
+              <div className="flex justify-between text-sm">
+                <dt className="text-muted-foreground">Eligible</dt>
+                <dd className="tabular-nums font-medium text-primary">{formatNaira(money.eligible)}</dd>
+              </div>
+              <div className="flex justify-between text-sm">
+                <dt className="text-muted-foreground">Paid out (demo)</dt>
+                <dd className="tabular-nums font-medium">{formatNaira(money.paid)}</dd>
+              </div>
+            </dl>
+            <div className="mt-4 flex flex-wrap gap-2">
+              <Button asChild size="sm">
+                <Link to="/inspector/earnings">Earnings</Link>
+              </Button>
+              <Button asChild size="sm" variant="outline">
+                <Link to={"/inspector/payouts" as never}>
+                  {hasPayout ? "Payout account" : "Add payout account"}
+                </Link>
+              </Button>
+            </div>
+          </section>
+
+          <section className="rounded-2xl border border-border bg-card p-5">
+            <h2 className="font-display text-lg font-medium">Shortcuts</h2>
+            <ul className="mt-3 space-y-1">
+              {[
+                { to: "/inspector/inspections", label: "Inspections", icon: ClipboardList },
+                { to: "/inspector/messages", label: "Messages", icon: MessageSquare },
+                { to: "/inspector/availability", label: "Availability", icon: MapPin },
+                { to: "/inspector/payouts", label: "Payouts", icon: Wallet },
+              ].map((item) => (
+                <li key={item.to}>
                   <Link
-                    to="/inspector/inspections/$id"
-                    params={{ id: i.id }}
-                    className="flex items-center justify-between gap-3 rounded-xl bg-card px-4 py-3 shadow-[var(--shadow-border)] transition-colors hover:bg-secondary/40"
+                    to={item.to as never}
+                    className="flex items-center gap-2 rounded-lg px-2 py-2 text-sm transition-colors hover:bg-secondary/60"
                   >
-                    <div className="min-w-0">
-                      <p className="truncate text-sm font-medium">{p?.title}</p>
-                      <p className="text-xs text-muted-foreground">
-                        {client?.displayName} · {i.scheduledAt ? formatDateTime(i.scheduledAt) : "—"} · You{" "}
-                        {formatNaira(split.inspector)}
-                      </p>
-                    </div>
-                    <InspectionPill status={i.status} />
+                    <item.icon className="size-4 text-primary" />
+                    {item.label}
                   </Link>
                 </li>
-              );
-            })}
-          </ul>
-        )}
-      </Section>
+              ))}
+            </ul>
+          </section>
+        </div>
+      </div>
     </div>
+  );
+}
+
+function StatusChip({
+  icon,
+  label,
+  tone,
+}: {
+  icon: React.ReactNode;
+  label: string;
+  tone: "good" | "warn" | "muted";
+}) {
+  return (
+    <span
+      className={cn(
+        "inline-flex items-center gap-1.5 rounded-full px-2.5 py-1 text-xs font-medium",
+        tone === "good" && "bg-emerald-50 text-emerald-900",
+        tone === "warn" && "bg-amber-50 text-amber-950",
+        tone === "muted" && "bg-secondary text-muted-foreground",
+      )}
+    >
+      {icon}
+      {label}
+    </span>
+  );
+}
+
+function MiniStat({ label, value, href }: { label: string; value: number; href: string }) {
+  return (
+    <Link
+      to={href as never}
+      className="rounded-2xl border border-border bg-card px-3 py-3 transition-colors hover:border-primary/30"
+    >
+      <p className="text-[11px] text-muted-foreground">{label}</p>
+      <p className="mt-0.5 font-display text-2xl tabular-nums">{value}</p>
+    </Link>
+  );
+}
+
+function WorkSection({
+  title,
+  empty,
+  action,
+  children,
+}: {
+  title: string;
+  empty: string;
+  action?: React.ReactNode;
+  children: React.ReactNode;
+}) {
+  const items = Array.isArray(children) ? children.filter(Boolean) : [children];
+  const has = items.some(Boolean) && (Array.isArray(children) ? children.length > 0 : Boolean(children));
+  return (
+    <section>
+      <div className="mb-3 flex items-end justify-between gap-3">
+        <h2 className="font-display text-xl font-medium tracking-tight">{title}</h2>
+        {action}
+      </div>
+      {!has || (Array.isArray(children) && children.length === 0) ? (
+        <p className="rounded-2xl border border-dashed border-border bg-card/50 px-4 py-6 text-sm text-muted-foreground">
+          {empty}
+        </p>
+      ) : (
+        <ul className="space-y-2">{children}</ul>
+      )}
+    </section>
+  );
+}
+
+function WorkRow({
+  title,
+  meta,
+  status,
+  href,
+  image,
+}: {
+  title: string;
+  meta: string;
+  status: React.ReactNode;
+  href: string;
+  image?: string;
+}) {
+  return (
+    <li>
+      <Link
+        to={href as never}
+        className="flex gap-3 rounded-2xl border border-border bg-card p-3 transition-colors hover:border-primary/25"
+      >
+        {image ? (
+          <img src={image} alt="" className="size-14 shrink-0 rounded-xl object-cover" />
+        ) : (
+          <div className="size-14 shrink-0 rounded-xl bg-secondary" />
+        )}
+        <div className="min-w-0 flex-1">
+          <div className="flex flex-wrap items-center gap-2">
+            <p className="truncate font-medium">{title}</p>
+            {status}
+          </div>
+          <p className="mt-0.5 text-sm text-muted-foreground">{meta}</p>
+        </div>
+      </Link>
+    </li>
   );
 }

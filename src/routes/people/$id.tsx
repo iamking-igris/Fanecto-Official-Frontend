@@ -7,6 +7,7 @@ import { Card } from "@/components/ui/card";
 import { ROLE_LABEL } from "@/lib/fanecto/constants";
 import { formatDate, formatDateTime } from "@/lib/fanecto/format";
 import { useCurrentFanectoUser, useFanecto } from "@/lib/fanecto/store";
+import { selectInspectorStats } from "@/lib/fanecto/inspector-stats";
 import { z } from "zod";
 
 const searchSchema = z.object({
@@ -45,11 +46,16 @@ function PersonProfile() {
     );
   }
 
+  const inspStats =
+    person.role === "inspector"
+      ? selectInspectorStats(person, inspections, reviews)
+      : null;
   const avg =
-    reviews.length > 0
+    inspStats?.averageRating ??
+    (reviews.length > 0
       ? Math.round((reviews.reduce((s, r) => s + r.rating, 0) / reviews.length) * 10) / 10
-      : person.rating;
-  const reviewCount = reviews.length || person.reviewCount || 0;
+      : person.rating);
+  const reviewCount = inspStats?.reviewCount ?? (reviews.length || person.reviewCount || 0);
 
   const dist = [5, 4, 3, 2, 1].map((star) => ({
     star,
@@ -65,6 +71,8 @@ function PersonProfile() {
             ["report_ready", "completed", "settlement_pending", "settled"].includes(i.status),
         )
       : [];
+  const completedCountDisplay =
+    inspStats?.completedCount ?? completedInspections.length;
 
   const completedRentalsAsProvider =
     person.role === "landlord" || person.role === "agent"
@@ -239,7 +247,7 @@ function PersonProfile() {
                 ))}
               </ul>
             )}
-            {person.role === "inspector" && person.completedInspections ? (
+            {person.role === "inspector" && (completedCountDisplay > 0 || person.completedInspections) ? (
               <p className="text-xs text-muted-foreground">
                 Platform total: {person.completedInspections} completed inspections
               </p>

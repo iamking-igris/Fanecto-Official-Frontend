@@ -1,7 +1,8 @@
+import { formatFeeRange } from "@/lib/fanecto/inspector-onboarding";
 import { createFileRoute, Link, useNavigate, useRouter } from "@tanstack/react-router";
 import { z } from "zod";
 import { Flag, Heart, MessageSquare, Share2 } from "lucide-react";
-import { useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import { toast } from "sonner";
 import { FanectoVerifiedBadge, IdentityVerifiedBadge, InspectedBadge } from "@/components/fanecto/badges";
 import { MockPay } from "@/components/fanecto/mock-pay";
@@ -23,6 +24,11 @@ import {
   rentalTotal,
 } from "@/lib/fanecto/format";
 import { useCurrentFanectoUser, useFanecto } from "@/lib/fanecto/store";
+import {
+  selectInspectorStats,
+  sortInspectors,
+  type SortMode,
+} from "@/lib/fanecto/inspector-stats";
 import { INSPECTION_DISCLAIMER } from "@/lib/fanecto/types";
 import { cn } from "@/lib/utils";
 
@@ -101,6 +107,8 @@ function PropertyBackLink() {
 
 const propertySearchSchema = z.object({
   from: z.string().optional(),
+  inspect: z.string().optional(),
+  i: z.string().optional(),
 });
 
 export const Route = createFileRoute("/properties/$id")({
@@ -116,22 +124,45 @@ function PropertyDetailPage() {
   const agent = useFanecto((s) => s.users.find((u) => u.id === property?.agentId));
   const provider = agent ?? landlord;
   const reviews = useFanecto((s) => s.reviews.filter((r) => r.targetUserId === provider?.id && r.status === "visible"));
-  const inspectors = useFanecto((s) =>
-    s.users.filter(
+  const inspectionsAll = useFanecto((s) => s.inspections);
+  const reviewsAll = useFanecto((s) => s.reviews);
+  const inspectorsPool = useFanecto((s) => {
+    const active = s.users.filter((u) => u.role === "inspector" && u.accountStatus === "active");
+    const area = property?.area ?? "";
+    const city = property?.city ?? "";
+    const local = active.filter(
       (u) =>
-        u.role === "inspector" &&
-        u.accountStatus === "active" &&
-        u.verificationStatus === "verified" &&
-        (!u.serviceAreas || u.serviceAreas.includes(property?.area ?? "") || u.city === property?.city),
-    ),
-  );
-  const fallbackInspectors = useFanecto((s) => s.users.filter((u) => u.role === "inspector" && u.verificationStatus === "verified"));
-  const list = inspectors.length ? inspectors : fallbackInspectors;
+        (u.serviceAreas?.length
+          ? u.serviceAreas.some(
+              (a) =>
+                a.toLowerCase().includes(area.toLowerCase()) ||
+                area.toLowerCase().includes(a.toLowerCase()),
+            )
+          : false) ||
+        u.city === city ||
+        !u.serviceAreas?.length,
+    );
+    return local.length ? local : active;
+  });
+  const [sortMode, setSortMode] = useState<SortMode>("recommended");
+  const list = useMemo(() => {
+    const stats = new Map(
+      inspectorsPool.map((u) => [u.id, selectInspectorStats(u, inspectionsAll, reviewsAll)]),
+    );
+    return sortInspectors(
+      inspectorsPool,
+      sortMode,
+      stats,
+      property?.area,
+      property?.city,
+    );
+  }, [inspectorsPool, inspectionsAll, reviewsAll, sortMode, property?.area, property?.city]);
   const saved = useFanecto((s) => s.savedIds.includes(id));
   const toggleSave = useFanecto((s) => s.toggleSave);
   const user = useCurrentFanectoUser();
   const startRentalConversation = useFanecto((s) => s.startRentalConversation);
   const bookAndPayInspection = useFanecto((s) => s.bookAndPayInspection);
+  const startInspectionInquiry = useFanecto((s) => s.startInspectionInquiry);
   const payRent = useFanecto((s) => s.payRent);
   const fileReport = useFanecto((s) => s.fileReport);
   const [active, setActive] = useState(0);
@@ -141,6 +172,13 @@ function PropertyDetailPage() {
   const [reportOpen, setReportOpen] = useState(false);
   const [inspectorId, setInspectorId] = useState<string | null>(null);
   const [reportReason, setReportReason] = useState("");
+  const searchParams = Route.useSearch();
+  useEffect(() => {
+    if (searchParams.inspect === "1") {
+      setInspectOpen(true);
+      if (searchParams.i) setInspectorId(searchParams.i);
+    }
+  }, [searchParams.inspect, searchParams.i]);
 
   if (!property) {
     return (
@@ -373,66 +411,105 @@ function PropertyDetailPage() {
       </div>
 
       <Dialog open={inspectOpen} onOpenChange={setInspectOpen}>
-        <DialogContent className="max-h-[90vh] overflow-y-auto">
+        <DialogContent className="max-h-[90vh] overflow-y-auto sm:max-w-lg">
           <DialogHeader>
             <DialogTitle>Book a physical inspection</DialogTitle>
             <DialogDescription>
-              Choose an inspector, pay the fee, then chat unlocks. Funds are staged until the inspection completes (20%
-              Fanecto / 80% inspector). Not legal escrow.
+              Choose an inspector and start a conversation. Discuss timing, the inspection fee and any transport cost.
+              The inspector will send a formal quote — you only pay after you accept it. Payment does not grant property
+              access; the landlord or authorised agent must still approve the visit.
             </DialogDescription>
           </DialogHeader>
-          <ul className="space-y-3">
-            {list.map((ins) => (
-              <li key={ins.id}>
-                <button
-                  type="button"
-                  onClick={() => setInspectorId(ins.id)}
-                  className={cn(
-                    "w-full rounded-xl border p-3 text-left",
-                    inspectorId === ins.id ? "border-primary" : "border-border",
-                  )}
-                >
-                  <div className="flex items-center justify-between gap-2">
-                    <span className="font-medium">{ins.displayName}</span>
-                    <span className="text-sm tabular-nums">{formatNaira(ins.inspectionFee ?? 25000)}</span>
-                  </div>
-                  <div className="mt-1 flex flex-wrap gap-2">
-                    <FanectoVerifiedBadge user={ins} compact />
-                    <Stars value={ins.rating} count={ins.reviewCount} />
-                  </div>
-                  <p className="mt-1 text-xs text-muted-foreground">
-                    {ins.serviceAreas?.join(" · ")} · {ins.completedInspections} completed
-                  </p>
-                </button>
-              </li>
-            ))}
-          </ul>
+          <div className="flex items-center gap-2">
+            <label className="text-xs text-muted-foreground" htmlFor="insp-sort">
+              Sort
+            </label>
+            <select
+              id="insp-sort"
+              className="h-9 flex-1 rounded-lg border border-border bg-background px-2 text-sm"
+              value={sortMode}
+              onChange={(e) => setSortMode(e.target.value as SortMode)}
+            >
+              <option value="recommended">Recommended</option>
+              <option value="highest_rated">Highest rated</option>
+              <option value="most_experienced">Most experienced</option>
+              <option value="soonest">Soonest available</option>
+            </select>
+          </div>
+          {list.length === 0 ? (
+            <p className="rounded-xl border border-dashed border-border px-4 py-8 text-center text-sm text-muted-foreground">
+              No inspectors cover this area yet. Try another listing or check back soon.
+            </p>
+          ) : (
+            <ul className="space-y-3">
+              {list.map((ins) => (
+                <li key={ins.id}>
+                  <button
+                    type="button"
+                    onClick={() => setInspectorId(ins.id)}
+                    className={cn(
+                      "w-full rounded-xl border p-3 text-left transition-colors",
+                      inspectorId === ins.id ? "border-primary bg-primary/5" : "border-border hover:bg-secondary/40",
+                    )}
+                  >
+                    {inspectorId === ins.id ? (
+                      <span className="mb-1 text-[10px] font-semibold uppercase tracking-wide text-primary">
+                        Selected
+                      </span>
+                    ) : null}
+                    <div className="flex items-start gap-3">
+                      <img
+                        src={ins.avatar}
+                        alt=""
+                        className="size-11 shrink-0 rounded-full object-cover ring-1 ring-border"
+                      />
+                      <div className="min-w-0 flex-1">
+                        <div className="flex flex-wrap items-center gap-2">
+                          <span className="font-medium">{ins.displayName}</span>
+                          <FanectoVerifiedBadge user={ins} compact />
+                        </div>
+                        <InspectorCardMeta inspector={ins} inspections={inspectionsAll} reviews={reviewsAll} />
+                      </div>
+                    </div>
+                  </button>
+                </li>
+              ))}
+            </ul>
+          )}
           {selectedInspector ? (
-            <MockPay
-              title="Inspection fee"
-              lines={[
-                { label: "Inspector fee", value: selectedInspector.inspectionFee ?? 25000 },
-                {
-                  label: "After completion: Fanecto 20%",
-                  value: inspectionSplit(selectedInspector.inspectionFee ?? 25000).fanecto,
-                  muted: true,
-                },
-                {
-                  label: "After completion: Inspector 80%",
-                  value: inspectionSplit(selectedInspector.inspectionFee ?? 25000).inspector,
-                  muted: true,
-                },
-              ]}
-              total={selectedInspector.inspectionFee ?? 25000}
-              disclaimer="Chat unlocks only after this mock payment succeeds. Contact sharing is then allowed."
-              successMessage="Payment captured. Chat unlocked — opening your inspections."
-              onSuccess={() => {
-                const iid = bookAndPayInspection(property.id, selectedInspector.id);
-                setInspectOpen(false);
-                toast.success("Inspection paid. Chat is unlocked.");
-                void navigate({ to: "/inspections", search: { id: iid } });
-              }}
-            />
+            <div className="flex flex-wrap gap-2 border-t border-border pt-4">
+              <Button
+                asChild
+                variant="outline"
+                size="sm"
+              >
+                <Link
+                  to="/people/$id"
+                  params={{ id: selectedInspector.id }}
+                  search={{ from: `/properties/${property.id}?inspect=1&i=${selectedInspector.id}` }}
+                >
+                  View profile
+                </Link>
+              </Button>
+              <Button
+                size="sm"
+                onClick={() => {
+                  const res = startInspectionInquiry(property.id, selectedInspector.id);
+                  if (!res.ok) {
+                    toast.error(res.error ?? "Could not start conversation");
+                    return;
+                  }
+                  setInspectOpen(false);
+                  toast.success("Conversation opened. Negotiate the fee, then wait for a formal quote.");
+                  void navigate({
+                    to: "/messages",
+                    search: { c: res.conversationId },
+                  });
+                }}
+              >
+                Message {selectedInspector.displayName.split(" ")[0]}
+              </Button>
+            </div>
           ) : null}
         </DialogContent>
       </Dialog>
@@ -539,5 +616,46 @@ function PropertyDetailPage() {
         </div>
       ) : null}
     </SmartShell>
+  );
+}
+
+
+function InspectorCardMeta({
+  inspector,
+  inspections,
+  reviews,
+}: {
+  inspector: import("@/lib/fanecto/types").User;
+  inspections: import("@/lib/fanecto/types").Inspection[];
+  reviews: import("@/lib/fanecto/types").Review[];
+}) {
+  const stats = selectInspectorStats(inspector, inspections, reviews);
+  return (
+    <>
+      <div className="mt-0.5">
+        {stats.hasReviews && stats.averageRating != null ? (
+          <Stars value={stats.averageRating} count={stats.reviewCount} />
+        ) : (
+          <span className="text-xs text-muted-foreground">No reviews yet</span>
+        )}
+      </div>
+      <p className="mt-1 text-xs text-muted-foreground">
+        {stats.isNew
+          ? "New to Fanecto"
+          : `${stats.completedCount} completed inspection${stats.completedCount === 1 ? "" : "s"}`}
+        {stats.serviceAreas.length
+          ? ` · ${stats.serviceAreas.slice(0, 3).join(", ")}${stats.serviceAreas.length > 3 ? ` +${stats.serviceAreas.length - 3}` : ""}`
+          : ""}
+      </p>
+      <p className="mt-1 text-xs text-muted-foreground">
+        {formatFeeRange(inspector)
+          ? `Typical fee: ${formatFeeRange(inspector)}`
+          : "Fee discussed before booking"}
+      </p>
+      <p className="mt-1 text-xs text-muted-foreground">
+        Final fee and transport are agreed in chat, then confirmed on a payment request.
+      </p>
+      <p className="mt-0.5 text-xs text-muted-foreground">Availability not set</p>
+    </>
   );
 }

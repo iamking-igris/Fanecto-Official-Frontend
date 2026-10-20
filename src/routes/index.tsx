@@ -162,7 +162,7 @@ function HomePage() {
               points={[
                 "Posting a roommate listing is free",
                 "The person who wants to connect pays",
-                "Chat unlocks after payment",
+                "Chat first, pay after you accept a quote",
                 "No roommate reviews",
               ]}
               cta={{ label: "Find roommates", to: "/roommates" }}
@@ -173,7 +173,7 @@ function HomePage() {
               price="Per job"
               unit="fee set per inspector"
               points={[
-                "Pay before chat opens with the inspector",
+                "Negotiate in chat, then accept a payment request",
                 "80% to inspector · 20% to Fanecto",
                 "Structured report, not a legal title check",
                 "Walk away free if the unit isn’t right",
@@ -206,7 +206,7 @@ function HomePage() {
                 {
                   n: "2",
                   t: "Inspect",
-                  d: "Request a verified inspector. Pay the inspection fee, then chat unlocks. Review the report before renting.",
+                  d: "Request an inspector, negotiate in chat, accept a payment request, then review the report before renting.",
                 },
                 {
                   n: "3",

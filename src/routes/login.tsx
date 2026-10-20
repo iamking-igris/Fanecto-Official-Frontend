@@ -12,10 +12,19 @@ export const Route = createFileRoute("/login")({ component: LoginPage });
 
 function LoginPage() {
   const users = useFanecto((s) => s.users);
+  const authenticateWithPassword = useFanecto((s) => s.authenticateWithPassword);
   const signIn = useFanecto((s) => s.signIn);
   const navigate = useNavigate();
-  const [email, setEmail] = useState("chioma@student.fanecto.demo");
+  const [email, setEmail] = useState("");
+  const [password, setPassword] = useState("");
   const [error, setError] = useState("");
+  const [loading, setLoading] = useState(false);
+
+  function goHome(userId: string) {
+    const user = useFanecto.getState().users.find((u) => u.id === userId);
+    if (!user) return;
+void navigate({ to: ROLE_HOME[user.role] });
+  }
 
   return (
     <div className="min-h-dvh bg-background">
@@ -35,70 +44,95 @@ function LoginPage() {
           <Logo />
           <h1 className="mt-8 font-display text-3xl">Sign in</h1>
           <p className="mt-2 text-sm text-muted-foreground">
-            This frontend uses demo personas. Any listed email signs you in as that role. There is no live password
-            check.
+            Use the email and password from registration, or pick a seeded demo persona below (no password required for
+            seed accounts).
           </p>
           <form
             className="mt-6 space-y-4"
             onSubmit={(e) => {
               e.preventDefault();
-              const user = users.find((u) => u.email.toLowerCase() === email.toLowerCase());
-              if (!user) {
-                setError("No demo account with that email. Pick a persona below.");
+              if (loading) return;
+              setError("");
+              setLoading(true);
+              const res = authenticateWithPassword(email, password || " ");
+              setLoading(false);
+              if (!res.ok || !res.userId) {
+                setError(res.error ?? "Sign in failed");
                 return;
               }
-              signIn(user.id);
-              void navigate({ to: ROLE_HOME[user.role] });
+              goHome(res.userId);
             }}
           >
             <div>
               <Label htmlFor="email">Email</Label>
-              <Input id="email" value={email} onChange={(e) => setEmail(e.target.value)} className="mt-1.5" />
+              <Input
+                id="email"
+                type="email"
+                value={email}
+                onChange={(e) => setEmail(e.target.value)}
+                className="mt-1.5"
+                required
+                autoComplete="email"
+              />
             </div>
             <div>
               <Label htmlFor="pw">Password</Label>
-              <Input id="pw" type="password" defaultValue="demo" className="mt-1.5" />
+              <Input
+                id="pw"
+                type="password"
+                value={password}
+                onChange={(e) => setPassword(e.target.value)}
+                className="mt-1.5"
+                autoComplete="current-password"
+                placeholder="Required for accounts you registered"
+              />
             </div>
-            {error ? <p className="text-sm text-destructive">{error}</p> : null}
-            <Button type="submit" className="w-full">
-              Continue
+            {error ? (
+              <p className="text-sm text-red-700" role="alert">
+                {error}
+              </p>
+            ) : null}
+            <Button type="submit" className="w-full" disabled={loading}>
+              {loading ? "Signing in…" : "Sign in"}
             </Button>
           </form>
-          <p className="mt-4 text-sm">
-            <Link to="/forgot-password" className="text-primary">
-              Forgot password
-            </Link>
-          </p>
+
           <div className="mt-8">
-            <p className="text-xs font-semibold uppercase tracking-[0.14em] text-muted-foreground">Try a persona</p>
-            <ul className="mt-3 space-y-2">
-              {demoPersonas.map((p) => {
-                const u = users.find((x) => x.id === p.id);
+            <p className="text-xs font-semibold uppercase tracking-[0.12em] text-muted-foreground">
+              Demo personas
+            </p>
+            <ul className="mt-2 space-y-1">
+              {demoPersonas.map((persona) => {
+                const u = users.find((x) => x.id === persona.id);
                 if (!u) return null;
                 return (
-                  <li key={p.id}>
+                  <li key={persona.id}>
                     <button
                       type="button"
-                      className="w-full rounded-xl bg-card p-3 text-left shadow-[var(--shadow-border)] hover:shadow-[var(--shadow-lift)]"
+                      className="w-full rounded-lg px-2 py-2 text-left text-sm hover:bg-secondary/60"
                       onClick={() => {
-                        signIn(u.id);
-                        void navigate({ to: ROLE_HOME[u.role] });
+                        signIn(persona.id);
+                        goHome(persona.id);
                       }}
                     >
-                      <p className="text-sm font-medium">
-                        {u.displayName} · {ROLE_LABEL[u.role]}
-                      </p>
-                      <p className="text-xs text-muted-foreground">{p.blurb}</p>
+                      <span className="font-medium">{u.displayName}</span>
+                      <span className="text-muted-foreground"> · {ROLE_LABEL[u.role]}</span>
+                      <span className="block text-xs text-muted-foreground">{u.email}</span>
                     </button>
                   </li>
                 );
               })}
             </ul>
           </div>
-          <p className="mt-6 text-sm text-muted-foreground">
+
+          <p className="mt-6 text-center text-sm text-muted-foreground">
             New here?{" "}
-            <Link to="/register" className="text-primary">
+            <Link to="/register" className="font-medium text-primary">
               Create an account
+            </Link>
+            {" · "}
+            <Link to="/register" search={{ role: "inspector" }} className="font-medium text-primary">
+              Become an inspector
             </Link>
           </p>
         </div>

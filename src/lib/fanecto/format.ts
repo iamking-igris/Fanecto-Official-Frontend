@@ -1,4 +1,4 @@
-import { INSPECTION_PLATFORM_RATE, RENTAL_FEE_RATE } from "./constants";
+import { RENTAL_FEE_RATE } from "./constants";
 import type {
   AgreementStatus,
   InspectionStatus,
@@ -35,10 +35,8 @@ export function rentalTotal(grossRent: number) {
   return grossRent + rentalFee(grossRent);
 }
 
-export function inspectionSplit(fee: number) {
-  const fanecto = Math.round(fee * INSPECTION_PLATFORM_RATE);
-  return { fanecto, inspector: fee - fanecto };
-}
+export { inspectionSplit, computeInspectionFees } from "./inspection-finance";
+export type { InspectionFeeBreakdown, InspectionLineItems } from "./inspection-finance";
 
 export function propertyTypeLabel(type: PropertyType) {
   const map: Record<PropertyType, string> = {

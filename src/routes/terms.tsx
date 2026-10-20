@@ -24,7 +24,8 @@ function TermsPage() {
             Identity checks, business document review and Fanecto Verified status are trust signals. They do not constitute legal verification of property ownership or title. Users must perform their own legal due diligence.
           </Section>
           <Section title="5. Inspections">
-            Inspections are physical visits that produce condition reports. They are not legal due diligence, ownership guarantees or safety certifications. Communication with an inspector unlocks after successful payment of the inspection fee.
+            Inspections are physical visits that produce condition reports. They are not legal due diligence, ownership guarantees or safety certifications. {/* LEGAL REVIEW: inspection chat now opens before payment; sentence about unlock-after-payment needs lawyer update */}
+            Communication with an inspector unlocks after successful payment of the inspection fee.
           </Section>
           <Section title="6. Payments">
             When rent is paid through Fanecto, a 5% platform fee applies and is shown before payment. Roommate connection costs ₦3,000 for the person connecting. Inspection fees are shown per job and split 80% inspector / 20% Fanecto. Fanecto does not operate a stored-value wallet.

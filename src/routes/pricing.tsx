@@ -38,7 +38,7 @@ function PricingPage() {
             points={[
               "Posting a roommate listing is free",
               "The person who connects pays",
-              "Chat unlocks after payment",
+              "Chat first, pay after you accept a quote",
               "No roommate reviews or subscriptions",
             ]}
           />
@@ -47,7 +47,7 @@ function PricingPage() {
             price="Per job"
             unit="fee set per inspector"
             points={[
-              "Pay before inspector chat unlocks",
+              "Chat opens before payment; pay after you accept a request",
               "80% to inspector · 20% to Fanecto",
               "Structured condition report",
               "Not a legal title verification",

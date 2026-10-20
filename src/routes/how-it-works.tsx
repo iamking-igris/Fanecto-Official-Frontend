@@ -22,13 +22,13 @@ const STEPS = [
     n: "03",
     icon: Eye,
     title: "Inspect in person",
-    body: "Choose an inspector, pay the fee, then chat unlocks. After completion, 20% stays with Fanecto and 80% is due to the inspector. The report is physical observation, not legal title verification.",
+    body: "Choose an inspector and chat about timing and cost. The inspector sends a payment request; you pay only after you accept it. Payment doesn't give the inspector property access: the landlord or agent must still approve the visit. After completion, 20% stays with Fanecto and 80% is due to the inspector. The report is physical observation, not legal title verification.",
   },
   {
     n: "04",
     icon: Handshake,
     title: "Connect",
-    body: "Rental chats stay on Fanecto because of the 5% platform fee — repeated attempts to move payment off-platform are warned. Inspection and roommate chats may share contact details after their paid unlock.",
+    body: "Rental chats stay on Fanecto because of the 5% platform fee — repeated attempts to move payment off-platform are warned. Inspection chat opens before payment; roommate chat unlocks after the ₦3,000 connection fee.",
   },
   {
     n: "05",

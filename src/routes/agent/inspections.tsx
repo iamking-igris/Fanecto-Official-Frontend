@@ -112,8 +112,9 @@ function View() {
                     <Button
                       size="sm"
                       onClick={() => {
-                        approve(i.id);
-                        toast.success("Access approved — inspection confirmed");
+                        const r = approve(i.id);
+                        if (r && "ok" in r && !r.ok) toast.error(r.error);
+                        else toast.success("Access approved — inspection confirmed");
                       }}
                     >
                       Approve access

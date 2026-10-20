@@ -1,4 +1,5 @@
 import { Link, useNavigate, useRouterState } from "@tanstack/react-router";
+import { toast } from "sonner";
 import {
   ChevronLeft,
   ClipboardCheck,
@@ -17,7 +18,16 @@ import {
 } from "lucide-react";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { EmptyState } from "@/components/fanecto/empty-state";
+import { InspectionQuoteCard } from "@/components/fanecto/inspection-quote-card";
 import { Button } from "@/components/ui/button";
+import {
+  Dialog,
+  DialogContent,
+  DialogDescription,
+  DialogFooter,
+  DialogHeader,
+  DialogTitle,
+} from "@/components/ui/dialog";
 import { Input } from "@/components/ui/input";
 import { ScrollArea } from "@/components/ui/scroll-area";
 import {
@@ -30,6 +40,7 @@ import { formatDateTime, formatNaira, relativeTime } from "@/lib/fanecto/format"
 import { canAccessRoommateChat } from "@/lib/fanecto/roommate-logic";
 import { useCurrentFanectoUser, useFanecto } from "@/lib/fanecto/store";
 import type { ChatAttachment } from "@/lib/fanecto/types";
+import { analyzeMessageSafety, type MessageSafetyResult } from "@/lib/fanecto/message-safety";
 import { isConversationUnread } from "@/lib/fanecto/unread";
 import { cn } from "@/lib/utils";
 
@@ -102,6 +113,7 @@ export function Inbox({ initialId }: { initialId?: string }) {
   const [detailsOpen, setDetailsOpen] = useState(false);
   const [draft, setDraft] = useState("");
   const [sending, setSending] = useState(false);
+  const [safetyWarning, setSafetyWarning] = useState<MessageSafetyResult | null>(null);
   const [query, setQuery] = useState("");
   const [filter, setFilter] = useState<"all" | "unread" | "rental" | "inspection" | "roommate">("all");
   const [pendingFiles, setPendingFiles] = useState<ChatAttachment[]>([]);
@@ -302,8 +314,7 @@ export function Inbox({ initialId }: { initialId?: string }) {
 
   const chatDeepLink = (cid: string) => `${messagesBase}?c=${cid}`;
 
-  const handleSend = (e?: React.FormEvent) => {
-    e?.preventDefault();
+  const commitSend = () => {
     if (!active || !canCompose || sending) return;
     const hasText = Boolean(draft.trim());
     const hasFiles = pendingFiles.length > 0;
@@ -320,8 +331,28 @@ export function Inbox({ initialId }: { initialId?: string }) {
       setDraft("");
       setPendingFiles([]);
       setVoicePreview(null);
+      setSafetyWarning(null);
     }
     setTimeout(() => setSending(false), 200);
+  };
+
+  const handleSend = (e?: React.FormEvent) => {
+    e?.preventDefault();
+    if (!active || !canCompose || sending) return;
+    const hasText = Boolean(draft.trim());
+    const hasFiles = pendingFiles.length > 0;
+    const hasVoice = Boolean(voicePreview);
+    if (!hasText && !hasFiles && !hasVoice) return;
+
+    // Client-side safety check for student/seeker text (not attachments-only)
+    if (hasText && (user.role === "student" || user.role === "seeker")) {
+      const analysis = analyzeMessageSafety(draft);
+      if (analysis.requiresWarning) {
+        setSafetyWarning(analysis);
+        return;
+      }
+    }
+    commitSend();
   };
 
   const onPickFiles = (files: FileList | null) => {
@@ -596,6 +627,11 @@ export function Inbox({ initialId }: { initialId?: string }) {
                 Keep rental payments on Fanecto (5% platform fee).
               </p>
             ) : null}
+            {conv.context === "inspection" && inspection && !inspection.paidAt ? (
+              <p className="shrink-0 border-b border-border bg-secondary/40 px-3 py-1.5 text-[11px] text-muted-foreground">
+                Keep negotiating and paying through Fanecto so your inspection and payment stay protected.
+              </p>
+            ) : null}
 
             {conv.restricted ? (
               <div className="flex items-center gap-2 border-b border-destructive/20 bg-destructive/5 px-3 py-2 text-xs text-destructive">
@@ -618,6 +654,30 @@ export function Inbox({ initialId }: { initialId?: string }) {
                       !prev ||
                       new Date(m.createdAt).getTime() - new Date(prev.createdAt).getTime() >
                         5 * 60 * 1000;
+                    if (m.kind === "system") {
+                      return (
+                        <div key={m.id} className="flex justify-center py-1">
+                          <span className="rounded-full bg-secondary/80 px-3 py-1 text-[11px] text-muted-foreground">
+                            {m.body}
+                          </span>
+                        </div>
+                      );
+                    }
+                    if (m.kind === "quote" && m.quoteId) {
+                      return (
+                        <div
+                          key={m.id}
+                          className={cn("flex flex-col", mine ? "items-end" : "items-start")}
+                        >
+                          {showTime ? (
+                            <span className="mb-1 mt-2 text-[10px] text-muted-foreground">
+                              {formatDateTime(m.createdAt)}
+                            </span>
+                          ) : null}
+                          <InspectionQuoteCard quoteId={m.quoteId} mine={mine} />
+                        </div>
+                      );
+                    }
                     return (
                       <div
                         key={m.id}
@@ -635,8 +695,14 @@ export function Inbox({ initialId }: { initialId?: string }) {
                               ? "rounded-br-md bg-primary text-primary-foreground"
                               : "rounded-bl-md bg-secondary text-foreground",
                             m.flagged && "ring-1 ring-destructive/40",
+                            m.kind === "quote_changes" && "ring-1 ring-amber-300/50",
                           )}
                         >
+                          {m.kind === "quote_changes" ? (
+                            <p className="text-[10px] font-semibold uppercase tracking-wide opacity-80">
+                              Requested changes
+                            </p>
+                          ) : null}
                           {m.voiceUrl ? (
                             <VoiceBubble url={m.voiceUrl} duration={m.voiceDurationSec ?? 0} mine={mine} />
                           ) : null}
@@ -662,12 +728,20 @@ export function Inbox({ initialId }: { initialId?: string }) {
 
             {/* Composer */}
             <div className="shrink-0 border-t border-border bg-card px-3 py-2 pb-[max(0.5rem,env(safe-area-inset-bottom))]">
+              {conv?.context === "inspection" &&
+              user.role === "inspector" &&
+              inspection &&
+              inspection.inspectorId === user.id ? (
+                <div className="mb-2 hidden md:block">
+                  <ComposerPaymentRequestButton inspectionId={inspection.id} />
+                </div>
+              ) : null}
               {!canCompose ? (
                 <p className="mb-2 text-xs text-muted-foreground">
                   {conv.restricted
                     ? "Messaging unavailable."
                     : inspectionChatLocked
-                      ? "Pay the inspection fee to unlock this chat."
+                      ? "Messaging is limited for this inspection right now."
                       : "Chat locked for this roommate request."}
                 </p>
               ) : null}
@@ -820,6 +894,39 @@ export function Inbox({ initialId }: { initialId?: string }) {
       </aside>
 
       {/* Mobile details sheet */}
+      <Dialog open={Boolean(safetyWarning)} onOpenChange={(o) => !o && setSafetyWarning(null)}>
+        <DialogContent className="max-w-md">
+          <DialogHeader>
+            <DialogTitle>{safetyWarning?.title ?? "Please review"}</DialogTitle>
+            <DialogDescription className="text-sm leading-relaxed text-muted-foreground">
+              {safetyWarning?.reason}
+            </DialogDescription>
+          </DialogHeader>
+          <p className="text-xs text-muted-foreground">
+            This is a demo safety check in the browser. It is not a guarantee against scams and is not server-side
+            enforcement.
+          </p>
+          <DialogFooter className="gap-2 sm:gap-0">
+            <Button
+              type="button"
+              variant="outline"
+              onClick={() => setSafetyWarning(null)}
+            >
+              Cancel
+            </Button>
+            <Button
+              type="button"
+              onClick={() => {
+                setSafetyWarning(null);
+                // focus stays; user edits draft
+              }}
+            >
+              Edit message
+            </Button>
+          </DialogFooter>
+        </DialogContent>
+      </Dialog>
+
       <Sheet open={detailsOpen} onOpenChange={setDetailsOpen}>
         <SheetContent
           side="bottom"
@@ -847,6 +954,239 @@ export function Inbox({ initialId }: { initialId?: string }) {
         </SheetContent>
       </Sheet>
     </div>
+  );
+}
+
+
+
+function InspectionTimeline({ inspectionId }: { inspectionId: string }) {
+  const inspection = useFanecto((s) => s.inspections.find((i) => i.id === inspectionId));
+  const quotes = useFanecto((s) =>
+    s.inspectionQuotes
+      .filter((q) => q.inspectionId === inspectionId)
+      .sort((a, b) => (b.version ?? 1) - (a.version ?? 1)),
+  );
+  const latest = quotes[0];
+  if (!inspection) return null;
+  const steps = [
+    {
+      label: "Request",
+      done: true,
+      detail: latest ? `v${latest.version ?? 1} · ${latest.status.replace(/_/g, " ")}` : "Inquiry open",
+    },
+    {
+      label: "Payment",
+      done: Boolean(inspection.paidAt),
+      detail: inspection.paidAt ? "Captured (demo)" : latest?.status === "accepted" ? "Due" : "—",
+    },
+    {
+      label: "Access",
+      done: inspection.propertyAuthorizationStatus === "approved",
+      detail: (inspection.propertyAuthorizationStatus ?? "not_required").replace(/_/g, " "),
+    },
+    {
+      label: "Visit / Report",
+      done: inspection.reportStatus === "ready",
+      detail: (inspection.reportStatus ?? "not submitted").replace(/_/g, " "),
+    },
+  ];
+  return (
+    <div className="space-y-2 rounded-xl border border-border bg-card p-3">
+      <p className="text-xs font-semibold uppercase tracking-wide text-muted-foreground">Inspection status</p>
+      <ol className="space-y-2">
+        {steps.map((s) => (
+          <li key={s.label} className="flex items-start gap-2 text-xs">
+            <span
+              className={
+                s.done
+                  ? "mt-0.5 size-2 shrink-0 rounded-full bg-primary"
+                  : "mt-0.5 size-2 shrink-0 rounded-full bg-border"
+              }
+            />
+            <span>
+              <span className="font-medium">{s.label}</span>
+              <span className="text-muted-foreground"> · {s.detail}</span>
+            </span>
+          </li>
+        ))}
+      </ol>
+      {latest ? (
+        <p className="text-[11px] text-muted-foreground">
+          Latest payment request is in the chat thread.
+        </p>
+      ) : null}
+    </div>
+  );
+}
+
+function useIsNarrow(breakpoint = 640) {
+  const [narrow, setNarrow] = useState(false);
+  useEffect(() => {
+    if (typeof window === "undefined") return;
+    const mq = window.matchMedia(`(max-width: ${breakpoint - 1}px)`);
+    const apply = () => setNarrow(mq.matches);
+    apply();
+    mq.addEventListener("change", apply);
+    return () => mq.removeEventListener("change", apply);
+  }, [breakpoint]);
+  return narrow;
+}
+
+function ComposerPaymentRequestButton({ inspectionId }: { inspectionId: string }) {
+  const createInspectionQuote = useFanecto((s) => s.createInspectionQuote);
+  const conv = useFanecto((s) => s.conversations.find((cv) => cv.inspectionId === inspectionId));
+  const inspection = useFanecto((s) => s.inspections.find((i) => i.id === inspectionId));
+  const quotes = useFanecto((s) => s.inspectionQuotes.filter((q) => q.inspectionId === inspectionId));
+  const pending = quotes.some((q) =>
+    ["awaiting_student", "changes_requested", "accepted"].includes(q.status),
+  );
+  const [open, setOpen] = useState(false);
+  const [qFee, setQFee] = useState("");
+  const [qTransport, setQTransport] = useState("0");
+  const [qWhen, setQWhen] = useState("");
+  const [qNote, setQNote] = useState("");
+  const isMobile = useIsNarrow(640);
+  if (!inspection) return null;
+
+  function submit() {
+    if (!qWhen) {
+      toast.error("Choose appointment date and time");
+      return;
+    }
+    const fee = Number(qFee);
+    if (!Number.isFinite(fee) || !Number.isInteger(fee) || fee <= 0) {
+      toast.error("Enter a valid inspection fee in naira.");
+      return;
+    }
+    // Optional range warning — does not block
+    const me = useFanecto.getState().currentUser();
+    if (
+      me &&
+      typeof me.feeRangeMin === "number" &&
+      typeof me.feeRangeMax === "number" &&
+      (fee < me.feeRangeMin || fee > me.feeRangeMax)
+    ) {
+      const ok = window.confirm(
+        `This amount is outside your published typical range (₦${me.feeRangeMin.toLocaleString("en-NG")}–₦${me.feeRangeMax.toLocaleString("en-NG")}). Send anyway?`,
+      );
+      if (!ok) return;
+    }
+    const r = createInspectionQuote({
+      inspectionId,
+      conversationId: conv?.id,
+      scheduledAt: new Date(qWhen).toISOString(),
+      inspectionFee: fee,
+      transportFee: Number(qTransport) || 0,
+      note: qNote || undefined,
+    });
+    if (!r.ok) toast.error(r.error);
+    else {
+      toast.success("Payment request sent (demo). The student will see it under Payments.");
+      setOpen(false);
+    }
+  }
+
+  const formFields = (
+    <div className="space-y-3 text-sm">
+      <label className="block space-y-1">
+        <span className="text-xs text-muted-foreground">Appointment</span>
+        <Input
+          type="datetime-local"
+          value={qWhen}
+          onChange={(e) => setQWhen(e.target.value)}
+          className="min-h-11 w-full"
+        />
+      </label>
+      <label className="block space-y-1">
+        <span className="text-xs text-muted-foreground">Inspection fee (₦)</span>
+        <Input
+          inputMode="numeric"
+          value={qFee}
+          onChange={(e) => setQFee(e.target.value.replace(/\D/g, ""))}
+          className="min-h-11 w-full"
+        />
+      </label>
+      <label className="block space-y-1">
+        <span className="text-xs text-muted-foreground">Transport (₦, optional)</span>
+        <Input
+          inputMode="numeric"
+          value={qTransport}
+          onChange={(e) => setQTransport(e.target.value.replace(/\D/g, ""))}
+          className="min-h-11 w-full"
+        />
+      </label>
+      <label className="block space-y-1">
+        <span className="text-xs text-muted-foreground">Note to student</span>
+        <Input
+          value={qNote}
+          onChange={(e) => setQNote(e.target.value)}
+          maxLength={200}
+          className="min-h-11 w-full"
+        />
+      </label>
+    </div>
+  );
+
+  return (
+    <>
+      <Button
+        type="button"
+        size="sm"
+        variant="outline"
+        className="min-h-11 w-full justify-start gap-2"
+        onClick={() => setOpen(true)}
+      >
+        <span className="text-primary">₦</span>
+        {pending ? "Send revised request" : "Payment request"}
+      </Button>
+
+      {isMobile ? (
+        <Sheet open={open} onOpenChange={setOpen}>
+          <SheetContent
+            side="bottom"
+            className="max-h-[92dvh] overflow-y-auto rounded-t-2xl px-4 pb-[max(1.25rem,env(safe-area-inset-bottom))] pt-3"
+          >
+            <SheetHeader className="text-left">
+              <SheetTitle>{pending ? "Revised payment request" : "Payment request"}</SheetTitle>
+            </SheetHeader>
+            <p className="mt-1 text-sm text-muted-foreground">
+              {pending
+                ? "This replaces your current request. The student must accept the new terms before paying."
+                : "Student pays only after accepting. Totals use Fanecto's 20/80 helper. Transport split is provisional."}
+            </p>
+            <div className="mt-4">{formFields}</div>
+            <div className="mt-5 flex flex-col gap-2">
+              <Button className="min-h-11 w-full" onClick={submit}>
+                Send payment request
+              </Button>
+              <Button className="min-h-11 w-full" variant="outline" onClick={() => setOpen(false)}>
+                Cancel
+              </Button>
+            </div>
+          </SheetContent>
+        </Sheet>
+      ) : (
+        <Dialog open={open} onOpenChange={setOpen}>
+          <DialogContent className="max-h-[90vh] max-w-md overflow-y-auto">
+            <DialogHeader>
+              <DialogTitle>{pending ? "Revised payment request" : "Payment request"}</DialogTitle>
+              <DialogDescription>
+                {pending
+                  ? "This replaces your current request. The student must accept the new terms before paying."
+                  : "Student pays only after accepting. Totals use Fanecto's 20/80 helper. Transport split is provisional."}
+              </DialogDescription>
+            </DialogHeader>
+            {formFields}
+            <DialogFooter>
+              <Button variant="outline" onClick={() => setOpen(false)}>
+                Cancel
+              </Button>
+              <Button onClick={submit}>Send payment request</Button>
+            </DialogFooter>
+          </DialogContent>
+        </Dialog>
+      )}
+    </>
   );
 }
 
@@ -934,8 +1274,9 @@ function DetailsBody({
           ) : null}
           <p className="text-xs tabular-nums text-muted-foreground">
             Fee {formatNaira(inspection.fee)}
-            {inspection.chatUnlocked ? " · Chat unlocked" : " · Chat locked"}
+            {inspection.paidAt ? " · Paid (demo)" : " · Awaiting payment"}
           </p>
+          <InspectionTimeline inspectionId={inspection.id} />
           {property ? (
             <Button asChild size="sm" variant="outline" className="w-full">
               <Link to="/properties/$id" params={{ id: property.id }} onClick={onNavigate}>

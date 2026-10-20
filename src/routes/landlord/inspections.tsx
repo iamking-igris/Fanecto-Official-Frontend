@@ -53,7 +53,7 @@ function View() {
       <PageHeader
         kicker="Property access"
         title="Inspection requests"
-        description="When an inspector accepts a job on your listing, you authorize access for that visit only. This is not a hire decision and is not a legal title check."
+        description="Paid inspections for your listings that need access approval appear here. When an inspector is scheduled on your listing, you authorize access for that visit only. This is not a hire decision and is not a legal title check."
       />
 
       <section className="space-y-3">
@@ -114,8 +114,9 @@ function View() {
                     <Button
                       size="sm"
                       onClick={() => {
-                        approve(i.id);
-                        toast.success("Access approved — inspection confirmed");
+                        const r = approve(i.id);
+                        if (r && "ok" in r && !r.ok) toast.error(r.error);
+                        else toast.success("Access approved — inspection confirmed");
                       }}
                     >
                       Approve access
