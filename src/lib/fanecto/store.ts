@@ -278,6 +278,8 @@ interface FanectoActions {
   ) => Promise<{ ok: boolean; error?: string; unsupported?: string[] }>;
   /** Uploads an avatar through the presigned pipeline and links it to the profile. */
   uploadAvatar: (file: File) => Promise<{ ok: boolean; error?: string }>;
+  /** Presign → PUT a listing photo; returns the object_key for attach. */
+  uploadPropertyImage: (file: File) => Promise<{ ok: boolean; key?: string; url?: string; error?: string }>;
   saveInspectorAvailability: (
     patch: Partial<InspectorAvailabilityConfig> & { week?: InspectorAvailabilityConfig["week"] },
   ) => Promise<{ ok: boolean; error?: string }>;
@@ -342,8 +344,18 @@ interface FanectoActions {
   publishListing: (
     input: Omit<Property, "id" | "createdAt" | "savedCount" | "status" | "inspected"> & {
       status?: Property["status"];
+      /** object_keys already uploaded via the presign pipeline (listing photos). */
+      imageKeys?: string[];
     },
-  ) => Promise<{ ok: boolean; error?: string; id?: string }>;
+  ) => Promise<{
+    ok: boolean;
+    error?: string;
+    id?: string;
+    attachedImages?: number;
+    imageErrors?: string[];
+    /** Collected fields the backend has no column for — surfaced, never silently kept. */
+    unsupported?: string[];
+  }>;
   updatePropertyStatus: (
     id: string,
     status: Property["status"],
@@ -767,6 +779,30 @@ export const useFanecto = createWithEqualityFn<FanectoState & FanectoActions>()(
             ),
           }));
           return { ok: true };
+        } catch (err) {
+          return { ok: false, error: apiErrorText(err, "Photo upload failed.") };
+        }
+      },
+
+      // Listing photo: presign → PUT only. The bytes are linked to a listing
+      // later via POST /properties/{id}/images (publishListing's imageKeys).
+      uploadPropertyImage: async (file) => {
+        const user = get().currentUser();
+        if (!user) return { ok: false, error: "Sign in first." };
+        if (user.role !== "landlord" && user.role !== "agent" && user.role !== "admin") {
+          return { ok: false, error: "Only landlords and agents can upload listing photos." };
+        }
+        if (!file.type.startsWith("image/")) {
+          return { ok: false, error: "Choose an image file (JPEG, PNG or WebP)." };
+        }
+        if (file.size > 8_000_000) {
+          return { ok: false, error: `${file.name} is larger than 8 MB.` };
+        }
+        try {
+          const uploaded = await svcUploads.uploadFile(file, "property_image", {
+            maxBytes: 8_000_000,
+          });
+          return { ok: true, key: uploaded.object_key, url: uploaded.public_url ?? "" };
         } catch (err) {
           return { ok: false, error: apiErrorText(err, "Photo upload failed.") };
         }
@@ -1556,18 +1592,56 @@ export const useFanecto = createWithEqualityFn<FanectoState & FanectoActions>()(
         if (user.accountStatus !== "active") {
           return { ok: false, error: "Your account cannot publish listings right now." };
         }
+
+        // Fields the wizard collects that the backend's Property row has no
+        // column for. Reported back so the UI can say so instead of dropping
+        // them silently.
+        const unsupported: string[] = [];
+        if ((input.serviceCharge ?? 0) > 0) unsupported.push("estate / service charge");
+        if ((input.totalUnits ?? 1) > 1 || (input.availableUnits ?? 1) < (input.totalUnits ?? 1)) {
+          unsupported.push("unit counts");
+        }
+        if (input.videoUrl) unsupported.push("video URL");
+
         try {
           // Backend flow: POST creates a draft row, POST /publish flips it to
-          // published. Image URLs collected by the wizard are attached by the
-          // upload step (properties.images.attach) — never stored as rows here.
+          // published, then each presigned photo is linked by object_key
+          // (the backend rejects external URLs — attach only accepts
+          // caller-owned property_image keys).
           const created = await svcProperties.createProperty(svcProperties.toCreateInput(input));
           const published = await svcProperties.publishProperty(created.id);
-          const row = svcProperties.toProperty(published);
+
+          const keys = input.imageKeys ?? [];
+          const imageErrors: string[] = [];
+          let attached = 0;
+          for (let i = 0; i < keys.length; i++) {
+            try {
+              await svcProperties.attachPropertyImage(published.id, {
+                object_key: keys[i],
+                is_cover: i === 0,
+                sort_order: i,
+              });
+              attached += 1;
+            } catch (err) {
+              imageErrors.push(apiErrorText(err, "A photo could not be attached."));
+            }
+          }
+
+          // Re-read the listing so the store carries the server's image URLs.
+          let row = svcProperties.toProperty(published);
+          if (attached > 0) {
+            try {
+              row = svcProperties.toProperty(await svcProperties.getProperty(published.id));
+            } catch {
+              // Keep the pre-attach row; the next list load refreshes images.
+            }
+          }
+
           set((st) => ({
             properties: mergeServerRows(st.properties, [row]),
             listingDraft: null,
           }));
-          return { ok: true, id: row.id };
+          return { ok: true, id: row.id, attachedImages: attached, imageErrors, unsupported };
         } catch (err) {
           return { ok: false, error: apiErrorText(err, "Publishing failed.") };
         }

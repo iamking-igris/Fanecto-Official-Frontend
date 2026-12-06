@@ -15,17 +15,16 @@ import type { Property, PropertyType } from "@/lib/fanecto/types";
 
 const STEPS = ["Basics", "Location", "Pricing & units", "Details", "Photos", "Review"];
 
-const SAMPLE_IMAGES = [
-  "https://images.unsplash.com/photo-1522708323590-d24dbb6b0267?auto=format&fit=crop&w=1600&q=80",
-  "https://images.unsplash.com/photo-1502672260266-1c1ef2d93688?auto=format&fit=crop&w=1600&q=80",
-  "https://images.unsplash.com/photo-1560448204-e02f11c3d0e2?auto=format&fit=crop&w=1600&q=80",
-  "https://images.unsplash.com/photo-1493809842364-78817add7ffb?auto=format&fit=crop&w=1600&q=80",
-  "https://images.unsplash.com/photo-1484154216822-a623b0b3d1b2?auto=format&fit=crop&w=1600&q=80",
-];
+/** A photo already uploaded through the presign pipeline (object_key + preview). */
+interface WizardImage {
+  key: string;
+  url: string;
+}
 
 export function ListingWizard({ mode }: { mode: "landlord" | "agent" }) {
   const user = useCurrentFanectoUser();
   const publishListing = useFanecto((s) => s.publishListing);
+  const uploadPropertyImage = useFanecto((s) => s.uploadPropertyImage);
   const saveListingDraft = useFanecto((s) => s.saveListingDraft);
   const landlords = useFanecto((s) => s.users.filter((u) => u.role === "landlord"));
   const navigate = useNavigate();
@@ -46,9 +45,10 @@ export function ListingWizard({ mode }: { mode: "landlord" | "agent" }) {
   const [bathrooms, setBathrooms] = useState("1");
   const [description, setDescription] = useState("");
   const [amenities, setAmenities] = useState<string[]>(["Prepaid meter"]);
-  const [images, setImages] = useState<string[]>(SAMPLE_IMAGES.slice(0, 4));
+  const [images, setImages] = useState<WizardImage[]>([]);
+  const [uploading, setUploading] = useState(false);
+  const [uploadError, setUploadError] = useState<string | null>(null);
   const [videoUrl, setVideoUrl] = useState("");
-  const [newImageUrl, setNewImageUrl] = useState("");
 
   if (mode === "agent" && user?.verificationStatus !== "verified") {
     return (
@@ -85,12 +85,37 @@ export function ListingWizard({ mode }: { mode: "landlord" | "agent" }) {
     agentId: mode === "agent" ? user?.id : undefined,
     description: description || "Details to be confirmed at inspection.",
     amenities,
-    images: images.length >= 4 ? images : SAMPLE_IMAGES.slice(0, 4),
+    images: images.map((img) => img.url),
     videoUrl: videoUrl || undefined,
     furnished: "unfurnished" as const,
+    // Photos are linked to the listing after publish by object_key.
+    imageKeys: images.map((img) => img.key),
   };
 
-  const canContinueFromPhotos = images.length >= 4;
+  const canContinueFromPhotos = images.length >= 4 && !uploading;
+
+  async function addFiles(fileList: FileList | null) {
+    if (!fileList || fileList.length === 0) return;
+    const files = Array.from(fileList);
+    const nonImages = files.filter((f) => !f.type.startsWith("image/"));
+    const imageFiles = files.filter((f) => f.type.startsWith("image/"));
+    if (imageFiles.length === 0) {
+      setUploadError("Choose image files (JPEG, PNG or WebP).");
+      return;
+    }
+    setUploading(true);
+    setUploadError(null);
+    const added: WizardImage[] = [];
+    const failures: string[] = nonImages.map((f) => `${f.name}: not an image.`);
+    for (const file of imageFiles) {
+      const res = await uploadPropertyImage(file);
+      if (res.ok && res.key) added.push({ key: res.key, url: res.url || "" });
+      else failures.push(`${file.name}: ${res.error ?? "upload failed."}`);
+    }
+    if (added.length) setImages((prev) => [...prev, ...added]);
+    setUploading(false);
+    if (failures.length) setUploadError(failures.join(" "));
+  }
 
   return (
     <div className="mx-auto max-w-xl">
@@ -238,12 +263,19 @@ export function ListingWizard({ mode }: { mode: "landlord" | "agent" }) {
             <div>
               <Label>Photos (minimum 4)</Label>
               <p className="mt-1 text-xs text-muted-foreground">
-                At least 4 clear photos of the actual unit. Maximum 1 short video optional.
+                At least 4 clear photos of the actual unit. Photos upload to Fanecto and are attached
+                to the listing when you publish. Maximum 1 short video optional.
               </p>
               <div className="mt-3 grid grid-cols-2 gap-2 sm:grid-cols-3">
-                {images.map((src, i) => (
-                  <div key={src + i} className="relative">
-                    <img src={src} alt="" className="media h-28 w-full rounded-lg object-cover" />
+                {images.map((img, i) => (
+                  <div key={img.key} className="relative">
+                    {img.url ? (
+                      <img src={img.url} alt="" className="media h-28 w-full rounded-lg object-cover" />
+                    ) : (
+                      <div className="flex h-28 w-full items-center justify-center rounded-lg bg-secondary text-xs text-muted-foreground">
+                        Uploaded
+                      </div>
+                    )}
                     <button
                       type="button"
                       className="absolute right-1 top-1 rounded bg-black/60 px-1.5 py-0.5 text-xs text-white"
@@ -253,25 +285,35 @@ export function ListingWizard({ mode }: { mode: "landlord" | "agent" }) {
                     </button>
                   </div>
                 ))}
+                {uploading ? (
+                  <div className="flex h-28 w-full items-center justify-center rounded-lg border border-dashed border-border text-xs text-muted-foreground">
+                    Uploading…
+                  </div>
+                ) : null}
               </div>
-              <div className="mt-3 flex gap-2">
-                <Input value={newImageUrl} onChange={(e) => setNewImageUrl(e.target.value)} placeholder="Paste image URL" className="flex-1" />
-                <Button type="button" variant="outline" onClick={() => {
-                  if (newImageUrl.trim()) {
-                    setImages((prev) => [...prev, newImageUrl.trim()]);
-                    setNewImageUrl("");
-                  }
-                }}>
-                  Add
-                </Button>
+              <div className="mt-3">
+                <Input
+                  type="file"
+                  accept="image/*"
+                  multiple
+                  disabled={uploading}
+                  onChange={(e) => {
+                    void addFiles(e.target.files);
+                    e.target.value = "";
+                  }}
+                />
               </div>
-              {images.length < 4 && (
+              {uploadError ? <p className="mt-2 text-sm text-destructive">{uploadError}</p> : null}
+              {images.length < 4 && !uploading ? (
                 <p className="text-sm text-destructive">Add at least {4 - images.length} more photo(s).</p>
-              )}
+              ) : null}
             </div>
             <div>
               <Label>Video URL (optional, max 1)</Label>
               <Input className="mt-1.5" value={videoUrl} onChange={(e) => setVideoUrl(e.target.value)} placeholder="Optional short tour video URL" />
+              <p className="mt-1 text-xs text-muted-foreground">
+                The backend has no video field yet — this URL is not saved with the listing.
+              </p>
             </div>
           </div>
         )}
@@ -282,6 +324,18 @@ export function ListingWizard({ mode }: { mode: "landlord" | "agent" }) {
             <p>{payload.area}, {payload.city} · ₦{payload.annualRent.toLocaleString("en-NG")} / year</p>
             <p>Units: {available} available of {total} total ({occupied} occupied)</p>
             <p>{images.length} photos{videoUrl ? " · 1 video" : ""}</p>
+            {(payload.serviceCharge ?? 0) > 0 || total > 1 || available < total || videoUrl ? (
+              <p className="text-xs text-muted-foreground">
+                The backend has no field for yet (won&apos;t be saved):{" "}
+                {[
+                  (payload.serviceCharge ?? 0) > 0 ? "estate / service charge" : "",
+                  total > 1 || available < total ? "unit counts" : "",
+                  videoUrl ? "video URL" : "",
+                ]
+                  .filter(Boolean)
+                  .join(", ")}
+              </p>
+            ) : null}
             <p className="text-muted-foreground">
               Publishing does not mean Fanecto verified legal ownership. Inspection is a separate flow. Fanecto&apos;s 5% platform fee appears only at rental checkout.
             </p>
@@ -300,7 +354,12 @@ export function ListingWizard({ mode }: { mode: "landlord" | "agent" }) {
         ) : (
           <Button
             type="button"
+            disabled={uploading}
             onClick={async () => {
+              if (uploading) {
+                toast.error("Wait for the photo uploads to finish.");
+                return;
+              }
               if (images.length < 4) {
                 toast.error("At least 4 photos are required.");
                 return;
@@ -308,7 +367,14 @@ export function ListingWizard({ mode }: { mode: "landlord" | "agent" }) {
               const res = await publishListing(payload as Omit<Property, "id" | "createdAt" | "savedCount" | "status" | "inspected">);
               if (!res.ok) toast.error(res.error);
               else {
-                toast.success("Listing published to the marketplace.");
+                if (res.imageErrors?.length) {
+                  toast.error(`Listing published, but ${res.imageErrors.length} photo(s) failed to attach: ${res.imageErrors[0]}`);
+                } else {
+                  toast.success(`Listing published to the marketplace${res.attachedImages ? ` with ${res.attachedImages} photo(s)` : ""}.`);
+                }
+                if (res.unsupported?.length) {
+                  toast.message(`Not saved (the backend has no field for): ${res.unsupported.join(", ")}.`);
+                }
                 void navigate({ to: mode === "agent" ? "/agent/properties" : "/landlord/properties" });
               }
             }}
