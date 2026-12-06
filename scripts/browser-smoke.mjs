@@ -127,7 +127,14 @@ try {
       const el = document.documentElement;
       return el.scrollWidth > el.clientWidth + 1;
     });
-    await page.screenshot({ path: vp.screenshot, fullPage: false });
+    // `caret: "initial"` — Playwright's default `caret: "hide"` writes an inline
+    // `caret-color: transparent !important` onto every input/textarea before
+    // capturing, and removes it afterwards. When that window overlaps React's
+    // hydration of the lazy route chunk, React reports a false hydration
+    // mismatch for the style attribute (verified: 3/3 runs with hide, 0/3
+    // without). Nothing is focused during these captures, so hiding the caret
+    // buys nothing and only risks that artifact.
+    await page.screenshot({ path: vp.screenshot, fullPage: false, caret: "initial" });
     await page.close();
 
     viewports[vp.name] = {
