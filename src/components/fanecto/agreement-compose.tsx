@@ -81,9 +81,9 @@ export function AgreementCompose({ role }: { role: "landlord" | "agent" }) {
             <Textarea className="mt-1.5" value={responsibilities} onChange={(e) => setResponsibilities(e.target.value)} />
           </div>
           <Button
-            onClick={() => {
+            onClick={async () => {
               if (!user || !otherId) return;
-              const id = draftAgreement({
+              const res = await draftAgreement({
                 landlordId: role === "landlord" ? user.id : otherId,
                 agentId: role === "agent" ? user.id : otherId,
                 propertyIds: selected,
@@ -96,9 +96,12 @@ export function AgreementCompose({ role }: { role: "landlord" | "agent" }) {
                   "Fanecto records these terms. Commission settlement architecture is an open decision and is not executed here.",
                 startDate: new Date().toISOString().slice(0, 10),
               });
+              if (!res.ok) {
+                toast.error(res.error ?? "Could not send the agreement.");
+                return;
+              }
               toast.success("Agreement sent. Waiting on the other party.");
               setOpen(false);
-              void id;
             }}
           >
             Send for acceptance

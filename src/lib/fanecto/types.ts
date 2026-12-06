@@ -177,6 +177,9 @@ export interface Property {
   area: string;
   state: string;
   addressHint: string;
+  /** Public map pin set by the landlord or agent. Required for published listings. */
+  latitude?: number;
+  longitude?: number;
   annualRent: number;
   serviceCharge?: number;
   totalUnits?: number;
@@ -454,7 +457,6 @@ export type InspectionQuoteStatus =
   | "awaiting_student"
   | "accepted"
   | "declined"
-  | "changes_requested"
   | "superseded"
   | "payment_pending"
   | "paid"
@@ -483,8 +485,8 @@ export interface InspectionQuote {
   /** 1-based version per inspection */
   version?: number;
   withdrawnAt?: string;
-  changeRequestNote?: string;
-  changeRequestedAt?: string;
+  /** Quote expires at this ISO time. Student cannot accept after. */
+  expiresAt?: string;
   acceptedAt?: string;
   paymentId?: string;
 }
@@ -623,7 +625,7 @@ export interface ChatMessage {
   voiceUrl?: string;
   status?: "sending" | "sent" | "failed";
   /** Structured message kinds for inspection workflow */
-  kind?: "text" | "quote" | "quote_changes" | "system";
+  kind?: "text" | "quote" | "system";
   quoteId?: string;
 }
 

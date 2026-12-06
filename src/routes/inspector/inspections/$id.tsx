@@ -2,6 +2,7 @@ import { createFileRoute, Link } from "@tanstack/react-router";
 import { toast } from "sonner";
 import { useMemo, useState } from "react";
 import { InspectionPill } from "@/components/fanecto/status-pill";
+import { FundsStatusBanner, LockedChatBanner } from "@/components/fanecto/inspection-status-banners";
 import { RoleGate } from "@/components/layout/role-gate";
 import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
@@ -67,11 +68,18 @@ function View({ id }: { id: string }) {
   const declineInspection = useFanecto((s) => s.declineInspection);
   const saveDraft = useFanecto((s) => s.saveInspectionReportDraft);
   const completeInspection = useFanecto((s) => s.completeInspection);
+  const createInspectionQuote = useFanecto((s) => s.createInspectionQuote);
+  const existingQuotes = useFanecto((s) => s.inspectionQuotes.filter((q) => q.inspectionId === id));
 
   const [acceptOpen, setAcceptOpen] = useState(false);
   const [declineOpen, setDeclineOpen] = useState(false);
   const [submitOpen, setSubmitOpen] = useState(false);
   const [showReport, setShowReport] = useState(false);
+  const [quoteOpen, setQuoteOpen] = useState(false);
+  const [qFee, setQFee] = useState("");
+  const [qTransport, setQTransport] = useState("0");
+  const [qWhen, setQWhen] = useState("");
+  const [qNote, setQNote] = useState("");
   const [report, setReport] = useState<InspectionReport>(() => inspection?.report ?? emptyReport());
   const [section, setSection] = useState(0);
 
@@ -151,7 +159,7 @@ function View({ id }: { id: string }) {
     toast.success("Draft saved");
   }
 
-  function handleSubmit() {
+  async function handleSubmit() {
     const err = validateForSubmit();
     if (err) {
       toast.error(err);
@@ -179,12 +187,11 @@ function View({ id }: { id: string }) {
       isDraft: false,
       disclaimer: INSPECTION_DISCLAIMER,
     };
-    const r = completeInspection(id, finalReport);
-    if (r && typeof r === "object" && "ok" in r && !r.ok) {
+    const r = await completeInspection(id, finalReport);
+    if (!r.ok) {
       toast.error(r.error ?? "Could not submit report");
       return;
     }
-    toast.success("Report submitted — earnings eligible (demo)");
     setSubmitOpen(false);
     setShowReport(false);
     toast.success("Inspection report submitted");
@@ -310,6 +317,22 @@ function View({ id }: { id: string }) {
         </Card>
       </div>
 
+      {inspection.status === "requested" && !inspection.chatUnlocked ? (
+        <Card className="space-y-3 p-4">
+          <p className="font-medium">Send a quote</p>
+          <p className="text-sm text-muted-foreground">
+            Set your inspection fee, transport cost, and appointment time. The student sees the full total and pays before chat opens.
+          </p>
+          {existingQuotes.some((q) => q.status === "awaiting_student") ? (
+            <p className="text-sm text-muted-foreground">A quote is already waiting for the student.</p>
+          ) : (
+            <Button size="sm" onClick={() => setQuoteOpen(true)}>
+              Send quote
+            </Button>
+          )}
+        </Card>
+      ) : null}
+
       {canRespond ? (
         <Card className="flex flex-wrap gap-2 p-4">
           <Button onClick={() => setAcceptOpen(true)}>Accept inspection</Button>
@@ -340,9 +363,10 @@ function View({ id }: { id: string }) {
           {canStart ? (
             <Button
               variant="outline"
-              onClick={() => {
-                useFanecto.getState().startInspection(id);
-                toast.success("Inspection marked in progress");
+              onClick={async () => {
+                const r = await useFanecto.getState().startInspection(id);
+                if (!r.ok) toast.error(r.error ?? "Could not start inspection.");
+                else toast.success("Inspection marked in progress");
               }}
             >
               Start inspection
@@ -374,11 +398,68 @@ function View({ id }: { id: string }) {
         </Card>
       ) : null}
 
-      {!inspection.chatUnlocked ? (
-        <p className="text-sm text-muted-foreground">
-          You can message the client any time about this inspection the inspection fee.
-        </p>
+      {!inspection.chatUnlocked && inspection.status !== "declined" ? (
+        <LockedChatBanner role="inspector" hasQuote={inspection.status !== "requested"} />
       ) : null}
+      <FundsStatusBanner inspection={inspection} role="inspector" />
+
+      {inspection.status === "declined" ? (
+        <Card className="p-4 text-sm">
+          <p className="font-medium">Student declined this price.</p>
+          <p className="mt-1 text-muted-foreground">No payment was taken. This job is closed.</p>
+        </Card>
+      ) : null}
+
+      {/* Quote modal */}
+      <Dialog open={quoteOpen} onOpenChange={setQuoteOpen}>
+        <DialogContent>
+          <DialogHeader>
+            <DialogTitle>Send inspection quote</DialogTitle>
+          </DialogHeader>
+          <div className="space-y-3 text-sm">
+            <label className="block space-y-1">
+              <span className="text-xs text-muted-foreground">Appointment</span>
+              <Input type="datetime-local" value={qWhen} onChange={(e) => setQWhen(e.target.value)} className="min-h-11" />
+            </label>
+            <label className="block space-y-1">
+              <span className="text-xs text-muted-foreground">Inspection fee (₦)</span>
+              <Input inputMode="numeric" value={qFee} onChange={(e) => setQFee(e.target.value.replace(/\D/g, ""))} className="min-h-11" />
+            </label>
+            <label className="block space-y-1">
+              <span className="text-xs text-muted-foreground">Transport (₦)</span>
+              <Input inputMode="numeric" value={qTransport} onChange={(e) => setQTransport(e.target.value.replace(/\D/g, ""))} className="min-h-11" />
+            </label>
+            <label className="block space-y-1">
+              <span className="text-xs text-muted-foreground">Note</span>
+              <Input value={qNote} onChange={(e) => setQNote(e.target.value)} maxLength={200} className="min-h-11" />
+            </label>
+          </div>
+          <DialogFooter>
+            <Button variant="outline" onClick={() => setQuoteOpen(false)}>Cancel</Button>
+            <Button
+              onClick={async () => {
+                if (!qWhen) { toast.error("Choose a date and time"); return; }
+                const fee = Number(qFee);
+                if (!Number.isFinite(fee) || fee < 1) { toast.error("Enter a valid fee"); return; }
+                const res = await createInspectionQuote({
+                  inspectionId: id,
+                  scheduledAt: new Date(qWhen).toISOString(),
+                  inspectionFee: fee,
+                  transportFee: Number(qTransport) || 0,
+                  note: qNote || undefined,
+                });
+                if (!res.ok) toast.error(res.error ?? "Could not send");
+                else {
+                  toast.success("Quote sent. The student will see it under Payments.");
+                  setQuoteOpen(false);
+                }
+              }}
+            >
+              Send quote
+            </Button>
+          </DialogFooter>
+        </DialogContent>
+      </Dialog>
 
       {/* Accept modal */}
       <Dialog open={acceptOpen} onOpenChange={setAcceptOpen}>
@@ -406,8 +487,12 @@ function View({ id }: { id: string }) {
               Cancel
             </Button>
             <Button
-              onClick={() => {
-                acceptInspection(id);
+              onClick={async () => {
+                const r = await acceptInspection(id);
+                if (!r.ok) {
+                  toast.error(r.error ?? "Could not accept.");
+                  return;
+                }
                 setAcceptOpen(false);
                 toast.success("Accepted — waiting for property authorization");
               }}
@@ -434,8 +519,12 @@ function View({ id }: { id: string }) {
             </Button>
             <Button
               variant="destructive"
-              onClick={() => {
-                declineInspection(id);
+              onClick={async () => {
+                const r = await declineInspection(id);
+                if (!r.ok) {
+                  toast.error(r.error ?? "Could not decline.");
+                  return;
+                }
                 setDeclineOpen(false);
                 toast.success("Inspection declined");
               }}

@@ -2,6 +2,7 @@ import { createFileRoute, useNavigate } from "@tanstack/react-router";
 import { Eye, EyeOff, LogOut, Shield } from "lucide-react";
 import { useState } from "react";
 import { toast } from "sonner";
+import { endpointStatus } from "@/api/contracts";
 import { PageHeader } from "@/components/fanecto/page-header";
 import { Field, SettingsBack, SettingsSection } from "@/components/fanecto/settings-ui";
 import { Button } from "@/components/ui/button";
@@ -29,7 +30,13 @@ function SecuritySettings() {
   const [showPw, setShowPw] = useState(false);
   const [deleteOpen, setDeleteOpen] = useState(false);
 
+  // Neither operation exists on the backend yet — nothing here may claim to
+  // have changed or deleted a real account (docs/api-contracts/auth.md).
+  const passwordChangeReady = endpointStatus("auth.password.change") === "agreed";
+  const accountDeleteReady = endpointStatus("auth.account.delete") === "agreed";
+
   function changePassword() {
+    if (!passwordChangeReady) return;
     if (pw.length < 8) {
       toast.error("Use at least 8 characters");
       return;
@@ -40,13 +47,15 @@ function SecuritySettings() {
     }
     setPw("");
     setPw2("");
-    toast.success("Password change simulated — a real backend is required for secure updates.");
   }
 
   return (
     <div className="space-y-6">
       <SettingsBack />
-      <PageHeader title="Security" description="Password changes are simulated in this demo and are never stored." />
+      <PageHeader
+        title="Security"
+        description="Password and account deletion run through the backend — unavailable until that contract is live."
+      />
 
       <SettingsSection title="Password">
         <div className="space-y-4 p-4">
@@ -77,10 +86,21 @@ function SecuritySettings() {
               autoComplete="new-password"
             />
           </Field>
-          <Button type="button" size="sm" variant="outline" onClick={changePassword}>
+          <Button
+            type="button"
+            size="sm"
+            variant="outline"
+            onClick={changePassword}
+            disabled={!passwordChangeReady}
+          >
             <Shield className="mr-1.5 size-3.5" />
             Update password
           </Button>
+          {passwordChangeReady ? null : (
+            <p className="text-xs text-muted-foreground" role="status">
+              Pending backend connection — password changes can’t be submitted yet.
+            </p>
+          )}
         </div>
       </SettingsSection>
 
@@ -105,10 +125,10 @@ function SecuritySettings() {
             size="sm"
             onClick={() => {
               resetDemo();
-              toast.message("Demo data reset");
+              toast.message("Local data cleared");
             }}
           >
-            Reset demo data
+            Clear local data
           </Button>
           <Button type="button" variant="destructive" size="sm" onClick={() => setDeleteOpen(true)}>
             Delete account
@@ -121,23 +141,15 @@ function SecuritySettings() {
           <DialogHeader>
             <DialogTitle>Delete account?</DialogTitle>
             <DialogDescription>
-              This simulates a deletion request in the demo. It does not erase data from real servers. You will be signed
-              out of this browser session.
+              Deleting an account is a backend operation. Until the deletion contract is agreed, this
+              request can’t be submitted — no data is removed and you stay signed in.
             </DialogDescription>
           </DialogHeader>
           <DialogFooter>
             <Button variant="outline" onClick={() => setDeleteOpen(false)}>
               Cancel
             </Button>
-            <Button
-              variant="destructive"
-              onClick={() => {
-                setDeleteOpen(false);
-                signOut();
-                toast.success("Account deletion requested (demo)");
-                void navigate({ to: "/" });
-              }}
-            >
+            <Button variant="destructive" disabled={!accountDeleteReady} onClick={() => setDeleteOpen(false)}>
               Confirm deletion
             </Button>
           </DialogFooter>

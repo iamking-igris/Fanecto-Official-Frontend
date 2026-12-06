@@ -36,10 +36,11 @@ export function VerificationPanel() {
       {(user.verificationStatus === "unverified" || user.verificationStatus === "rejected") && (
         <form
           className="space-y-3"
-          onSubmit={(e) => {
+          onSubmit={async (e) => {
             e.preventDefault();
-            submitVerification(user.id);
-            toast.success("Submitted for review. Nothing sensitive is shown publicly.");
+            const res = await submitVerification(user.id);
+            if (!res.ok) toast.error(res.error ?? "Could not submit verification.");
+            else toast.success("Submitted for review. Nothing sensitive is shown publicly.");
           }}
         >
           <div>

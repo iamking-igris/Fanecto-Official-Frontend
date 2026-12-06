@@ -1,0 +1,1 @@
+import{g as e}from"./utils-O1CpwRRK.js";import{t}from"./inbox-lIZ_10OG.js";import{x as n}from"./index-IceyUwMo.js";import{t as r}from"./role-gate-CDezbabL.js";var i=e();function a(){let{c:e}=n.useSearch();return(0,i.jsx)(r,{allow:[`agent`],children:(0,i.jsx)(t,{initialId:e})})}export{a as component};

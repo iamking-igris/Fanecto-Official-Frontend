@@ -1,7 +1,6 @@
 import { createFileRoute, Link, useNavigate } from "@tanstack/react-router";
 import { useState } from "react";
-import { toast } from "sonner";
-import { MockPay } from "@/components/fanecto/mock-pay";
+import { CheckoutPanel } from "@/components/fanecto/checkout-panel";
 import { SmartShell } from "@/components/layout/smart-shell";
 import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
@@ -27,7 +26,6 @@ function Detail() {
   const user = useCurrentFanectoUser();
   const listing = useFanecto((s) => s.roommateListings.find((l) => l.id === id));
   const connections = useFanecto((s) => s.roommateConnections);
-  const payRoommateConnection = useFanecto((s) => s.payRoommateConnection);
   const connection = useFanecto((s) =>
     getActiveRoommateConnection(id, user?.id ?? "", s.roommateConnections),
   );
@@ -270,23 +268,11 @@ function Detail() {
                   </p>
                   {pay ? (
                     <div>
-                      <MockPay
+                      <CheckoutPanel
                         title="Roommate connection"
                         lines={[{ label: "Connection fee", value: ROOMMATE_CONNECTION_FEE }]}
                         total={ROOMMATE_CONNECTION_FEE}
                         disclaimer="This fee lets you start a conversation immediately. The owner still decides whether to accept your request."
-                        successMessage="Payment successful"
-                        onSuccess={() => {
-                          if (paying) return;
-                          setPaying(true);
-                          const res = payRoommateConnection(listing.id);
-                          setPaying(false);
-                          if (!res.ok) toast.error(res.error);
-                          else {
-                            toast.success("Payment successful");
-                            setPay(false);
-                          }
-                        }}
                       />
                       <Button variant="ghost" className="mt-2 w-full" onClick={() => setPay(false)} disabled={paying}>
                         Cancel

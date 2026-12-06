@@ -60,7 +60,7 @@ function View() {
       <PageHeader
         kicker="Money"
         title="Earnings"
-        description="Eligible means your report is submitted. It isn't a bank transfer. Demo only."
+        description="Eligible means your report is submitted. It isn't a bank transfer."
       />
 
       {!hasAccount ? (
@@ -137,26 +137,26 @@ function View() {
               {r.bucket === "eligible" ? (
                 <Button
                   size="sm"
-                  onClick={() => {
-                    const res = requestPayout(r.inspectionId);
-                    if (!res.ok) toast.error(res.error);
-                    else toast.success("Payout requested (demo)");
+                  onClick={async () => {
+                    const res = await requestPayout(r.inspectionId);
+                    if (!res.ok) toast.error(res.error ?? "Could not request payout.");
+                    else toast.success("Payout requested.");
                   }}
                 >
-                  Request payout (demo)
+                  Request payout
                 </Button>
               ) : null}
               {r.bucket === "failed" ? (
                 <Button
                   size="sm"
                   variant="outline"
-                  onClick={() => {
-                    const res = requestPayout(r.inspectionId);
-                    if (!res.ok) toast.error(res.error);
-                    else toast.message("Retry submitted (demo)");
+                  onClick={async () => {
+                    const res = await requestPayout(r.inspectionId);
+                    if (!res.ok) toast.error(res.error ?? "Could not retry payout.");
+                    else toast.message("Retry submitted.");
                   }}
                 >
-                  Retry payout (demo)
+                  Retry payout
                 </Button>
               ) : null}
             </li>

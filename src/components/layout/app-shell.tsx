@@ -19,7 +19,6 @@ import {
 import { useMemo, useState } from "react";
 import { Logo } from "@/components/fanecto/logo";
 import { NotificationCenter } from "@/components/fanecto/notification-center";
-import { DemoSwitcher } from "@/components/layout/demo-switcher";
 import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar";
 import { Button } from "@/components/ui/button";
 import {
@@ -259,7 +258,6 @@ export function AppShell({
               <Logo invert={dark} wordmark to={ROLE_HOME[role]} />
             </div>
             <div className="ml-auto flex items-center gap-2">
-              <DemoSwitcher compact />
               <NotificationCenter dark={dark} />
               {user ? (
                 <Avatar className="size-8">

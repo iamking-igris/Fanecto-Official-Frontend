@@ -1,0 +1,1 @@
+import{g as e}from"./utils-O1CpwRRK.js";import{t}from"./app-shell-C-ATo5FY.js";import{T as n,t as r}from"./index-IceyUwMo.js";var i=e();function a({allow:e,children:a}){let o=n();return o&&e.includes(o.role)?(0,i.jsx)(t,{role:o.role,children:a}):(0,i.jsx)(r,{children:a})}export{a as t};

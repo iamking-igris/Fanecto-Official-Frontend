@@ -33,7 +33,9 @@ function NotificationSettings() {
 
   function save(next: NotificationPreferences) {
     setPrefs(next);
-    updateCurrentUser({ notificationPreferences: next });
+    // Device-level preference only — the backend has no notification-preference
+    // column, so this is stored locally and never claimed as a server save.
+    void updateCurrentUser({ notificationPreferences: next });
   }
 
   const rows = [

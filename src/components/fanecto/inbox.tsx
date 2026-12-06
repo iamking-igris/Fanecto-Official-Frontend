@@ -19,6 +19,7 @@ import {
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { EmptyState } from "@/components/fanecto/empty-state";
 import { InspectionQuoteCard } from "@/components/fanecto/inspection-quote-card";
+import { LockedChatBanner } from "@/components/fanecto/inspection-status-banners";
 import { Button } from "@/components/ui/button";
 import {
   Dialog,
@@ -314,7 +315,7 @@ export function Inbox({ initialId }: { initialId?: string }) {
 
   const chatDeepLink = (cid: string) => `${messagesBase}?c=${cid}`;
 
-  const commitSend = () => {
+  const commitSend = async () => {
     if (!active || !canCompose || sending) return;
     const hasText = Boolean(draft.trim());
     const hasFiles = pendingFiles.length > 0;
@@ -322,18 +323,24 @@ export function Inbox({ initialId }: { initialId?: string }) {
     if (!hasText && !hasFiles && !hasVoice) return;
 
     setSending(true);
-    const result = sendMessage(active, draft, {
-      attachments: hasFiles ? pendingFiles : undefined,
-      voiceUrl: voicePreview?.url,
-      voiceDurationSec: voicePreview?.duration,
-    });
-    if (!result.blocked) {
-      setDraft("");
-      setPendingFiles([]);
-      setVoicePreview(null);
-      setSafetyWarning(null);
+    try {
+      const result = await sendMessage(active, draft, {
+        attachments: hasFiles ? pendingFiles : undefined,
+        voiceUrl: voicePreview?.url,
+        voiceDurationSec: voicePreview?.duration,
+      });
+      if (!result.blocked) {
+        setDraft("");
+        setPendingFiles([]);
+        setVoicePreview(null);
+        setSafetyWarning(null);
+      } else if (result.warned) {
+        // Server-side refusal (gate/restriction) — surface its copy.
+        toast.error(result.warned);
+      }
+    } finally {
+      setSending(false);
     }
-    setTimeout(() => setSending(false), 200);
   };
 
   const handleSend = (e?: React.FormEvent) => {
@@ -695,14 +702,8 @@ export function Inbox({ initialId }: { initialId?: string }) {
                               ? "rounded-br-md bg-primary text-primary-foreground"
                               : "rounded-bl-md bg-secondary text-foreground",
                             m.flagged && "ring-1 ring-destructive/40",
-                            m.kind === "quote_changes" && "ring-1 ring-amber-300/50",
                           )}
                         >
-                          {m.kind === "quote_changes" ? (
-                            <p className="text-[10px] font-semibold uppercase tracking-wide opacity-80">
-                              Requested changes
-                            </p>
-                          ) : null}
                           {m.voiceUrl ? (
                             <VoiceBubble url={m.voiceUrl} duration={m.voiceDurationSec ?? 0} mine={mine} />
                           ) : null}
@@ -737,13 +738,19 @@ export function Inbox({ initialId }: { initialId?: string }) {
                 </div>
               ) : null}
               {!canCompose ? (
-                <p className="mb-2 text-xs text-muted-foreground">
-                  {conv.restricted
-                    ? "Messaging unavailable."
-                    : inspectionChatLocked
-                      ? "Messaging is limited for this inspection right now."
+                inspectionChatLocked ? (
+                  <LockedChatBanner
+                    role={user.role === "inspector" ? "inspector" : "student"}
+                    hasQuote={Boolean(inspection && (inspection.fee > 0 || inspection.status !== "requested"))}
+                    className="mb-2"
+                  />
+                ) : (
+                  <p className="mb-2 text-xs text-muted-foreground">
+                    {conv.restricted
+                      ? "Messaging unavailable."
                       : "Chat locked for this roommate request."}
-                </p>
+                  </p>
+                )
               ) : null}
 
               {pendingFiles.length > 0 ? (
@@ -903,8 +910,8 @@ export function Inbox({ initialId }: { initialId?: string }) {
             </DialogDescription>
           </DialogHeader>
           <p className="text-xs text-muted-foreground">
-            This is a demo safety check in the browser. It is not a guarantee against scams and is not server-side
-            enforcement.
+            This safety check runs in your browser. It is not a guarantee against scams and is not enforced
+            server-side.
           </p>
           <DialogFooter className="gap-2 sm:gap-0">
             <Button
@@ -977,7 +984,7 @@ function InspectionTimeline({ inspectionId }: { inspectionId: string }) {
     {
       label: "Payment",
       done: Boolean(inspection.paidAt),
-      detail: inspection.paidAt ? "Captured (demo)" : latest?.status === "accepted" ? "Due" : "—",
+      detail: inspection.paidAt ? "Captured" : latest?.status === "accepted" ? "Due" : "—",
     },
     {
       label: "Access",
@@ -1038,7 +1045,7 @@ function ComposerPaymentRequestButton({ inspectionId }: { inspectionId: string }
   const inspection = useFanecto((s) => s.inspections.find((i) => i.id === inspectionId));
   const quotes = useFanecto((s) => s.inspectionQuotes.filter((q) => q.inspectionId === inspectionId));
   const pending = quotes.some((q) =>
-    ["awaiting_student", "changes_requested", "accepted"].includes(q.status),
+    ["awaiting_student", "accepted"].includes(q.status),
   );
   const [open, setOpen] = useState(false);
   const [qFee, setQFee] = useState("");
@@ -1048,7 +1055,7 @@ function ComposerPaymentRequestButton({ inspectionId }: { inspectionId: string }
   const isMobile = useIsNarrow(640);
   if (!inspection) return null;
 
-  function submit() {
+  async function submit() {
     if (!qWhen) {
       toast.error("Choose appointment date and time");
       return;
@@ -1071,7 +1078,7 @@ function ComposerPaymentRequestButton({ inspectionId }: { inspectionId: string }
       );
       if (!ok) return;
     }
-    const r = createInspectionQuote({
+    const r = await createInspectionQuote({
       inspectionId,
       conversationId: conv?.id,
       scheduledAt: new Date(qWhen).toISOString(),
@@ -1079,9 +1086,9 @@ function ComposerPaymentRequestButton({ inspectionId }: { inspectionId: string }
       transportFee: Number(qTransport) || 0,
       note: qNote || undefined,
     });
-    if (!r.ok) toast.error(r.error);
+    if (!r.ok) toast.error(r.error ?? "Could not send the payment request.");
     else {
-      toast.success("Payment request sent (demo). The student will see it under Payments.");
+      toast.success("Payment request sent. The student will see it under Payments.");
       setOpen(false);
     }
   }
@@ -1213,8 +1220,8 @@ function DetailsBody({
   userId: string;
   userRole: string;
   chatDeepLink: (id: string) => string;
-  acceptRoommate: (id: string) => void;
-  declineRoommate: (id: string) => void;
+  acceptRoommate: (id: string) => Promise<{ ok: boolean; error?: string }>;
+  declineRoommate: (id: string) => Promise<{ ok: boolean; error?: string }>;
   onNavigate?: () => void;
 }) {
   if (!conv) {
@@ -1274,7 +1281,7 @@ function DetailsBody({
           ) : null}
           <p className="text-xs tabular-nums text-muted-foreground">
             Fee {formatNaira(inspection.fee)}
-            {inspection.paidAt ? " · Paid (demo)" : " · Awaiting payment"}
+            {inspection.paidAt ? " · Paid" : " · Awaiting payment"}
           </p>
           <InspectionTimeline inspectionId={inspection.id} />
           {property ? (
@@ -1342,7 +1349,10 @@ function DetailsBody({
               <Button
                 size="sm"
                 className="flex-1"
-                onClick={() => acceptRoommate(roommateConnection.id)}
+                onClick={async () => {
+                  const r = await acceptRoommate(roommateConnection.id);
+                  if (!r.ok) toast.error(r.error ?? "Could not accept");
+                }}
               >
                 Accept
               </Button>
@@ -1350,7 +1360,10 @@ function DetailsBody({
                 size="sm"
                 variant="outline"
                 className="flex-1"
-                onClick={() => declineRoommate(roommateConnection.id)}
+                onClick={async () => {
+                  const r = await declineRoommate(roommateConnection.id);
+                  if (!r.ok) toast.error(r.error ?? "Could not decline");
+                }}
               >
                 Decline
               </Button>

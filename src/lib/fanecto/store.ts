@@ -1,25 +1,25 @@
 import { createWithEqualityFn } from "zustand/traditional";
 import { persist } from "zustand/middleware";
 import { shallow } from "zustand/shallow";
-import {
-  agreements as seedAgreements,
-  auditLogs as seedAudit,
-  authorizations as seedAuthz,
-  conversations as seedConversations,
-  inspections as seedInspections,
-  messages as seedMessages,
-  notifications as seedNotifications,
-  payments as seedPayments,
-  pendingReviewPrompts as seedPrompts,
-  reports as seedReports,
-  reviews as seedReviews,
-  roommateConnections as seedConnections,
-  roommateListings as seedRoommates,
-  suspensions as seedSuspensions,
-} from "./data/activity";
-import { properties as seedProperties } from "./data/properties";
-import { users as seedUsers, verificationRecords as seedVerifications } from "./data/users";
+// NOTE (Phase 3 — demo data removal): the seeded records that used to be
+// imported from ./data/* are gone from application state. `seed()` below now
+// returns EMPTY collections, so every list in the UI renders its honest empty
+// state until the FastAPI backend supplies real records. The data/ modules
+// remain in the repo only as reusable test fixtures; nothing in `src/` may
+// import them into the store again.
 import { detectCircumvention, inspectionSplit, rentalFee } from "./format";
+import { clearAccessToken } from "../../api/session.ts";
+import { isApiError } from "../../api/errors.ts";
+import * as svcProperties from "../../api/services/properties.ts";
+import * as svcInspections from "../../api/services/inspections.ts";
+import * as svcMessaging from "../../api/services/messaging.ts";
+import * as svcRoommates from "../../api/services/roommates.ts";
+import * as svcPayments from "../../api/services/payments.ts";
+import * as svcNotifications from "../../api/services/notifications.ts";
+import * as svcSupport from "../../api/services/support.ts";
+import * as svcAdmin from "../../api/services/admin.ts";
+import * as svcAuth from "../../api/services/auth.ts";
+import * as svcUploads from "../../api/services/uploads.ts";
 import { computeInspectionFees } from "./inspection-finance";
 import {
   canCancelInspection,
@@ -46,9 +46,9 @@ import {
 } from "./roommate-logic";
 import type { DayAvailability, DayKey, InspectorAvailabilityConfig } from "./types";
 import { canOpenAvailability, resolveAvailability } from "./inspector-availability";
-import { demoPasswordFingerprint } from "./inspector-onboarding";
-import type { Role, SupportTicket,
+import type { SupportTicket,
   AgentAgreement,
+  Authorization,
   AppNotification,
   AuditLog,
   ChatMessage,
@@ -72,6 +72,7 @@ import type { Role, SupportTicket,
   InspectionRefund,
   VerificationRecord,
   VerificationStatus,
+  Suspension,
 } from "./types";
 import { INSPECTION_DISCLAIMER } from "./types";
 
@@ -85,6 +86,128 @@ export type ReviewPrompt = {
   title: string;
 };
 
+// --- Backend loader state ---------------------------------------------------
+//
+// Each collection the FastAPI backend owns has a loader entry so routes can
+// render the honest three-state UI (loading / error / empty) instead of
+// mistaking "not fetched yet" for "there is no data".
+
+/** Which server-backed collection a loader refers to. */
+export type LoaderKey =
+  | "properties"
+  | "saved"
+  | "myProperties"
+  | "inspections"
+  | "conversations"
+  | "messages"
+  | "notifications"
+  | "roommates"
+  | "connections"
+  | "rentRequests"
+  | "payments"
+  | "tickets"
+  | "users";
+
+export interface LoaderState {
+  loading: boolean;
+  loaded: boolean;
+  /** User-safe error copy from the API layer; null when the last load succeeded. */
+  error: string | null;
+}
+
+export function idleLoader(): LoaderState {
+  return { loading: false, loaded: false, error: null };
+}
+
+function idleLoaders(): Record<LoaderKey, LoaderState> {
+  return {
+    properties: idleLoader(),
+    saved: idleLoader(),
+    myProperties: idleLoader(),
+    inspections: idleLoader(),
+    conversations: idleLoader(),
+    messages: idleLoader(),
+    notifications: idleLoader(),
+    roommates: idleLoader(),
+    connections: idleLoader(),
+    rentRequests: idleLoader(),
+    payments: idleLoader(),
+    tickets: idleLoader(),
+    users: idleLoader(),
+  };
+}
+
+/** Union merge: server rows (authoritative for their ids) first, then leftovers. */
+function mergeServerRows<T extends { id: string }>(existing: T[], incoming: T[]): T[] {
+  const incomingIds = new Set(incoming.map((row) => row.id));
+  const leftovers = existing.filter((row) => !incomingIds.has(row.id));
+  return [...incoming, ...leftovers];
+}
+
+/** User-safe failure copy for store actions (ApiError messages are already safe). */
+function apiErrorText(err: unknown, fallback = "Request failed."): string {
+  if (isApiError(err)) return err.message;
+  if (err instanceof Error && err.message) return err.message;
+  return fallback;
+}
+
+type FanectoStore = FanectoState & FanectoActions;
+
+/**
+ * Shared loader runner: marks `loaders[key]`, awaits `load` (which merges the
+ * server rows into its collection), then records loaded/error. Never throws —
+ * failures land in `loaders[key].error` as user-safe copy. A load already in
+ * flight is not restarted unless `force` is set.
+ */
+async function runLoader(
+  set: (partial: Partial<FanectoStore> | ((s: FanectoStore) => Partial<FanectoStore>)) => void,
+  get: () => FanectoStore,
+  key: LoaderKey,
+  opts: { force?: boolean } | undefined,
+  load: () => Promise<void>,
+): Promise<void> {
+  const current = get().loaders[key];
+  if (current.loading) return;
+  if (current.loaded && !opts?.force) return;
+  set((s) => ({ loaders: { ...s.loaders, [key]: { loading: true, loaded: current.loaded, error: null } } }));
+  try {
+    await load();
+    set((s) => ({ loaders: { ...s.loaders, [key]: { loading: false, loaded: true, error: null } } }));
+  } catch (err) {
+    set((s) => ({
+      loaders: { ...s.loaders, [key]: { loading: false, loaded: current.loaded, error: apiErrorText(err) } },
+    }));
+  }
+}
+
+/**
+ * Client-only flags that live on `User` but are not in the backend's
+ * `UserPublic`. When a server row refreshes the same user these must survive,
+ * otherwise every refresh would reset dismissals and tour state.
+ */
+function pickLocalFlags(u: User): Partial<User> {
+  return {
+    ...(u.onboardingGuideDismissed !== undefined && {
+      onboardingGuideDismissed: u.onboardingGuideDismissed,
+    }),
+    ...(u.welcomeSeen !== undefined && { welcomeSeen: u.welcomeSeen }),
+    ...(u.tourCompleted !== undefined && { tourCompleted: u.tourCompleted }),
+    ...(u.onboardingCardDismissed !== undefined && {
+      onboardingCardDismissed: u.onboardingCardDismissed,
+    }),
+    ...(u.identitySubmittedAt !== undefined && { identitySubmittedAt: u.identitySubmittedAt }),
+    ...(u.identityDocumentLabel !== undefined && {
+      identityDocumentLabel: u.identityDocumentLabel,
+    }),
+    ...(u.identityReviewNote !== undefined && { identityReviewNote: u.identityReviewNote }),
+    ...(u.availability !== undefined && { availability: u.availability }),
+    ...(u.notificationPreferences !== undefined && {
+      notificationPreferences: u.notificationPreferences,
+    }),
+    ...(u.payoutAccountId !== undefined && { payoutAccountId: u.payoutAccountId }),
+  };
+}
+
 interface FanectoState {
   users: User[];
   properties: Property[];
@@ -93,14 +216,14 @@ interface FanectoState {
   roommateListings: RoommateListing[];
   roommateConnections: RoommateConnection[];
   agreements: AgentAgreement[];
-  authorizations: typeof seedAuthz;
+  authorizations: Authorization[];
   conversations: Conversation[];
   messages: ChatMessage[];
   reviews: Review[];
   reviewPrompts: ReviewPrompt[];
   notifications: AppNotification[];
   reports: UserReport[];
-  suspensions: typeof seedSuspensions;
+  suspensions: Suspension[];
   auditLogs: AuditLog[];
   verifications: VerificationRecord[];
   sessionUserId: string | null;
@@ -109,8 +232,6 @@ interface FanectoState {
   listingDraft: Partial<Property> | null;
   availabilityChanges: AvailabilityChange[];
   paymentRequests: PaymentRequest[];
-  /** Demo-only email→credential map. Not production auth. */
-  accountCredentials: Record<string, { userId: string; fingerprint: string }>;
   tenancies: Tenancy[];
   rentObligations: RentObligation[];
   payoutAccounts: PayoutAccount[];
@@ -119,52 +240,67 @@ interface FanectoState {
   inspectionRefunds: InspectionRefund[];
   payouts: import("./types").Payout[];
   supportTickets: SupportTicket[];
+  /** Fetch status per server-backed collection (loading / loaded / error). */
+  loaders: Record<LoaderKey, LoaderState>;
 }
 
 interface FanectoActions {
   currentUser: () => User | null;
   signIn: (userId: string) => void;
-  registerAccount: (input: {
-    role: Role;
-    firstName: string;
-    lastName: string;
-    email: string;
-    phone: string;
-    password: string;
-  }) => { ok: boolean; error?: string; userId?: string };
-  authenticateWithPassword: (
-    email: string,
-    password: string,
-  ) => { ok: boolean; error?: string; userId?: string };
-  submitIdentityVerification: (documentLabel: string) => { ok: boolean; error?: string };
+  /**
+   * Adopt a server-authenticated user (from register/login//me): upsert the
+   * backend profile into `users` and point the session at it. The backend
+   * response is the only source of truth for identity — never constructed
+   * client-side.
+   */
+  setSessionUser: (user: User) => void;
+  // ── Server-backed collection loaders ──────────────────────────────────
+  loadProperties: (opts?: { force?: boolean }) => Promise<void>;
+  loadSaved: (opts?: { force?: boolean }) => Promise<void>;
+  loadMyProperties: (opts?: { force?: boolean }) => Promise<void>;
+  loadInspections: (opts?: { force?: boolean }) => Promise<void>;
+  loadConversations: (opts?: { force?: boolean }) => Promise<void>;
+  loadMessages: (conversationId: string, opts?: { force?: boolean }) => Promise<void>;
+  loadNotifications: (opts?: { force?: boolean }) => Promise<void>;
+  loadRoommates: (opts?: { force?: boolean }) => Promise<void>;
+  loadConnections: (opts?: { force?: boolean }) => Promise<void>;
+  loadRentRequests: (opts?: { force?: boolean }) => Promise<void>;
+  loadPayments: (opts?: { force?: boolean }) => Promise<void>;
+  loadTickets: (opts?: { force?: boolean }) => Promise<void>;
+  loadUsers: (opts?: { force?: boolean }) => Promise<void>;
+  submitIdentityVerification: (documentLabel: string) => Promise<{ ok: boolean; error?: string }>;
   markWelcomeSeen: () => void;
   markTourCompleted: () => void;
   dismissOnboardingCard: () => void;
   signOut: () => void;
-  updateCurrentUser: (patch: Partial<User>) => void;
+  updateCurrentUser: (
+    patch: Partial<User>,
+  ) => Promise<{ ok: boolean; error?: string; unsupported?: string[] }>;
+  /** Uploads an avatar through the presigned pipeline and links it to the profile. */
+  uploadAvatar: (file: File) => Promise<{ ok: boolean; error?: string }>;
   saveInspectorAvailability: (
     patch: Partial<InspectorAvailabilityConfig> & { week?: InspectorAvailabilityConfig["week"] },
-  ) => { ok: boolean; error?: string };
+  ) => Promise<{ ok: boolean; error?: string }>;
   setInspectorAvailabilityStatus: (
     status: InspectorAvailabilityConfig["status"],
-  ) => { ok: boolean; error?: string };
+  ) => Promise<{ ok: boolean; error?: string }>;
   submitSupportTicket: (input: {
     category: string;
     subject: string;
     description: string;
     relatedRef?: string;
-  }) => { ok: boolean; id?: string; error?: string };
-  toggleSave: (propertyId: string) => void;
-  sendMessage: (conversationId: string, body: string, extras?: { attachments?: import("./types").ChatMessage["attachments"]; voiceUrl?: string; voiceDurationSec?: number }) => { warned?: string; blocked?: boolean };
+  }) => Promise<{ ok: boolean; id?: string; error?: string }>;
+  toggleSave: (propertyId: string) => Promise<{ ok: boolean; error?: string }>;
+  sendMessage: (conversationId: string, body: string, extras?: { attachments?: import("./types").ChatMessage["attachments"]; voiceUrl?: string; voiceDurationSec?: number }) => Promise<{ warned?: string; blocked?: boolean }>;
   markConversationRead: (conversationId: string) => void;
-  startRentalConversation: (propertyId: string) => string;
+  startRentalConversation: (propertyId: string) => Promise<{ ok: boolean; conversationId?: string; error?: string }>;
   bookAndPayInspection: (propertyId: string, inspectorId: string) => string;
-  startInspectionInquiry: (propertyId: string, inspectorId: string) => { ok: boolean; conversationId?: string; inspectionId?: string; error?: string };
-  scheduleInspection: (inspectionId: string, iso: string) => void;
-  acceptInspection: (inspectionId: string) => void;
-  declineInspection: (inspectionId: string) => void;
-  approvePropertyAccess: (inspectionId: string) => { ok: boolean; error?: string };
-  declinePropertyAccess: (inspectionId: string) => { ok: boolean; error?: string };
+  startInspectionInquiry: (propertyId: string, inspectorId: string) => Promise<{ ok: boolean; conversationId?: string; inspectionId?: string; error?: string }>;
+  scheduleInspection: (inspectionId: string, iso: string) => Promise<{ ok: boolean; error?: string }>;
+  acceptInspection: (inspectionId: string) => Promise<{ ok: boolean; error?: string }>;
+  declineInspection: (inspectionId: string) => Promise<{ ok: boolean; error?: string }>;
+  approvePropertyAccess: (inspectionId: string) => Promise<{ ok: boolean; error?: string }>;
+  declinePropertyAccess: (inspectionId: string) => Promise<{ ok: boolean; error?: string }>;
   /** Internal/shared refund starter — full lifecycle in FIX 05 */
   startRefund: (
     inspectionId: string,
@@ -175,9 +311,9 @@ interface FanectoActions {
       | "access_declined"
       | "property_unavailable"
       | "missed_appointment_closed",
-  ) => { ok: boolean; error?: string; refundId?: string };
-  suggestInspectionTime: (inspectionId: string, iso: string) => void;
-  startInspection: (inspectionId: string) => void;
+  ) => Promise<{ ok: boolean; error?: string; refundId?: string }>;
+  suggestInspectionTime: (inspectionId: string, iso: string) => Promise<{ ok: boolean; error?: string }>;
+  startInspection: (inspectionId: string) => Promise<{ ok: boolean; error?: string }>;
   saveInspectionReportDraft: (
     inspectionId: string,
     report: NonNullable<Inspection["report"]>,
@@ -185,29 +321,34 @@ interface FanectoActions {
   completeInspection: (
     inspectionId: string,
     report: NonNullable<Inspection["report"]>,
-  ) => { ok: boolean; error?: string };
-  requestPayout: (inspectionId: string) => { ok: boolean; error?: string };
-  advancePayout: (payoutId: string, to: "paid" | "failed") => { ok: boolean; error?: string };
-  setInspectionStatus: (inspectionId: string, status: Inspection["status"]) => void;
-  payRent: (propertyId: string) => { ok: boolean; error?: string; paymentId?: string };
-  createRoommateListing: (listing: Omit<RoommateListing, "id" | "createdAt" | "status" | "creatorId">) => string;
-  payRoommateConnection: (listingId: string) => { ok: boolean; error?: string };
-  updateRoommateListing: (id: string, patch: Partial<RoommateListing>) => void;
-  setRoommateListingStatus: (id: string, status: RoommateListing["status"]) => void;
-  acceptRoommateConnection: (connectionId: string) => void;
-  declineRoommateConnection: (connectionId: string) => void;
-  rateInspection: (inspectionId: string, rating: number, comment?: string) => void;
-  submitReview: (promptId: string, rating: number, text: string) => void;
+  ) => Promise<{ ok: boolean; error?: string }>;
+  requestPayout: (inspectionId: string) => Promise<{ ok: boolean; error?: string }>;
+  advancePayout: (payoutId: string, to: "paid" | "failed") => Promise<{ ok: boolean; error?: string }>;
+  setInspectionStatus: (inspectionId: string, status: Inspection["status"]) => Promise<{ ok: boolean; error?: string }>;
+  payRent: (propertyId: string) => Promise<{ ok: boolean; error?: string; paymentId?: string }>;
+  createRoommateListing: (
+    listing: Omit<RoommateListing, "id" | "createdAt" | "status" | "creatorId">,
+  ) => Promise<{ ok: boolean; id?: string; error?: string; unsupported?: string[] }>;
+  payRoommateConnection: (listingId: string) => Promise<{ ok: boolean; error?: string }>;
+  updateRoommateListing: (id: string, patch: Partial<RoommateListing>) => Promise<{ ok: boolean; error?: string }>;
+  setRoommateListingStatus: (id: string, status: RoommateListing["status"]) => Promise<{ ok: boolean; error?: string }>;
+  acceptRoommateConnection: (connectionId: string) => Promise<{ ok: boolean; error?: string }>;
+  declineRoommateConnection: (connectionId: string) => Promise<{ ok: boolean; error?: string }>;
+  rateInspection: (inspectionId: string, rating: number, comment?: string) => Promise<{ ok: boolean; error?: string }>;
+  submitReview: (promptId: string, rating: number, text: string) => Promise<{ ok: boolean; error?: string }>;
   dismissPrompt: (promptId: string) => void;
-  submitVerification: (userId: string) => void;
+  submitVerification: (userId: string) => Promise<{ ok: boolean; error?: string }>;
   saveListingDraft: (draft: Partial<Property>) => void;
   publishListing: (
     input: Omit<Property, "id" | "createdAt" | "savedCount" | "status" | "inspected"> & {
       status?: Property["status"];
     },
-  ) => { ok: boolean; error?: string; id?: string };
-  updatePropertyStatus: (id: string, status: Property["status"]) => void;
-  updateAvailability: (propertyId: string, availableUnits: number, reason?: string) => { ok: boolean; error?: string };
+  ) => Promise<{ ok: boolean; error?: string; id?: string }>;
+  updatePropertyStatus: (
+    id: string,
+    status: Property["status"],
+  ) => Promise<{ ok: boolean; error?: string }>;
+  updateAvailability: (propertyId: string, availableUnits: number, reason?: string) => Promise<{ ok: boolean; error?: string }>;
   createPaymentRequest: (input: {
     propertyId: string;
     toUserId: string;
@@ -218,29 +359,47 @@ interface FanectoActions {
     agentCommission?: number;
     notes?: string;
     dueDate: string;
-  }) => { ok: boolean; error?: string; id?: string };
-  payPaymentRequest: (id: string) => { ok: boolean; error?: string };
-  markNotificationsRead: (userId: string) => void;
-  fileReport: (report: Omit<UserReport, "id" | "createdAt" | "status">) => void;
-  adminSetVerification: (userId: string, status: VerificationStatus, reason?: string) => void;
-  adminToggleFanectoVerified: (userId: string, award: boolean, reason: string) => void;
-  adminSuspend: (userId: string, reason: string) => void;
-  adminLift: (userId: string) => void;
-  adminResolveReport: (id: string, resolution: string, status: UserReport["status"]) => void;
-  adminHideReview: (id: string) => void;
-  settlePayment: (id: string) => void;
-  upsertAgreement: (agreement: AgentAgreement) => void;
+  }) => Promise<{ ok: boolean; error?: string; id?: string; unsupported?: string[] }>;
+  payPaymentRequest: (
+    id: string,
+  ) => Promise<{
+    ok: boolean;
+    error?: string;
+    paymentId?: string;
+    /** Raw server note — e.g. the backend's own "mock capture" warning. */
+    note?: string;
+    /** True when the server reported a mock (no real provider configured). */
+    mock?: boolean;
+  }>;
+  markNotificationsRead: (userId: string) => Promise<{ ok: boolean; error?: string }>;
+  fileReport: (report: Omit<UserReport, "id" | "createdAt" | "status">) => Promise<{ ok: boolean; error?: string }>;
+  adminSetVerification: (
+    userId: string,
+    status: VerificationStatus,
+    reason?: string,
+  ) => Promise<{ ok: boolean; error?: string }>;
+  adminToggleFanectoVerified: (
+    userId: string,
+    award: boolean,
+    reason: string,
+  ) => Promise<{ ok: boolean; error?: string }>;
+  adminSuspend: (userId: string, reason: string) => Promise<{ ok: boolean; error?: string }>;
+  adminLift: (userId: string) => Promise<{ ok: boolean; error?: string }>;
+  adminResolveReport: (id: string, resolution: string, status: UserReport["status"]) => Promise<{ ok: boolean; error?: string }>;
+  adminHideReview: (id: string) => Promise<{ ok: boolean; error?: string }>;
+  settlePayment: (id: string) => Promise<{ ok: boolean; error?: string }>;
+  upsertAgreement: (agreement: AgentAgreement) => Promise<{ ok: boolean; error?: string }>;
   draftAgreement: (
     input: Omit<
       AgentAgreement,
       "id" | "createdAt" | "history" | "version" | "landlordAccepted" | "agentAccepted" | "status"
     >,
-  ) => string;
-  proposeAgreementChange: (id: string, userId: string, note: string, commissionValue: number) => void;
-  acceptAgreement: (id: string, userId: string) => void;
-  rejectAgreement: (id: string, userId: string, note: string) => void;
-  endAgreement: (id: string, userId: string) => void;
-  revokeAuthorization: (id: string) => void;
+  ) => Promise<{ ok: boolean; id?: string; error?: string }>;
+  proposeAgreementChange: (id: string, userId: string, note: string, commissionValue: number) => Promise<{ ok: boolean; error?: string }>;
+  acceptAgreement: (id: string, userId: string) => Promise<{ ok: boolean; error?: string }>;
+  rejectAgreement: (id: string, userId: string, note: string) => Promise<{ ok: boolean; error?: string }>;
+  endAgreement: (id: string, userId: string) => Promise<{ ok: boolean; error?: string }>;
+  revokeAuthorization: (id: string) => Promise<{ ok: boolean; error?: string }>;
   addNotification: (n: Omit<AppNotification, "id" | "createdAt" | "read">) => void;
   audit: (action: string, target: string, reason?: string) => void;
   resetDemo: () => void;
@@ -250,7 +409,7 @@ interface FanectoActions {
     accountName: string;
     resolvedAccountName?: string;
     consentText: string;
-  }) => { ok: boolean; error?: string; id?: string };
+  }) => Promise<{ ok: boolean; error?: string; id?: string }>;
   dismissOnboardingGuide: () => void;
   createInspectionQuote: (input: {
     inspectionId: string;
@@ -261,20 +420,23 @@ interface FanectoActions {
     otherFee?: number;
     otherLabel?: string;
     note?: string;
-  }) => { ok: boolean; error?: string; id?: string };
+  }) => Promise<{ ok: boolean; error?: string; id?: string }>;
   respondInspectionQuote: (
     quoteId: string,
     action: "accept" | "decline",
-  ) => { ok: boolean; error?: string };
-  requestQuoteChanges: (
-    quoteId: string,
-    note: string,
-  ) => { ok: boolean; error?: string };
+  ) => Promise<{ ok: boolean; error?: string }>;
   withdrawQuote: (quoteId: string) => { ok: boolean; error?: string };
   payInspectionQuote: (
     quoteId: string,
-    opts?: { simulateFailure?: boolean },
-  ) => { ok: boolean; error?: string };
+  ) => Promise<{
+    ok: boolean;
+    error?: string;
+    paymentId?: string;
+    /** Raw server note — e.g. the backend's own "mock capture" warning. */
+    note?: string;
+    /** True when the server reported a mock (no real provider configured). */
+    mock?: boolean;
+  }>;
   cancelInspection: (
     inspectionId: string,
     reason?: string,
@@ -283,13 +445,13 @@ interface FanectoActions {
       | "inspector_cancel"
       | "property_unavailable"
       | "missed_appointment_closed",
-  ) => { ok: boolean; error?: string };
+  ) => Promise<{ ok: boolean; error?: string }>;
   advanceRefund: (
     refundId: string,
     to: "processing" | "refunded" | "failed",
-  ) => { ok: boolean; error?: string };
-  /** Admin simulation only — product window unresolved */
-  markInspectionNotCompleted: (inspectionId: string) => { ok: boolean; error?: string };
+  ) => Promise<{ ok: boolean; error?: string }>;
+  /** Not supported server-side yet — returns an honest error. */
+  markInspectionNotCompleted: (inspectionId: string) => Promise<{ ok: boolean; error?: string }>;
 }
 
 function nid(prefix: string) {
@@ -300,90 +462,54 @@ function now() {
   return new Date().toISOString();
 }
 
+/**
+ * Application state as it starts: EMPTY collections.
+ *
+ * Phase 3 of backend preparation removed every seeded record (users, listings,
+ * inspections, payments, chats, reviews, notifications, reports, tenancies,
+ * payouts…). There is no demo data behind a flag — the real records will come
+ * from FastAPI once a contract is agreed (see docs/api-contracts/README.md).
+ *
+ * The collection KEYS stay exactly as they were so the reducers, selectors,
+ * tests and UI remain untouched; they simply start with nothing to show, which
+ * is what drives the honest empty states.
+ *
+ * Only genuinely client-local state survives: session id, saved-listing ids,
+ * dismissed prompts, the in-progress listing draft and availability edits.
+ */
 const seed = (): FanectoState => ({
-  users: seedUsers,
-  properties: seedProperties,
-  inspections: seedInspections,
-  payments: seedPayments,
-  roommateListings: seedRoommates,
-  roommateConnections: seedConnections,
-  agreements: seedAgreements,
-  authorizations: seedAuthz,
-  conversations: seedConversations,
-  messages: seedMessages,
-  reviews: seedReviews,
-  reviewPrompts: seedPrompts,
-  notifications: seedNotifications,
-  reports: seedReports,
-  suspensions: seedSuspensions,
-  auditLogs: seedAudit,
-  verifications: seedVerifications,
+  users: [],
+  properties: [],
+  inspections: [],
+  payments: [],
+  roommateListings: [],
+  roommateConnections: [],
+  agreements: [],
+  authorizations: [],
+  conversations: [],
+  messages: [],
+  reviews: [],
+  reviewPrompts: [],
+  notifications: [],
+  reports: [],
+  suspensions: [],
+  auditLogs: [],
+  verifications: [],
   sessionUserId: null,
-  savedIds: ["p-akoka-self", "p-yaba-mini", "p-gbagada-shared"],
+  savedIds: [],
   dismissedPrompts: [],
   listingDraft: null,
   availabilityChanges: [],
   paymentRequests: [],
-  accountCredentials: {},
   supportTickets: [],
-  tenancies: [
-    {
-      id: "tn-chioma-akoka",
-      propertyId: "p-akoka-self",
-      tenantId: "u-chioma",
-      landlordId: "u-funke",
-      annualRent: 4500000,
-      frequency: "annually",
-      startDate: "2025-10-01",
-      status: "active",
-    },
-  ],
-  payoutAccounts: [
-    {
-      id: "pa-ngozi",
-      userId: "u-ngozi",
-      bankName: "GTBank",
-      accountNumber: "0123456789",
-      accountName: "Ngozi Eze",
-      resolvedAccountName: "NGOZI EZE",
-      status: "ready_for_review",
-      consentVersion: "payout-consent-v1-provisional",
-      consentAt: "2026-08-01T12:00:00.000Z",
-      updatedAt: "2026-08-01T12:00:00.000Z",
-    },
-  ],
+  tenancies: [],
+  payoutAccounts: [],
   payoutConsents: [],
   inspectionQuotes: [],
   inspectionRefunds: [],
   payouts: [],
-  rentObligations: [
-    {
-      id: "ro-chioma-akoka-prev",
-      tenancyId: "tn-chioma-akoka",
-      propertyId: "p-akoka-self",
-      tenantId: "u-chioma",
-      periodLabel: "Oct 2025 – Sep 2026",
-      periodStart: "2025-10-01",
-      periodEnd: "2026-09-30",
-      dueDate: "2025-10-01",
-      amount: 4500000,
-      frequency: "annually",
-      status: "paid",
-    },
-    {
-      id: "ro-chioma-akoka-next",
-      tenancyId: "tn-chioma-akoka",
-      propertyId: "p-akoka-self",
-      tenantId: "u-chioma",
-      periodLabel: "Oct 2026 – Sep 2027",
-      periodStart: "2026-10-01",
-      periodEnd: "2027-09-30",
-      dueDate: "2026-11-01",
-      amount: 4500000,
-      frequency: "annually",
-      status: "upcoming",
-    },
-  ],
+  rentObligations: [],
+  loaders: idleLoaders(),
 });
 
 export const useFanecto = createWithEqualityFn<FanectoState & FanectoActions>()(
@@ -392,116 +518,169 @@ export const useFanecto = createWithEqualityFn<FanectoState & FanectoActions>()(
       ...seed(),
       currentUser: () => get().users.find((u) => u.id === get().sessionUserId) ?? null,
       signIn: (userId) => set({ sessionUserId: userId }),
-      signOut: () => set({ sessionUserId: null }),
-      registerAccount: (input) => {
-        const email = input.email.trim().toLowerCase();
-        const firstName = input.firstName.trim();
-        const lastName = input.lastName.trim();
-        const phone = input.phone.trim();
-        const password = input.password;
-        if (!firstName || !lastName) return { ok: false, error: "First and last name are required." };
-        if (!email || !email.includes("@")) return { ok: false, error: "Enter a valid email." };
-        if (!phone) return { ok: false, error: "Phone is required." };
-        if (password.length < 6) return { ok: false, error: "Password must be at least 6 characters (demo)." };
-        const exists = get().users.some((u) => u.email.toLowerCase() === email);
-        if (exists || get().accountCredentials[email]) {
-          return { ok: false, error: "An account with this email already exists. Sign in instead." };
-        }
-        const id = nid("u");
-        const nowIso = now();
-        const user: User = {
-          id,
-          role: input.role,
-          firstName,
-          lastName,
-          displayName: `${firstName} ${lastName}`.trim(),
-          email,
-          phone,
-          avatar: `https://api.dicebear.com/9.x/avataaars/svg?seed=${encodeURIComponent(id)}`,
-          city: "Lagos",
-          area: "",
-          bio: "",
-          accountStatus: "active",
-          verificationStatus: "unverified",
-          fanectoVerified: false,
-          joinedAt: nowIso.slice(0, 10),
-          welcomeSeen: false,
-          tourCompleted: false,
-          // Inspectors start blank — no fee, areas, or schedule
-          inspectionFee: undefined,
-          serviceAreas: input.role === "inspector" ? [] : undefined,
-        };
-        const fingerprint = demoPasswordFingerprint(password);
-        set((st) => ({
-          users: [user, ...st.users],
-          accountCredentials: {
-            ...st.accountCredentials,
-            [email]: { userId: id, fingerprint },
-          },
-          sessionUserId: id,
-        }));
-        return { ok: true, userId: id };
+      setSessionUser: (user) =>
+        set((s) => ({
+          users: s.users.some((u) => u.id === user.id)
+            ? s.users.map((u) => (u.id === user.id ? { ...u, ...user } : u))
+            : [...s.users, user],
+          sessionUserId: user.id,
+        })),
+      // ── Server-backed collection loaders ────────────────────────────────
+      // Each loader is API-first: rows come from the backend through the
+      // service layer and are union-merged into the collection (server rows
+      // win for their ids). Failures never throw — they surface as
+      // `loaders[key].error` copy for the page to render.
+      loadProperties: (opts) =>
+        runLoader(set, get, "properties", opts, async () => {
+          const rows = (await svcProperties.listProperties()).map(svcProperties.toProperty);
+          set((s) => ({ properties: mergeServerRows(s.properties, rows) }));
+        }),
+      loadSaved: (opts) =>
+        runLoader(set, get, "saved", opts, async () => {
+          const rows = (await svcProperties.listSavedProperties()).map(svcProperties.toProperty);
+          set((s) => ({
+            properties: mergeServerRows(s.properties, rows),
+            // The backend's saved list is authoritative for what is saved.
+            savedIds: rows.map((r) => r.id),
+          }));
+        }),
+      loadMyProperties: (opts) =>
+        runLoader(set, get, "myProperties", opts, async () => {
+          const rows = (await svcProperties.listMyProperties()).map(svcProperties.toProperty);
+          set((s) => ({ properties: mergeServerRows(s.properties, rows) }));
+        }),
+      loadInspections: (opts) =>
+        runLoader(set, get, "inspections", opts, async () => {
+          const dtos = await svcInspections.listMyInspections();
+          const rows = dtos.map(svcInspections.toInspection);
+          const quotes = dtos.flatMap((dto) =>
+            dto.latest_quote ? [svcInspections.toQuote(dto.latest_quote, dto)] : [],
+          );
+          set((s) => ({
+            inspections: mergeServerRows(s.inspections, rows),
+            inspectionQuotes: mergeServerRows(s.inspectionQuotes, quotes),
+          }));
+        }),
+      loadConversations: (opts) =>
+        runLoader(set, get, "conversations", opts, async () => {
+          const rows = (await svcMessaging.listConversations()).map(svcMessaging.toConversation);
+          set((s) => ({ conversations: mergeServerRows(s.conversations, rows) }));
+        }),
+      loadMessages: (conversationId, opts) =>
+        runLoader(set, get, "messages", opts, async () => {
+          const rows = (await svcMessaging.listMessages(conversationId)).map(svcMessaging.toMessage);
+          set((s) => ({ messages: mergeServerRows(s.messages, rows) }));
+        }),
+      loadNotifications: (opts) =>
+        runLoader(set, get, "notifications", opts, async () => {
+          const recipientId = get().sessionUserId ?? "";
+          const rows = (await svcNotifications.listNotifications()).map((dto) =>
+            svcNotifications.toAppNotification(dto, recipientId),
+          );
+          set((s) => ({ notifications: mergeServerRows(s.notifications, rows) }));
+        }),
+      loadRoommates: (opts) =>
+        runLoader(set, get, "roommates", opts, async () => {
+          const rows = (await svcRoommates.listListings()).map(svcRoommates.toRoommateListing);
+          set((s) => ({ roommateListings: mergeServerRows(s.roommateListings, rows) }));
+        }),
+      loadConnections: (opts) =>
+        runLoader(set, get, "connections", opts, async () => {
+          const rows = (await svcRoommates.listMyConnections()).map(svcRoommates.toRoommateConnection);
+          set((s) => ({ roommateConnections: mergeServerRows(s.roommateConnections, rows) }));
+        }),
+      loadRentRequests: (opts) =>
+        runLoader(set, get, "rentRequests", opts, async () => {
+          const rows = (await svcPayments.listRentRequests()).map(svcPayments.toPaymentRequest);
+          set((s) => ({ paymentRequests: mergeServerRows(s.paymentRequests, rows) }));
+        }),
+      loadPayments: (opts) =>
+        runLoader(set, get, "payments", opts, async () => {
+          const rows = (await svcPayments.listPaymentHistory()).map(svcPayments.toPayment);
+          set((s) => ({ payments: mergeServerRows(s.payments, rows) }));
+        }),
+      loadTickets: (opts) =>
+        runLoader(set, get, "tickets", opts, async () => {
+          const rows = (await svcSupport.listTickets()).map(svcSupport.toSupportTicket);
+          set((s) => ({ supportTickets: mergeServerRows(s.supportTickets, rows) }));
+        }),
+      loadUsers: (opts) =>
+        runLoader(set, get, "users", opts, async () => {
+          const rows = await svcAdmin.listUsers();
+          set((s) => {
+            // Server rows win for their fields, but local-only flags
+            // (welcomeSeen, tourCompleted, …) live only on the client and
+            // must survive a refresh of the same user.
+            const byId = new Map(s.users.map((u) => [u.id, u]));
+            const incomingIds = new Set(rows.map((r) => r.id));
+            const merged = rows.map((r) => {
+              const local = byId.get(r.id);
+              return local ? { ...r, ...pickLocalFlags(local) } : r;
+            });
+            const leftovers = s.users.filter((u) => !incomingIds.has(u.id));
+            return { users: [...merged, ...leftovers] };
+          });
+        }),
+      signOut: () => {
+        // The JWT lives in the API layer; dropping the local session must drop
+        // the token too, so no caller can sign out of the UI while still holding
+        // usable credentials.
+        clearAccessToken();
+        set({ sessionUserId: null });
       },
-      authenticateWithPassword: (email, password) => {
-        const key = email.trim().toLowerCase();
-        const cred = get().accountCredentials[key];
-        if (cred) {
-          if (!password || cred.fingerprint !== demoPasswordFingerprint(password)) {
-            return { ok: false, error: "Incorrect email or password." };
-          }
-          set({ sessionUserId: cred.userId });
-          return { ok: true, userId: cred.userId };
-        }
-        // Seeded demo personas: email match; password optional for seed-only accounts
-        const user = get().users.find((u) => u.email.toLowerCase() === key);
-        if (user) {
-          set({ sessionUserId: user.id });
-          return { ok: true, userId: user.id };
-        }
-        return { ok: false, error: "No account found with that email." };
-      },
-      submitIdentityVerification: (documentLabel) => {
+      // Real identity submission: POST /auth/me/identity-verification sets the
+      // server's verification_status to "pending" and returns the new user.
+      // The local `verifications` row is a UI projection of that server state.
+      submitIdentityVerification: async (documentLabel) => {
         const user = get().currentUser();
         if (!user) return { ok: false, error: "Not signed in." };
         const label = documentLabel.trim();
         if (!label) return { ok: false, error: "Select or name a document first." };
-        set((st) => ({
-          users: st.users.map((u) =>
-            u.id === user.id
-              ? {
-                  ...u,
-                  verificationStatus: "pending",
-                  identitySubmittedAt: now(),
-                  identityDocumentLabel: label,
-                }
-              : u,
-          ),
-          verifications: st.verifications.some((v) => v.userId === user.id)
-            ? st.verifications.map((v) =>
-                v.userId === user.id
-                  ? {
-                      ...v,
-                      status: "pending" as const,
-                      submittedAt: now(),
-                      hasIdOnFile: true,
-                      phoneOnFile: true,
-                      reason: undefined,
-                    }
-                  : v,
-              )
-            : [
-                {
-                  id: nid("ver"),
-                  userId: user.id,
-                  status: "pending" as const,
-                  submittedAt: now(),
-                  hasIdOnFile: true,
-                  phoneOnFile: true,
-                },
-                ...st.verifications,
-              ],
-        }));
-        return { ok: true };
+        try {
+          const updated = await svcAuth.submitIdentityVerification(label);
+          set((st) => ({
+            users: st.users.map((u) =>
+              u.id === user.id
+                ? {
+                    ...updated,
+                    ...pickLocalFlags(u),
+                    identitySubmittedAt: now(),
+                    identityDocumentLabel: label,
+                  }
+                : u,
+            ),
+            verifications: st.verifications.some((v) => v.userId === user.id)
+              ? st.verifications.map((v) =>
+                  v.userId === user.id
+                    ? {
+                        ...v,
+                        status: updated.verificationStatus,
+                        submittedAt: now(),
+                        hasIdOnFile: true,
+                        phoneOnFile: true,
+                        reason: undefined,
+                      }
+                    : v,
+                )
+              : [
+                  {
+                    id: nid("ver"),
+                    userId: user.id,
+                    status: updated.verificationStatus,
+                    submittedAt: now(),
+                    hasIdOnFile: true,
+                    phoneOnFile: true,
+                  },
+                  ...st.verifications,
+                ],
+          }));
+          return { ok: true };
+        } catch (err) {
+          return {
+            ok: false,
+            error: apiErrorText(err, "Identity verification could not be submitted."),
+          };
+        }
       },
       markWelcomeSeen: () => {
         const id = get().sessionUserId;
@@ -525,148 +704,118 @@ export const useFanecto = createWithEqualityFn<FanectoState & FanectoActions>()(
         }));
       },
 
-      updateCurrentUser: (patch) => {
+      updateCurrentUser: async (patch) => {
         const id = get().sessionUserId;
-        if (!id) return;
+        if (!id) return { ok: false, error: "Not signed in." };
+
+        // Backend `ProfileUpdate` accepts only these keys; every other field in
+        // the patch has no server column and is applied locally ONLY — it is
+        // reported back so the caller can say so instead of claiming a save.
+        const SERVER_FIELDS = ["firstName", "lastName", "phone", "displayName"] as const;
+        const serverPatch: Partial<User> = {};
+        const localPatch: Partial<User> = {};
+        const unsupported: string[] = [];
+        for (const [key, value] of Object.entries(patch) as [keyof User, User[keyof User]][]) {
+          if ((SERVER_FIELDS as readonly string[]).includes(key)) {
+            (serverPatch as Record<string, unknown>)[key] = value;
+          } else {
+            (localPatch as Record<string, unknown>)[key] = value;
+            unsupported.push(key);
+          }
+        }
+
+        let serverUser: User | null = null;
+        if (Object.keys(serverPatch).length > 0) {
+          try {
+            serverUser = await svcAuth.updateMe({
+              ...(serverPatch.firstName !== undefined && { firstName: serverPatch.firstName }),
+              ...(serverPatch.lastName !== undefined && { lastName: serverPatch.lastName }),
+              ...(serverPatch.phone !== undefined && { phone: serverPatch.phone }),
+              ...(serverPatch.displayName !== undefined && { displayName: serverPatch.displayName }),
+            });
+          } catch (err) {
+            return { ok: false, error: apiErrorText(err, "Could not save your profile.") };
+          }
+        }
+
         set((st) => ({
           users: st.users.map((u) => {
             if (u.id !== id) return u;
-            const next = { ...u, ...patch };
-            if (patch.firstName || patch.lastName) {
-              const fn = patch.firstName ?? u.firstName;
-              const ln = patch.lastName ?? u.lastName;
-              next.displayName = `${fn} ${ln}`.trim();
+            // Server response wins for its fields; local-only flags merge on top.
+            const next: User = serverUser ? { ...u, ...serverUser, ...pickLocalFlags(u) } : { ...u };
+            Object.assign(next, localPatch);
+            if (next.firstName || next.lastName) {
+              next.displayName = `${next.firstName} ${next.lastName}`.trim();
             }
-            if ("feeRangeMin" in patch && patch.feeRangeMin === undefined) {
-              delete next.feeRangeMin;
-            }
-            if ("feeRangeMax" in patch && patch.feeRangeMax === undefined) {
-              delete next.feeRangeMax;
-            }
+            if ("feeRangeMin" in patch && patch.feeRangeMin === undefined) delete next.feeRangeMin;
+            if ("feeRangeMax" in patch && patch.feeRangeMax === undefined) delete next.feeRangeMax;
             return next;
           }),
         }));
+        return { ok: true, unsupported };
       },
 
-      saveInspectorAvailability: (patch) => {
+      uploadAvatar: async (file) => {
         const user = get().currentUser();
-        if (!user || user.role !== "inspector") return { ok: false, error: "Inspectors only." };
-        const current = resolveAvailability(user);
-        const next: InspectorAvailabilityConfig = {
-          status: patch.status ?? current.status,
-          week: patch.week ? { ...current.week, ...patch.week } : current.week,
-          serviceAreas:
-            patch.serviceAreas !== undefined ? [...patch.serviceAreas] : [...current.serviceAreas],
-          updatedAt: new Date().toISOString(),
-        };
-        // Keep open only if still eligible
-        if (next.status === "open") {
-          const gate = canOpenAvailability(next);
-          if (!gate.ok) next.status = "paused";
+        if (!user) return { ok: false, error: "Not signed in." };
+        try {
+          const uploaded = await svcUploads.uploadFile(file, "avatar", { maxBytes: 8_000_000 });
+          const updated = await svcAuth.updateMe({ avatarObjectKey: uploaded.object_key });
+          set((st) => ({
+            users: st.users.map((u) =>
+              u.id === user.id ? { ...updated, ...pickLocalFlags(u) } : u,
+            ),
+          }));
+          return { ok: true };
+        } catch (err) {
+          return { ok: false, error: apiErrorText(err, "Photo upload failed.") };
         }
-        set((st) => ({
-          users: st.users.map((u) =>
-            u.id === user.id
-              ? {
-                  ...u,
-                  availability: next,
-                  serviceAreas: next.serviceAreas,
-                }
-              : u,
-          ),
-        }));
-        return { ok: true };
       },
-      setInspectorAvailabilityStatus: (status) => {
-        const user = get().currentUser();
-        if (!user || user.role !== "inspector") return { ok: false, error: "Inspectors only." };
-        const current = resolveAvailability(user);
-        if (status === "open") {
-          const gate = canOpenAvailability(current);
-          if (!gate.ok) {
-            return {
-              ok: false,
-              error: `Finish setup first: ${gate.missing.join(" and ")}.`,
-            };
-          }
-        }
-        const next: InspectorAvailabilityConfig = {
-          ...current,
-          status,
-          updatedAt: new Date().toISOString(),
+
+      // The backend has no inspector-availability endpoint; availability is
+      // not persisted server-side yet.
+      saveInspectorAvailability: async (_patch) => {
+        return {
+          ok: false,
+          error:
+            "Saving inspector availability is not supported by the backend yet.",
         };
-        set((st) => ({
-          users: st.users.map((u) =>
-            u.id === user.id
-              ? {
-                  ...u,
-                  availability: next,
-                  serviceAreas: next.serviceAreas,
-                }
-              : u,
-          ),
-        }));
-        return { ok: true };
       },
-      submitSupportTicket: (input) => {
+      setInspectorAvailabilityStatus: async (_status) => {
+        return {
+          ok: false,
+          error:
+            "Changing inspector availability status is not supported by the backend yet.",
+        };
+      },
+      submitSupportTicket: async (input) => {
         const user = get().currentUser();
         if (!user) return { ok: false, error: "Not signed in." };
         if (!input.subject.trim() || !input.description.trim()) {
           return { ok: false, error: "Subject and description are required." };
         }
-        const id = `FCT-SUP-${Math.floor(10000 + Math.random() * 89999)}`;
-        const row: SupportTicket = {
-          id,
-          userId: user.id,
-          category: input.category,
-          subject: input.subject.trim(),
-          description: input.description.trim(),
-          relatedRef: input.relatedRef?.trim() || undefined,
-          status: "submitted",
-          createdAt: now(),
-        };
-        set((st) => ({ supportTickets: [row, ...st.supportTickets] }));
-        return { ok: true, id };
+        try {
+          const dto = await svcSupport.createTicket({
+            category: input.category,
+            subject: input.subject.trim(),
+            description: input.description.trim(),
+            ...(input.relatedRef?.trim() ? { related_ref: input.relatedRef.trim() } : {}),
+          });
+          const row = svcSupport.toSupportTicket(dto);
+          set((st) => ({ supportTickets: mergeServerRows(st.supportTickets, [row]) }));
+          return { ok: true, id: row.id };
+        } catch (err) {
+          return { ok: false, error: apiErrorText(err, "Could not submit the ticket.") };
+        }
       },
-      savePayoutAccount: (input) => {
-        const user = get().currentUser();
-        if (!user || user.role !== "inspector") return { ok: false, error: "Inspectors only." };
-        const acct = input.accountNumber.replace(/\D/g, "");
-        if (!input.bankName.trim()) return { ok: false, error: "Select a bank." };
-        if (acct.length < 10) return { ok: false, error: "Enter a valid account number." };
-        if (!input.accountName.trim()) return { ok: false, error: "Confirm the account name." };
-        const id = nid("pa");
-        const masked = acct.length > 4 ? `${"*".repeat(Math.max(0, acct.length - 4))}${acct.slice(-4)}` : "****";
-        const row: PayoutAccount = {
-          id,
-          userId: user.id,
-          bankName: input.bankName.trim(),
-          accountNumber: acct,
-          accountName: input.accountName.trim(),
-          resolvedAccountName: input.resolvedAccountName?.trim() || input.accountName.trim(),
-          status: "ready_for_review",
-          consentVersion: "payout-consent-v1-provisional",
-          consentAt: now(),
-          updatedAt: now(),
+      // The backend has no payout-account endpoint; payout accounts are not
+      // persisted server-side yet.
+      savePayoutAccount: async (_input) => {
+        return {
+          ok: false,
+          error:
+            "Saving payout details is not supported by the backend yet.",
         };
-        const consent: PayoutConsentRecord = {
-          id: nid("pc"),
-          userId: user.id,
-          payoutAccountId: id,
-          consentVersion: "payout-consent-v1-provisional",
-          consentText: input.consentText,
-          confirmed: true,
-          createdAt: now(),
-          resolvedAccountName: row.resolvedAccountName,
-          bankName: row.bankName,
-          accountNumberMasked: masked,
-        };
-        set((st) => ({
-          payoutAccounts: [row, ...st.payoutAccounts.filter((p) => p.userId !== user.id)],
-          payoutConsents: [consent, ...st.payoutConsents],
-          users: st.users.map((u) => (u.id === user.id ? { ...u, payoutAccountId: id } : u)),
-        }));
-        return { ok: true, id };
       },
       dismissOnboardingGuide: () => {
         const id = get().sessionUserId;
@@ -680,7 +829,7 @@ export const useFanecto = createWithEqualityFn<FanectoState & FanectoActions>()(
         }));
       },
 
-      createInspectionQuote: (input) => {
+      createInspectionQuote: async (input) => {
         const user = get().currentUser();
         if (!user || user.role !== "inspector") return { ok: false, error: "Inspectors only." };
         const ins = get().inspections.find((i) => i.id === input.inspectionId);
@@ -756,76 +905,56 @@ export const useFanecto = createWithEqualityFn<FanectoState & FanectoActions>()(
           otherFee,
           otherLabel: input.otherLabel,
         });
-        const id = nid("iq");
         const convId =
           input.conversationId ??
           get().conversations.find((cv) => cv.inspectionId === ins.id)?.id;
 
-        set((st) => {
-          const prev = st.inspectionQuotes.map((q) =>
-            q.inspectionId === input.inspectionId &&
-            ["awaiting_student", "accepted", "changes_requested", "payment_pending"].includes(q.status)
-              ? { ...q, status: "superseded" as const, supersededBy: id }
-              : q,
-          );
-          const prevMax = st.inspectionQuotes
-            .filter((q) => q.inspectionId === input.inspectionId)
-            .reduce((m, q) => Math.max(m, q.version ?? 1), 0);
-          const quote: InspectionQuote = {
-            id,
-            inspectionId: input.inspectionId,
-            conversationId: convId,
-            propertyId: ins.propertyId,
-            inspectorId: user.id,
-            studentId: ins.seekerId,
-            scheduledAt: input.scheduledAt,
-            inspectionFee: fees.inspectionFee,
-            transportFee: fees.transportFee,
-            otherFee: fees.otherFee,
-            otherLabel: fees.otherLabel,
-            totalPayable: fees.totalPayable,
-            fanectoShare: fees.fanectoShare,
-            inspectorShare: fees.inspectorShare,
+        try {
+          const dto = await svcInspections.createQuote({
+            inspection_id: input.inspectionId,
+            scheduled_at: input.scheduledAt,
+            inspection_fee: fees.inspectionFee,
+            transport_fee: fees.transportFee || undefined,
+            other_fee: fees.otherFee || undefined,
+            other_label: fees.otherLabel,
             note: input.note,
-            status: "awaiting_student",
-            createdAt: now(),
-            version: prevMax + 1,
+          });
+          const quote = svcInspections.toQuote(dto);
+          // The quote payload carries no property/inspector/seeker ids; fill
+          // them from the inspection we already hold (never invented).
+          const enriched: InspectionQuote = {
+            ...quote,
+            propertyId: ins.propertyId,
+            inspectorId: ins.inspectorId,
+            studentId: ins.seekerId,
+            conversationId: convId,
           };
-          // Do NOT mutate inspection.fee / scheduledAt / status until student accepts
-          const notifs = [
-            {
-              id: nid("n"),
-              recipientId: ins.seekerId,
-              type: "inspection_quote",
-              title: "New payment request",
-              body: `New payment request from ${user.displayName}: ₦${fees.totalPayable.toLocaleString("en-NG")}`,
-              href: convId ? `/messages?c=${convId}` : "/inspections",
-              read: false,
-              createdAt: now(),
-            },
-          ];
-          return {
-            inspectionQuotes: [quote, ...prev],
-            messages: convId
-              ? [
-                  {
-                    id: nid("m"),
-                    conversationId: convId,
-                    senderId: user.id,
-                    body: "Payment request sent",
-                    createdAt: now(),
-                    kind: "quote" as const,
-                    quoteId: id,
-                  },
-                  ...st.messages,
-                ]
-              : st.messages,
-            notifications: [...notifs, ...st.notifications],
-          };
-        });
-        return { ok: true, id };
+          set((st) => ({
+            inspectionQuotes: mergeServerRows(st.inspectionQuotes, [enriched]),
+          }));
+          set((st) => ({
+            inspectionQuotes: st.inspectionQuotes.map((q) =>
+              q.id !== enriched.id &&
+              q.inspectionId === enriched.inspectionId &&
+              ["awaiting_student", "accepted", "payment_pending"].includes(q.status)
+                ? { ...q, status: "superseded" as const, supersededBy: enriched.id }
+                : q,
+            ),
+          }));
+          // Refresh the inspection — the backend updates its status/fee.
+          try {
+            const fresh = await svcInspections.getInspection(input.inspectionId);
+            const row = svcInspections.toInspection(fresh);
+            set((st) => ({ inspections: mergeServerRows(st.inspections, [row]) }));
+          } catch {
+            /* non-fatal: the quote itself landed */
+          }
+          return { ok: true, id: enriched.id };
+        } catch (err) {
+          return { ok: false, error: apiErrorText(err, "Could not send the payment request.") };
+        }
       },
-      respondInspectionQuote: (quoteId, action) => {
+      respondInspectionQuote: async (quoteId, action) => {
         const user = get().currentUser();
         if (!user) return { ok: false, error: "Not signed in." };
         const q = get().inspectionQuotes.find((x) => x.id === quoteId);
@@ -835,181 +964,56 @@ export const useFanecto = createWithEqualityFn<FanectoState & FanectoActions>()(
         }
         if (q.status !== "awaiting_student") return { ok: false, error: "Quote not available." };
         if (q.studentId !== user.id) return { ok: false, error: "Not your quote." };
+        if (q.expiresAt && new Date(q.expiresAt).getTime() < Date.now()) {
+          return { ok: false, error: "This quote has expired. Ask the inspector for a new one." };
+        }
         const ins = get().inspections.find((i) => i.id === q.inspectionId);
         if (!ins) return { ok: false, error: "Inspection not found." };
         // Liveness: cancelled/terminal can't accept/decline meaningfully for payment
         if (["cancelled", "access_declined", "declined", "completed", "report_ready", "settled"].includes(ins.status)) {
           return { ok: false, error: "This inspection is no longer open." };
         }
-        const convId =
-          q.conversationId ?? get().conversations.find((cv) => cv.inspectionId === ins.id)?.id;
 
-        set((st) => {
-          const accepted = action === "accept";
-          const messages = [...st.messages];
-          if (convId && !accepted) {
-            messages.unshift({
-              id: nid("m"),
-              conversationId: convId,
-              senderId: user.id,
-              body: "Request declined",
-              createdAt: now(),
-              kind: "system" as const,
-            });
-          }
-          const notifs = [
-            {
-              id: nid("n"),
-              recipientId: q.inspectorId,
-              type: "inspection_quote",
-              title: accepted ? "Request accepted" : "Request declined",
-              body: accepted
-                ? `${user.displayName} accepted your request. Waiting for payment.`
-                : `${user.displayName} declined your payment request.`,
-              href: convId ? `/inspector/messages?c=${convId}` : "/inspector/inspections",
-              read: false,
-              createdAt: now(),
-            },
-          ];
-          return {
+        try {
+          const dto = await svcInspections.respondQuote(quoteId, action);
+          const fresh = svcInspections.toQuote(dto);
+          set((st) => ({
             inspectionQuotes: st.inspectionQuotes.map((x) =>
               x.id === quoteId
-                ? {
-                    ...x,
-                    status: accepted ? ("accepted" as const) : ("declined" as const),
-                    respondedAt: now(),
-                    acceptedAt: accepted ? now() : x.acceptedAt,
-                  }
+                ? { ...x, ...fresh, propertyId: q.propertyId, inspectorId: q.inspectorId, studentId: q.studentId, conversationId: q.conversationId }
                 : x,
             ),
-            inspections: st.inspections.map((i) =>
-              i.id === q.inspectionId
-                ? accepted
-                  ? {
-                      ...i,
-                      status: "payment_pending" as const,
-                      fee: q.totalPayable,
-                      scheduledAt: q.scheduledAt,
-                    }
-                  : i
-                : i,
-            ),
-            messages,
-            notifications: [...notifs, ...st.notifications],
-          };
-        });
-        return { ok: true };
-      },
-      requestQuoteChanges: (quoteId, note) => {
-        const user = get().currentUser();
-        if (!user) return { ok: false, error: "Not signed in." };
-        const q = get().inspectionQuotes.find((x) => x.id === quoteId);
-        if (!q || q.status !== "awaiting_student") return { ok: false, error: "Quote not available." };
-        if (q.studentId !== user.id) return { ok: false, error: "Not your quote." };
-        const trimmed = note.trim();
-        if (trimmed.length < 10 || trimmed.length > 300) {
-          return { ok: false, error: "Describe the change in 10–300 characters." };
+          }));
+          // The backend moves the inspection (payment_pending / declined).
+          try {
+            const insDto = await svcInspections.getInspection(q.inspectionId);
+            const row = svcInspections.toInspection(insDto);
+            set((st) => ({ inspections: mergeServerRows(st.inspections, [row]) }));
+          } catch {
+            /* non-fatal */
+          }
+          return { ok: true };
+        } catch (err) {
+          return { ok: false, error: apiErrorText(err, "Could not respond to the request.") };
         }
-        const convId =
-          q.conversationId ?? get().conversations.find((cv) => cv.inspectionId === q.inspectionId)?.id;
-        set((st) => ({
-          inspectionQuotes: st.inspectionQuotes.map((x) =>
-            x.id === quoteId
-              ? {
-                  ...x,
-                  status: "changes_requested" as const,
-                  changeRequestNote: trimmed,
-                  changeRequestedAt: now(),
-                  respondedAt: now(),
-                }
-              : x,
-          ),
-          messages: convId
-            ? [
-                {
-                  id: nid("m"),
-                  conversationId: convId,
-                  senderId: user.id,
-                  body: trimmed,
-                  createdAt: now(),
-                  kind: "quote_changes" as const,
-                  quoteId,
-                },
-                ...st.messages,
-              ]
-            : st.messages,
-          notifications: [
-            {
-              id: nid("n"),
-              recipientId: q.inspectorId,
-              type: "inspection_quote",
-              title: "Changes requested",
-              body: `${user.displayName} asked for changes to your payment request.`,
-              href: convId ? `/inspector/messages?c=${convId}` : "/inspector/inspections",
-              read: false,
-              createdAt: now(),
-            },
-            ...st.notifications,
-          ],
-        }));
-        return { ok: true };
       },
-      withdrawQuote: (quoteId) => {
-        const user = get().currentUser();
-        if (!user || user.role !== "inspector") return { ok: false, error: "Inspectors only." };
-        const q = get().inspectionQuotes.find((x) => x.id === quoteId);
-        if (!q) return { ok: false, error: "Quote not found." };
-        if (q.inspectorId !== user.id) return { ok: false, error: "Not your quote." };
-        if (q.status !== "awaiting_student" && q.status !== "accepted" && q.status !== "changes_requested") {
-          return { ok: false, error: "This request can no longer be withdrawn." };
-        }
-        const convId =
-          q.conversationId ?? get().conversations.find((cv) => cv.inspectionId === q.inspectionId)?.id;
-        const wasAccepted = q.status === "accepted";
-        set((st) => ({
-          inspectionQuotes: st.inspectionQuotes.map((x) =>
-            x.id === quoteId
-              ? { ...x, status: "cancelled" as const, withdrawnAt: now(), respondedAt: now() }
-              : x,
-          ),
-          inspections: st.inspections.map((i) =>
-            i.id === q.inspectionId && wasAccepted && i.status === "payment_pending"
-              ? { ...i, status: "requested" as const }
-              : i,
-          ),
-          messages: convId
-            ? [
-                {
-                  id: nid("m"),
-                  conversationId: convId,
-                  senderId: user.id,
-                  body: "Request withdrawn",
-                  createdAt: now(),
-                  kind: "system" as const,
-                },
-                ...st.messages,
-              ]
-            : st.messages,
-          notifications: [
-            {
-              id: nid("n"),
-              recipientId: q.studentId,
-              type: "inspection_quote",
-              title: "Request withdrawn",
-              body: `${user.displayName} withdrew the payment request.`,
-              href: convId ? `/messages?c=${convId}` : "/inspections",
-              read: false,
-              createdAt: now(),
-            },
-            ...st.notifications,
-          ],
-        }));
-        return { ok: true };
+      withdrawQuote: (_quoteId) => {
+        // Contract `inspections.quote.withdraw` is NOT IMPLEMENTED server-side.
+        // A local status flip would claim a withdrawal the backend never saw.
+        return {
+          ok: false,
+          error:
+            "Withdrawing a payment request is not supported by the backend yet. Ask the student to decline it instead.",
+        };
       },
 
       /** Mock checkout for an accepted inspection quote. Payment success → awaiting property access. */
 
-      payInspectionQuote: (quoteId, opts) => {
+      // UNREACHABLE FROM THE UI: every payment control is disabled until the
+      // payment contract is agreed and implemented (docs/api-contracts/payments.md).
+      // The local capture below is demo-era logic that must be replaced by a real
+      // backend call — never re-enable this path with a simulated success.
+      payInspectionQuote: async (quoteId) => {
         const user = get().currentUser();
         if (!user) return { ok: false, error: "Not signed in." };
         const q = get().inspectionQuotes.find((x) => x.id === quoteId);
@@ -1029,399 +1033,102 @@ export const useFanecto = createWithEqualityFn<FanectoState & FanectoActions>()(
         const payGuard = canPayQuote(q, insPay, latestAccepted, Boolean(existingPay));
         if (!payGuard.ok) return { ok: false, error: payGuard.reason };
 
-        // Availability recheck (overlap)
-        if (q.scheduledAt) {
-          const when = new Date(q.scheduledAt).getTime();
-          const overlapMs = SLOT_OVERLAP_HOURS * 60 * 60 * 1000;
-          const conflict = get().inspections.find((i) => {
-            if (i.inspectorId !== q.inspectorId || i.id === insPay.id) return false;
-            if (!(ACTIVE_SLOT_STATUSES as readonly string[]).includes(i.status)) return false;
-            if (!i.scheduledAt) return false;
-            return Math.abs(new Date(i.scheduledAt).getTime() - when) < overlapMs;
-          });
-          if (conflict) {
-            return {
-              ok: false,
-              error: "That time is no longer available. Ask the inspector for a new payment request.",
-            };
-          }
-        }
-
-        const payId = nid("pay");
-        const reference = `FCT-INS-${Math.floor(10000 + Math.random() * 89999)}`;
-        const convId =
-          q.conversationId ?? get().conversations.find((cv) => cv.inspectionId === q.inspectionId)?.id;
-        const prop = get().properties.find((p) => p.id === q.propertyId);
-
-        if (opts?.simulateFailure) {
-          const failedPayment: Payment = {
-            id: payId,
-            kind: "inspection",
-            inspectionId: q.inspectionId,
-            payerId: user.id,
-            inspectorId: q.inspectorId,
-            amount: q.totalPayable,
-            fanectoShare: q.fanectoShare,
-            inspectorShare: q.inspectorShare,
-            status: "failed",
-            createdAt: now(),
-            reference,
-            quoteId: q.id,
-            failureReason: "Card declined (demo)",
-          };
+        try {
+          // Server-side capture: the backend verifies with the configured
+          // provider and reports the truth in `note` (a mock capture when
+          // PAYMENT_PROVIDER is unset). Nothing is asserted as "paid" here
+          // beyond what the server returned.
+          const res = await svcInspections.payQuote(quoteId);
+          const dto = await svcInspections.getInspection(q.inspectionId);
+          const row = svcInspections.toInspection(dto);
           set((st) => ({
-            payments: [failedPayment, ...st.payments],
-            messages: convId
-              ? [
-                  {
-                    id: nid("m"),
-                    conversationId: convId,
-                    senderId: user.id,
-                    body: "Payment failed (demo)",
-                    createdAt: now(),
-                    kind: "system" as const,
-                  },
-                  ...st.messages,
-                ]
-              : st.messages,
-            notifications: [
-              {
-                id: nid("n"),
-                recipientId: user.id,
-                type: "inspection_payment",
-                title: "Payment failed (demo)",
-                body: "Card declined (demo). You can try again.",
-                href: convId ? `/messages?c=${convId}` : "/payments",
-                read: false,
-                createdAt: now(),
-              },
-              ...st.notifications,
-            ],
-          }));
-          return { ok: false, error: "Card declined (demo)" };
-        }
-
-        const payment: Payment = {
-          id: payId,
-          kind: "inspection",
-          inspectionId: q.inspectionId,
-          payerId: user.id,
-          inspectorId: q.inspectorId,
-          amount: q.totalPayable,
-          fanectoShare: q.fanectoShare,
-          inspectorShare: q.inspectorShare,
-          status: "captured",
-          createdAt: now(),
-          reference,
-          quoteId: q.id,
-        };
-
-        const notifs: import("./types").AppNotification[] = [
-          {
-            id: nid("n"),
-            recipientId: user.id,
-            type: "inspection_payment",
-            title: "Payment received (demo)",
-            body: "Payment received. Waiting for access approval.",
-            href: convId ? `/messages?c=${convId}` : "/inspections",
-            read: false,
-            createdAt: now(),
-          },
-          {
-            id: nid("n"),
-            recipientId: q.inspectorId,
-            type: "inspection_payment",
-            title: "Payment received (demo)",
-            body: "Payment received. Waiting for access approval. You can't visit yet.",
-            href: convId ? `/inspector/messages?c=${convId}` : "/inspector/inspections",
-            read: false,
-            createdAt: now(),
-          },
-        ];
-        if (prop?.landlordId) {
-          notifs.push({
-            id: nid("n"),
-            recipientId: prop.landlordId,
-            type: "inspection_update",
-            title: "Access request",
-            body: `An inspector is scheduled to visit ${prop.title}${q.scheduledAt ? ` on ${new Date(q.scheduledAt).toLocaleString("en-NG")}` : ""}.`,
-            href: "/landlord/inspections",
-            read: false,
-            createdAt: now(),
-          });
-        }
-        if (prop?.agentId && prop.agentId !== prop.landlordId) {
-          notifs.push({
-            id: nid("n"),
-            recipientId: prop.agentId,
-            type: "inspection_update",
-            title: "Access request",
-            body: `An inspector is scheduled to visit ${prop.title}${q.scheduledAt ? ` on ${new Date(q.scheduledAt).toLocaleString("en-NG")}` : ""}.`,
-            href: "/agent/inspections",
-            read: false,
-            createdAt: now(),
-          });
-        }
-
-        set((st) => ({
-          payments: [payment, ...st.payments],
-          inspectionQuotes: st.inspectionQuotes.map((x) =>
-            x.id === quoteId ? { ...x, status: "paid" as const, paymentId: payId } : x,
-          ),
-          inspections: st.inspections.map((i) =>
-            i.id === q.inspectionId
-              ? {
-                  ...i,
-                  status: "awaiting_property_authorization" as const,
-                  paidAt: now(),
-                  chatUnlocked: true,
-                  fee: q.totalPayable,
-                  scheduledAt: q.scheduledAt,
-                  propertyAuthorizationStatus: "pending" as const,
-                  payoutStatus: "pending" as const,
-                }
-              : i,
-          ),
-          messages: convId
-            ? [
-                {
-                  id: nid("m"),
-                  conversationId: convId,
-                  senderId: user.id,
-                  body: "Payment received (demo)",
-                  createdAt: now(),
-                  kind: "system" as const,
-                },
-                ...st.messages,
-              ]
-            : st.messages,
-          notifications: [...notifs, ...st.notifications],
-        }));
-        return { ok: true };
-      },
-
-      cancelInspection: (inspectionId, reason, trigger) => {
-        const user = get().currentUser();
-        if (!user) return { ok: false, error: "Not signed in." };
-        const ins = get().inspections.find((i) => i.id === inspectionId);
-        if (!ins) return { ok: false, error: "Not found." };
-        if (ins.seekerId !== user.id && ins.inspectorId !== user.id) {
-          return { ok: false, error: "Not allowed." };
-        }
-        if (ins.status === "cancelled") {
-          return { ok: false, error: "Already cancelled." };
-        }
-        const cancelGuard = canCancelInspection(ins);
-        if (!cancelGuard.ok) return { ok: false, error: cancelGuard.reason };
-
-        const who: "student_cancel" | "inspector_cancel" | "property_unavailable" | "missed_appointment_closed" =
-          trigger ??
-          (user.id === ins.seekerId
-            ? "student_cancel"
-            : reason?.toLowerCase().includes("unavailable")
-              ? "property_unavailable"
-              : "inspector_cancel");
-
-        const convId = get().conversations.find((cv) => cv.inspectionId === inspectionId)?.id;
-
-        set((st) => ({
-          inspections: st.inspections.map((i) =>
-            i.id === inspectionId
-              ? {
-                  ...i,
-                  status: "cancelled" as const,
-                  cancellationReason: reason ?? who,
-                  cancelledAt: now(),
-                  cancelledBy: user.id,
-                  propertyAuthorizationStatus:
-                    i.propertyAuthorizationStatus === "pending" ||
-                    i.propertyAuthorizationStatus === "reschedule_suggested"
-                      ? ("not_required" as const)
-                      : i.propertyAuthorizationStatus,
-                  payoutStatus: "not_applicable" as const,
-                }
-              : i,
-          ),
-          inspectionQuotes: st.inspectionQuotes.map((q) =>
-            q.inspectionId === inspectionId &&
-            !["paid", "cancelled", "superseded", "declined"].includes(q.status)
-              ? { ...q, status: "cancelled" as const, withdrawnAt: now() }
-              : q,
-          ),
-          messages: convId
-            ? [
-                {
-                  id: nid("m"),
-                  conversationId: convId,
-                  senderId: user.id,
-                  body: "Inspection cancelled",
-                  createdAt: now(),
-                  kind: "system" as const,
-                },
-                ...st.messages,
-              ]
-            : st.messages,
-          notifications: [
-            {
-              id: nid("n"),
-              recipientId: user.id === ins.seekerId ? ins.inspectorId : ins.seekerId,
-              type: "inspection_update",
-              title: "Inspection cancelled",
-              body: reason
-                ? `Cancelled: ${reason}`
-                : "This inspection was cancelled.",
-              href: user.id === ins.seekerId ? "/inspector/inspections" : "/inspections",
-              read: false,
-              createdAt: now(),
-            },
-            ...st.notifications,
-          ],
-        }));
-
-        // Refund if eligible (idempotent via startRefund)
-        const refundResult = get().startRefund(inspectionId, who);
-        if (!refundResult.ok) {
-          // Unpaid cancel — ensure not_applicable
-          set((st) => ({
-            inspections: st.inspections.map((i) =>
-              i.id === inspectionId && !i.refundStatus
-                ? { ...i, refundStatus: "not_applicable" as const }
-                : i,
+            inspections: mergeServerRows(st.inspections, [row]),
+            inspectionQuotes: st.inspectionQuotes.map((x) =>
+              x.id === quoteId ? { ...x, status: "paid" as const, paymentId: res.payment_id } : x,
             ),
           }));
+          // Pull the fresh payment row (and conversations the server created).
+          void get()
+            .loadPayments({ force: true })
+            .then(() => get().loadConversations({ force: true }))
+            .then(() => get().loadInspections({ force: true }));
+          const mock = Boolean(res.note && res.note.toLowerCase().includes("mock"));
+          return {
+            ok: true,
+            paymentId: res.payment_id,
+            note: res.note,
+            mock,
+          };
+        } catch (err) {
+          return { ok: false, error: apiErrorText(err, "Payment could not be completed.") };
         }
-        return { ok: true };
       },
 
-      advanceRefund: (refundId, to) => {
-        const user = get().currentUser();
-        if (!user || user.role !== "admin") {
-          return { ok: false, error: "Admin only (demo simulation)." };
-        }
-        const refund = get().inspectionRefunds.find((r) => r.id === refundId);
-        if (!refund) return { ok: false, error: "Refund not found." };
-        const allowed: Record<string, string[]> = {
-          initiated: ["processing", "failed"],
-          processing: ["refunded", "failed"],
-          failed: ["processing"], // retry
+      // The backend has no inspection-cancel endpoint. Cancellations are not
+      // supported server-side; a local cancel would claim a state change the
+      // server never recorded.
+      cancelInspection: async (_inspectionId, _reason, _trigger) => {
+        return {
+          ok: false,
+          error:
+            "Cancelling an inspection is not supported by the backend yet. Contact support if you need to stop a booked inspection.",
         };
-        if (!(allowed[refund.status] ?? []).includes(to)) {
-          return {
-            ok: false,
-            error: `Cannot move refund from ${refund.status} to ${to}.`,
-          };
-        }
-        const paymentId = refund.paymentId;
-        set((st) => {
-          let payments = st.payments;
-          let inspections = st.inspections;
-          if (to === "refunded" && paymentId) {
-            payments = st.payments.map((p) =>
-              p.id === paymentId
-                ? {
-                    ...p,
-                    status: "refunded" as const,
-                    refundedAt: now(),
-                  }
-                : p,
-            );
-            inspections = st.inspections.map((i) =>
-              i.id === refund.inspectionId
-                ? { ...i, refundStatus: "refunded" as const }
-                : i,
-            );
-          } else if (to === "processing") {
-            inspections = st.inspections.map((i) =>
-              i.id === refund.inspectionId
-                ? { ...i, refundStatus: "processing" as const }
-                : i,
-            );
-          } else if (to === "failed") {
-            inspections = st.inspections.map((i) =>
-              i.id === refund.inspectionId
-                ? { ...i, refundStatus: "failed" as const }
-                : i,
-            );
-          }
-          const notifs =
-            to === "refunded"
-              ? [
-                  {
-                    id: nid("n"),
-                    recipientId:
-                      st.inspections.find((i) => i.id === refund.inspectionId)?.seekerId ?? "",
-                    type: "inspection_refund",
-                    title: "Refund completed (demo)",
-                    body: `₦${refund.amount.toLocaleString("en-NG")} marked refunded in demo. Not a real bank transfer.`,
-                    href: "/payments",
-                    read: false,
-                    createdAt: now(),
-                  },
-                ].filter((n) => n.recipientId)
-              : [];
-          return {
-            inspectionRefunds: st.inspectionRefunds.map((r) =>
-              r.id === refundId
-                ? { ...r, status: to as typeof r.status, updatedAt: now() }
-                : r,
-            ),
-            payments,
-            inspections,
-            notifications: [...notifs, ...st.notifications],
-          };
-        });
-        return { ok: true };
       },
 
-      markInspectionNotCompleted: (inspectionId) => {
-        // MISSED_APPOINTMENT_CLOSURE_POLICY = "manual_simulation"
-        const user = get().currentUser();
-        if (!user || user.role !== "admin") {
-          return { ok: false, error: "Admin simulation only." };
-        }
-        const ins = get().inspections.find((i) => i.id === inspectionId);
-        if (!ins) return { ok: false, error: "Not found." };
-        if (
-          !["confirmed", "scheduled", "awaiting_property_authorization"].includes(ins.status)
-        ) {
-          return { ok: false, error: "Not eligible for missed-appointment simulation." };
-        }
-        if (ins.scheduledAt && new Date(ins.scheduledAt).getTime() > Date.now()) {
-          return { ok: false, error: "Scheduled time has not passed yet." };
-        }
+      // No backend endpoint advances refunds — they are created automatically
+      // on access decline and processed by the payment provider.
+      advanceRefund: async (_refundId, _to) => {
+        return {
+          ok: false,
+          error:
+            "Advancing a refund is not supported. Refunds are processed automatically after access is declined.",
+        };
+      },
+      // No backend endpoint marks an inspection as a missed appointment / no-show.
+      markInspectionNotCompleted: async (_inspectionId) => {
+        return {
+          ok: false,
+          error:
+            "Marking an inspection as not completed is not supported by the backend yet.",
+        };
+      },
+
+      toggleSave: async (propertyId) => {
+        const s = get();
+        const wasSaved = s.savedIds.includes(propertyId);
+        // Optimistic flip; reverted below if the server rejects it.
         set((st) => ({
-          inspections: st.inspections.map((i) =>
-            i.id === inspectionId
-              ? {
-                  ...i,
-                  status: "no_show" as const,
-                  payoutStatus: "not_applicable" as const,
-                }
-              : i,
-          ),
-          auditLogs: [
-            {
-              id: nid("al"),
-              actorId: user.id,
-              action: "SIMULATION markInspectionNotCompleted",
-              target: inspectionId,
-              reason: "missed_appointment_closed — policy unresolved",
-              createdAt: now(),
-            },
-            ...st.auditLogs,
-          ],
+          savedIds: wasSaved
+            ? st.savedIds.filter((id) => id !== propertyId)
+            : [...st.savedIds, propertyId],
         }));
-        get().startRefund(inspectionId, "missed_appointment_closed");
-        return { ok: true };
+        try {
+          const res = wasSaved
+            ? await svcProperties.unsaveProperty(propertyId)
+            : await svcProperties.saveProperty(propertyId);
+          // Trust the server's answer over the optimistic flip.
+          set((st) => ({
+            savedIds: res.saved
+              ? st.savedIds.includes(propertyId)
+                ? st.savedIds
+                : [...st.savedIds, propertyId]
+              : st.savedIds.filter((id) => id !== propertyId),
+          }));
+          return { ok: true };
+        } catch (err) {
+          // Roll back the optimistic flip so the UI never claims a save that
+          // the server refused.
+          set((st) => ({
+            savedIds: wasSaved
+              ? st.savedIds.includes(propertyId)
+                ? [...st.savedIds, propertyId]
+                : st.savedIds
+              : st.savedIds.filter((id) => id !== propertyId),
+          }));
+          return { ok: false, error: apiErrorText(err) };
+        }
       },
-
-      toggleSave: (propertyId) =>
-        set((s) => ({
-          savedIds: s.savedIds.includes(propertyId)
-            ? s.savedIds.filter((id) => id !== propertyId)
-            : [...s.savedIds, propertyId],
-        })),
-      sendMessage: (conversationId, body, extras) => {
+      sendMessage: async (conversationId, body, extras) => {
         const s = get();
         const user = s.currentUser();
         if (!user) return { blocked: true };
@@ -1445,6 +1152,10 @@ export const useFanecto = createWithEqualityFn<FanectoState & FanectoActions>()(
         const hasContent = Boolean(body.trim()) || Boolean(extras?.attachments?.length) || Boolean(extras?.voiceUrl);
         if (!hasContent) return { blocked: true };
 
+        // Client-side circumvention warning still applies (local rule); the
+        // message itself is sent to the server, which is authoritative for
+        // delivery. Attachments/voice notes have no backend field yet — only
+        // the text body is transmitted, so nothing extra is fabricated.
         let warned: string | undefined;
         let circumventionWarnings = conv.circumventionWarnings;
         let restricted: boolean = conv.restricted;
@@ -1456,28 +1167,28 @@ export const useFanecto = createWithEqualityFn<FanectoState & FanectoActions>()(
             if (circumventionWarnings >= 3) restricted = true;
           }
         }
-        const msg: ChatMessage = {
-          id: nid("m"),
-          conversationId,
-          senderId: user.id,
-          body: body.trim() || (extras?.voiceUrl ? "Voice note" : extras?.attachments?.length ? "Attachment" : ""),
-          createdAt: now(),
-          flagged: Boolean(warned),
-          warning: warned,
-          attachments: extras?.attachments,
-          voiceUrl: extras?.voiceUrl,
-          voiceDurationSec: extras?.voiceDurationSec,
-          status: "sent",
-        };
-        set({
-          messages: [...s.messages, msg],
-          conversations: s.conversations.map((c) =>
-            c.id === conversationId
-              ? { ...c, circumventionWarnings, restricted, updatedAt: now() }
-              : c,
-          ),
-        });
-        return { warned, blocked: restricted && circumventionWarnings >= 3 };
+
+        try {
+          const dto = await svcMessaging.sendMessage(
+            conversationId,
+            body.trim() ||
+              (extras?.voiceUrl ? "Voice note" : extras?.attachments?.length ? "Attachment" : ""),
+          );
+          const msg = svcMessaging.toMessage(dto);
+          set((st) => ({
+            messages: mergeServerRows(st.messages, [msg]),
+            conversations: st.conversations.map((c) =>
+              c.id === conversationId
+                ? { ...c, circumventionWarnings, restricted, updatedAt: msg.createdAt }
+                : c,
+            ),
+          }));
+          return { warned, blocked: restricted && circumventionWarnings >= 3 };
+        } catch (err) {
+          // The server refused (gate, restriction, missing conversation):
+          // surface it as a block so the UI never claims delivery.
+          return { blocked: true, warned: apiErrorText(err, "Message could not be sent.") };
+        }
       },
       markConversationRead: (conversationId) => {
         const s = get();
@@ -1511,12 +1222,13 @@ export const useFanecto = createWithEqualityFn<FanectoState & FanectoActions>()(
           return latestOther.createdAt > lastRead;
         }).length;
       },
-      startRentalConversation: (propertyId) => {
+      startRentalConversation: async (propertyId) => {
         const s = get();
         const user = s.currentUser();
         const property = s.properties.find((p) => p.id === propertyId);
-        if (!user || !property) return "";
+        if (!user || !property) return { ok: false, error: "Not found." };
         const other = property.agentId ?? property.landlordId;
+        // Reuse an existing server conversation for this property if present.
         const existing = s.conversations.find(
           (c) =>
             c.context === "rental" &&
@@ -1524,21 +1236,16 @@ export const useFanecto = createWithEqualityFn<FanectoState & FanectoActions>()(
             c.participantIds.includes(user.id) &&
             c.participantIds.includes(other),
         );
-        if (existing) return existing.id;
-        const conv: Conversation = {
-          id: nid("cv"),
-          context: "rental",
-          title: property.title,
-          participantIds: [user.id, other],
-          propertyId,
-          circumventionWarnings: 0,
-          restricted: false,
-          updatedAt: now(),
+        if (existing) return { ok: true, conversationId: existing.id };
+        // The backend has no conversation-create endpoint; rental chats open
+        // implicitly after an inspection is paid or a payment request is sent.
+        return {
+          ok: false,
+          error:
+            "No conversation yet. Rental chats open automatically after an inspection is paid or a payment request is sent.",
         };
-        set({ conversations: [conv, ...s.conversations] });
-        return conv.id;
       },
-      startInspectionInquiry: (propertyId, inspectorId) => {
+      startInspectionInquiry: async (propertyId, inspectorId) => {
         const s = get();
         const user = s.currentUser();
         const inspector = s.users.find((u) => u.id === inspectorId);
@@ -1546,70 +1253,25 @@ export const useFanecto = createWithEqualityFn<FanectoState & FanectoActions>()(
           return { ok: false, error: "Students and apartment seekers only." };
         if (!inspector || inspector.role !== "inspector")
           return { ok: false, error: "Inspector not found." };
-        // Reuse open conversation for same property + inspector if still unpaid
-        const existing = s.conversations.find(
-          (cv) =>
-            cv.context === "inspection" &&
-            cv.propertyId === propertyId &&
-            cv.participantIds.includes(user.id) &&
-            cv.participantIds.includes(inspectorId),
+        // Reuse open inspection for same property + inspector if still unpaid
+        const existing = s.inspections.find(
+          (ins) =>
+            ins.propertyId === propertyId &&
+            ins.seekerId === user.id &&
+            ins.inspectorId === inspectorId &&
+            !["cancelled", "completed", "report_ready", "settled", "declined", "access_declined"].includes(ins.status),
         );
-        if (existing?.inspectionId) {
-          const ins = s.inspections.find((i) => i.id === existing.inspectionId);
-          if (ins && !["cancelled", "completed", "report_ready", "settled"].includes(ins.status)) {
-            return { ok: true, conversationId: existing.id, inspectionId: ins.id };
-          }
+        if (existing) {
+          return { ok: true, inspectionId: existing.id };
         }
-        const inspection: Inspection = {
-          id: nid("ins"),
-          propertyId,
-          seekerId: user.id,
-          inspectorId,
-          fee: inspector.inspectionFee ?? 0,
-          status: "requested",
-          chatUnlocked: true,
-          reportStatus: "not_submitted",
-          payoutStatus: "not_applicable",
-          propertyAuthorizationStatus: "not_required",
-          createdAt: now(),
-        };
-        const conv: Conversation = {
-          id: nid("cv"),
-          context: "inspection",
-          title: `Inspection · ${s.properties.find((p) => p.id === propertyId)?.title ?? "Property"}`,
-          participantIds: [user.id, inspectorId],
-          propertyId,
-          inspectionId: inspection.id,
-          circumventionWarnings: 0,
-          restricted: false,
-          updatedAt: now(),
-        };
-        const opener = {
-          id: nid("m"),
-          conversationId: conv.id,
-          senderId: user.id,
-          body: `Hi ${inspector.displayName?.split(" ")[0] ?? "there"}, I'd like to book an inspection for this property. Can we discuss timing, the inspection fee and any transport cost?`,
-          createdAt: now(),
-        };
-        set({
-          inspections: [inspection, ...s.inspections],
-          conversations: [conv, ...s.conversations],
-          messages: [opener, ...s.messages],
-          notifications: [
-            {
-              id: nid("n"),
-              recipientId: inspectorId,
-              type: "inspection_request",
-              title: "New inspection inquiry",
-              body: `${user.displayName} wants to discuss an inspection. Negotiate in chat, then send a formal quote.`,
-              href: `/inspector/messages?c=${conv.id}`,
-              read: false,
-              createdAt: now(),
-            },
-            ...s.notifications,
-          ],
-        });
-        return { ok: true, conversationId: conv.id, inspectionId: inspection.id };
+        try {
+          const dto = await svcInspections.requestInspection({ property_id: propertyId, inspector_id: inspectorId });
+          const inspection = svcInspections.toInspection(dto);
+          set((st) => ({ inspections: mergeServerRows(st.inspections, [inspection]) }));
+          return { ok: true, inspectionId: inspection.id };
+        } catch (err) {
+          return { ok: false, error: apiErrorText(err, "Could not request an inspection.") };
+        }
       },
       bookAndPayInspection: (_propertyId, _inspectorId) => {
         console.warn(
@@ -1617,155 +1279,60 @@ export const useFanecto = createWithEqualityFn<FanectoState & FanectoActions>()(
         );
         return "";
       },
-      acceptInspection: (inspectionId) => {
-        // Legacy seed path only: awaiting_confirmation | paid with captured payment
-        const ins = get().inspections.find((i) => i.id === inspectionId);
-        if (!ins) return;
-        if (ins.status !== "awaiting_confirmation" && ins.status !== "paid") return;
-        const hasPay = get().payments.some(
-          (p) =>
-            p.kind === "inspection" &&
-            (p as { inspectionId?: string }).inspectionId === inspectionId &&
-            (p.status === "captured" || p.status === "settled"),
-        );
-        if (!hasPay) return;
-        const property = get().properties.find((p) => p.id === ins.propertyId);
-        const notifyOwners = [property?.landlordId, property?.agentId].filter(Boolean) as string[];
-        set((st) => ({
-          inspections: st.inspections.map((i) =>
-            i.id === inspectionId
-              ? {
-                  ...i,
-                  status: "awaiting_property_authorization" as const,
-                  propertyAuthorizationStatus: "pending" as const,
-                  scheduledAt: i.scheduledAt ?? now(),
-                }
-              : i,
-          ),
-          notifications: [
-            ...notifyOwners.map((rid) => ({
-              id: nid("n"),
-              recipientId: rid,
-              type: "inspection_update",
-              title: "Access request",
-              body: `Inspector accepted a paid visit for ${property?.title ?? "your listing"}. Approve access if you agree.`,
-              href: "/landlord/inspections",
-              read: false,
-              createdAt: now(),
-            })),
-            ...st.notifications,
-          ],
-        }));
+      acceptInspection: async (inspectionId) => {
+        // No backend endpoint accepts an inspection directly. The real flow is:
+        // inspector sends a quote → student accepts & pays → access request →
+        // landlord/agent approves. Legacy "accept" has no server action.
+        void inspectionId;
+        return {
+          ok: false,
+          error:
+            "Accepting an inspection directly is not supported. Send a quote instead — the student accepts and pays, then property access is requested.",
+        };
       },
-      declineInspection: (inspectionId) => {
-        const ins = get().inspections.find((i) => i.id === inspectionId);
-        if (!ins) return;
-        set((st) => ({
-          inspections: st.inspections.map((i) =>
-            i.id === inspectionId
-              ? { ...i, status: "declined" as const, payoutStatus: "not_applicable" as const }
-              : i,
-          ),
-        }));
-        const hasPay = get().payments.some(
-          (p) =>
-            p.kind === "inspection" &&
-            (p as { inspectionId?: string }).inspectionId === inspectionId &&
-            (p.status === "captured" || p.status === "settled"),
-        );
-        if (hasPay) get().startRefund(inspectionId, "inspector_decline");
+      declineInspection: async (inspectionId) => {
+        // No backend endpoint declines an inspection directly. The real flow is
+        // declining the quote (respond_inspection_quote).
+        void inspectionId;
+        return {
+          ok: false,
+          error:
+            "Declining an inspection directly is not supported. Decline the pending quote instead.",
+        };
       },
-      startRefund: (inspectionId, trigger) => {
+      // The backend auto-creates a refund only when property access is declined
+      // (decide_access). There is no manual refund-start endpoint.
+      startRefund: async (_inspectionId, _trigger) => {
+        return {
+          ok: false,
+          error:
+            "Manual refunds are not supported. A refund is created automatically when property access is declined.",
+        };
+      },
+      approvePropertyAccess: async (inspectionId) => {
+        const user = get().currentUser();
+        if (!user) return { ok: false, error: "Not signed in." };
         const ins = get().inspections.find((i) => i.id === inspectionId);
         if (!ins) return { ok: false, error: "Inspection not found." };
-        const payment = get().payments.find(
+        const prop = get().properties.find((p) => p.id === ins.propertyId);
+        const hasPay = get().payments.some(
           (p) =>
             p.kind === "inspection" &&
             (p as { inspectionId?: string }).inspectionId === inspectionId &&
             (p.status === "captured" || p.status === "settled"),
         );
-        const hasReport = ins.reportStatus === "ready";
-        const eligible = refundEligibleReason(ins, Boolean(payment), hasReport);
-        if (eligible !== "eligible" || !payment) {
-          set((st) => ({
-            inspections: st.inspections.map((i) =>
-              i.id === inspectionId ? { ...i, refundStatus: "not_applicable" as const } : i,
-            ),
-          }));
-          return { ok: false, error: "No refund is due for this inspection." };
+        const guard = canDecideAccess(ins, user, prop, hasPay);
+        if (!guard.ok) return { ok: false, error: guard.reason };
+        try {
+          const dto = await svcInspections.decideAccess(inspectionId, { decision: "approve" });
+          const row = svcInspections.toInspection(dto);
+          set((st) => ({ inspections: mergeServerRows(st.inspections, [row]) }));
+          return { ok: true };
+        } catch (err) {
+          return { ok: false, error: apiErrorText(err, "Could not approve access.") };
         }
-        const key = `refund-${inspectionId}-${payment.id}`;
-        const existing = get().inspectionRefunds.find(
-          (r) => r.idempotencyKey === key && r.status !== "failed",
-        );
-        if (existing) return { ok: true, refundId: existing.id };
-        const refundId = nid("ref");
-        const amount = payment.kind === "inspection" ? payment.amount : 0;
-        const convId = get().conversations.find((cv) => cv.inspectionId === inspectionId)?.id;
-        set((st) => ({
-          inspectionRefunds: [
-            {
-              id: refundId,
-              inspectionId,
-              paymentId: payment.id,
-              amount,
-              status: "initiated",
-              reason: trigger,
-              createdAt: now(),
-              updatedAt: now(),
-              idempotencyKey: key,
-            },
-            ...st.inspectionRefunds,
-          ],
-          inspections: st.inspections.map((i) =>
-            i.id === inspectionId
-              ? {
-                  ...i,
-                  refundStatus: "initiated" as const,
-                  payoutStatus: "not_applicable" as const,
-                }
-              : i,
-          ),
-          messages: convId
-            ? [
-                {
-                  id: nid("m"),
-                  conversationId: convId,
-                  senderId: "system",
-                  body: "Refund started (demo)",
-                  createdAt: now(),
-                  kind: "system" as const,
-                },
-                ...st.messages,
-              ]
-            : st.messages,
-          notifications: [
-            {
-              id: nid("n"),
-              recipientId: ins.seekerId,
-              type: "inspection_refund",
-              title: "Refund started (demo)",
-              body: `A refund of ₦${amount.toLocaleString("en-NG")} has started (demo, not a real bank refund).`,
-              href: "/payments",
-              read: false,
-              createdAt: now(),
-            },
-            {
-              id: nid("n"),
-              recipientId: ins.inspectorId,
-              type: "inspection_refund",
-              title: "Student refund in progress",
-              body: "This inspection was closed. Student refund is in progress (demo).",
-              href: "/inspector/inspections",
-              read: false,
-              createdAt: now(),
-            },
-            ...st.notifications,
-          ],
-        }));
-        return { ok: true, refundId };
       },
-      approvePropertyAccess: (inspectionId) => {
+      declinePropertyAccess: async (inspectionId) => {
         const user = get().currentUser();
         if (!user) return { ok: false, error: "Not signed in." };
         const ins = get().inspections.find((i) => i.id === inspectionId);
@@ -1779,59 +1346,20 @@ export const useFanecto = createWithEqualityFn<FanectoState & FanectoActions>()(
         );
         const guard = canDecideAccess(ins, user, prop, hasPay);
         if (!guard.ok) return { ok: false, error: guard.reason };
-        const convId = get().conversations.find((cv) => cv.inspectionId === inspectionId)?.id;
-        set((st) => ({
-          inspections: st.inspections.map((i) =>
-            i.id === inspectionId
-              ? {
-                  ...i,
-                  status: "confirmed" as const,
-                  propertyAuthorizationStatus: "approved" as const,
-                  propertyAuthorizationAt: now(),
-                  propertyAuthorizationBy: user.id,
-                }
-              : i,
-          ),
-          messages: convId
-            ? [
-                {
-                  id: nid("m"),
-                  conversationId: convId,
-                  senderId: user.id,
-                  body: "Access approved",
-                  createdAt: now(),
-                  kind: "system" as const,
-                },
-                ...st.messages,
-              ]
-            : st.messages,
-          notifications: [
-            {
-              id: nid("n"),
-              recipientId: ins.seekerId,
-              type: "inspection_update",
-              title: "Access approved",
-              body: "Property access was approved. The inspection can proceed as scheduled.",
-              href: convId ? `/messages?c=${convId}` : "/inspections",
-              read: false,
-              createdAt: now(),
-            },
-            {
-              id: nid("n"),
-              recipientId: ins.inspectorId,
-              type: "inspection_update",
-              title: "Access approved",
-              body: "Property access was approved. You may visit as scheduled.",
-              href: "/inspector/inspections",
-              read: false,
-              createdAt: now(),
-            },
-            ...st.notifications,
-          ],
-        }));
-        return { ok: true };
+        try {
+          const dto = await svcInspections.decideAccess(inspectionId, { decision: "decline" });
+          const row = svcInspections.toInspection(dto);
+          set((st) => ({ inspections: mergeServerRows(st.inspections, [row]) }));
+          // The backend auto-creates the refund row on access decline; refresh
+          // so the UI shows the server's refund state, never a local guess.
+          void get().loadPayments({ force: true });
+          void get().loadInspections({ force: true });
+          return { ok: true };
+        } catch (err) {
+          return { ok: false, error: apiErrorText(err, "Could not decline access.") };
+        }
       },
-      declinePropertyAccess: (inspectionId) => {
+      suggestInspectionTime: async (inspectionId, iso) => {
         const user = get().currentUser();
         if (!user) return { ok: false, error: "Not signed in." };
         const ins = get().inspections.find((i) => i.id === inspectionId);
@@ -1845,109 +1373,26 @@ export const useFanecto = createWithEqualityFn<FanectoState & FanectoActions>()(
         );
         const guard = canDecideAccess(ins, user, prop, hasPay);
         if (!guard.ok) return { ok: false, error: guard.reason };
-        const convId = get().conversations.find((cv) => cv.inspectionId === inspectionId)?.id;
-        set((st) => ({
-          inspections: st.inspections.map((i) =>
-            i.id === inspectionId
-              ? {
-                  ...i,
-                  status: "access_declined" as const,
-                  propertyAuthorizationStatus: "declined" as const,
-                  propertyAuthorizationAt: now(),
-                  propertyAuthorizationBy: user.id,
-                  payoutStatus: "not_applicable" as const,
-                }
-              : i,
-          ),
-          messages: convId
-            ? [
-                {
-                  id: nid("m"),
-                  conversationId: convId,
-                  senderId: user.id,
-                  body: "Access was refused",
-                  createdAt: now(),
-                  kind: "system" as const,
-                },
-                ...st.messages,
-              ]
-            : st.messages,
-          notifications: [
-            {
-              id: nid("n"),
-              recipientId: ins.seekerId,
-              type: "inspection_update",
-              title: "Access refused",
-              body: "Access was refused. Your refund has started (demo).",
-              href: "/payments",
-              read: false,
-              createdAt: now(),
-            },
-            {
-              id: nid("n"),
-              recipientId: ins.inspectorId,
-              type: "inspection_update",
-              title: "Access refused",
-              body: "Property access was declined for this inspection.",
-              href: "/inspector/inspections",
-              read: false,
-              createdAt: now(),
-            },
-            ...st.notifications,
-          ],
-        }));
-        // Auto-start refund after state update
-        get().startRefund(inspectionId, "access_declined");
-        return { ok: true };
+        try {
+          const dto = await svcInspections.decideAccess(inspectionId, {
+            decision: "suggest_time",
+            suggested_scheduled_at: iso,
+          });
+          const row = svcInspections.toInspection(dto);
+          set((st) => ({ inspections: mergeServerRows(st.inspections, [row]) }));
+          return { ok: true };
+        } catch (err) {
+          return { ok: false, error: apiErrorText(err, "Could not suggest a time.") };
+        }
       },
-      suggestInspectionTime: (inspectionId, iso) =>
-        set((st) => {
-          const ins = st.inspections.find((i) => i.id === inspectionId);
-          if (!ins) return st;
-          return {
-            inspections: st.inspections.map((i) =>
-              i.id === inspectionId
-                ? {
-                    ...i,
-                    suggestedScheduledAt: iso,
-                    propertyAuthorizationStatus: "reschedule_suggested" as const,
-                    status: "awaiting_property_authorization",
-                  }
-                : i,
-            ),
-            notifications: [
-              {
-                id: nid("n"),
-                recipientId: ins.inspectorId,
-                type: "inspection_update",
-                title: "Another time suggested",
-                body: "The property owner suggested a different inspection time.",
-                href: `/inspector/inspections/${inspectionId}`,
-                read: false,
-                createdAt: now(),
-              },
-              {
-                id: nid("n"),
-                recipientId: ins.seekerId,
-                type: "inspection_update",
-                title: "Inspection time suggestion",
-                body: "A different inspection time was suggested.",
-                href: "/inspections",
-                read: false,
-                createdAt: now(),
-              },
-              ...st.notifications,
-            ],
-          };
-        }),
-      startInspection: (inspectionId) =>
-        set((st) => ({
-          inspections: st.inspections.map((i) =>
-            i.id === inspectionId && (i.status === "confirmed" || i.status === "scheduled")
-              ? { ...i, status: "in_progress" }
-              : i,
-          ),
-        })),
+      // No backend endpoint starts an inspection (no "in_progress" transition).
+      startInspection: async (_inspectionId) => {
+        return {
+          ok: false,
+          error:
+            "Starting an inspection is not supported by the backend yet. Use the quote and report flow.",
+        };
+      },
 
       saveInspectionReportDraft: (inspectionId, report) => {
         const user = get().currentUser();
@@ -1970,7 +1415,7 @@ export const useFanecto = createWithEqualityFn<FanectoState & FanectoActions>()(
         }));
         return { ok: true };
       },
-      completeInspection: (inspectionId, report) => {
+      completeInspection: async (inspectionId, report) => {
         const user = get().currentUser();
         if (!user) return { ok: false, error: "Not signed in." };
         const ins = get().inspections.find((i) => i.id === inspectionId);
@@ -1987,253 +1432,118 @@ export const useFanecto = createWithEqualityFn<FanectoState & FanectoActions>()(
         );
         if (!hasPay) return { ok: false, error: "Payment must be captured before submitting a report." };
 
-        const existingPrompt = get().reviewPrompts?.find?.(
-          (rp: { interactionId?: string }) => rp.interactionId === inspectionId,
-        );
-        set((st) => {
-          const prompts = Array.isArray((st as { reviewPrompts?: unknown[] }).reviewPrompts)
-            ? (st as { reviewPrompts: { id: string; interactionId: string }[] }).reviewPrompts
-            : [];
-          const nextPrompts =
-            existingPrompt || prompts.some((p) => p.interactionId === inspectionId)
-              ? prompts
-              : [
-                  {
-                    id: nid("rp"),
-                    interactionId: inspectionId,
-                    targetUserId: ins.inspectorId,
-                    seekerId: ins.seekerId,
-                    createdAt: now(),
-                  },
-                  ...prompts,
-                ];
-          return {
-            inspections: st.inspections.map((i) =>
-              i.id === inspectionId
-                ? {
-                    ...i,
-                    report,
-                    reportStatus: "ready" as const,
-                    submittedAt: now(),
-                    completedAt: now(),
-                    status: "report_ready" as const,
-                    // F16: eligible, NOT processing
-                    payoutStatus: "eligible" as const,
-                  }
-                : i,
-            ),
-            payments: st.payments.map((p) =>
-              p.kind === "inspection" &&
-              (p as { inspectionId?: string }).inspectionId === inspectionId &&
-              p.status === "captured"
-                ? { ...p, status: "settlement_pending" as const }
-                : p,
-            ),
-            notifications: [
-              {
-                id: nid("n"),
-                recipientId: ins.seekerId,
-                type: "inspection_report",
-                title: "Inspection report ready",
-                body: "Your inspection report is available.",
-                href: `/inspections?id=${inspectionId}&view=report`,
-                read: false,
-                createdAt: now(),
-              },
-              {
-                id: nid("n"),
-                recipientId: ins.inspectorId,
-                type: "inspection_payout",
-                title: "Earnings eligible (demo)",
-                body: "Report submitted. Your share is eligible for payout — not a bank transfer yet.",
-                href: "/inspector/earnings",
-                read: false,
-                createdAt: now(),
-              },
-              ...st.notifications,
-            ],
-            ...(prompts !== nextPrompts ? { reviewPrompts: nextPrompts } : {}),
-          } as Partial<typeof st>;
-        });
-        return { ok: true };
+        try {
+          // Server submission: sets report_status=ready + completed_at and
+          // makes the payout eligible — all state below comes back from it.
+          await svcInspections.submitReport(inspectionId, report);
+          try {
+            const dto = await svcInspections.getInspection(inspectionId);
+            const row = svcInspections.toInspection(dto);
+            set((st) => ({ inspections: mergeServerRows(st.inspections, [row]) }));
+          } catch {
+            /* fall through to the local projection below */
+          }
+          // Review prompt is a client-only concept (no backend endpoint);
+          // it is created locally so the seeker is asked after a real submit.
+          const existingPrompt = get().reviewPrompts?.find?.(
+            (rp: { interactionId?: string }) => rp.interactionId === inspectionId,
+          );
+          set((st) => {
+            const prompts = Array.isArray(st.reviewPrompts) ? st.reviewPrompts : [];
+            const nextPrompts =
+              existingPrompt || prompts.some((p) => p.interactionId === inspectionId)
+                ? prompts
+                : [
+                    {
+                      id: nid("rp"),
+                      interactionId: inspectionId,
+                      targetUserId: ins.inspectorId,
+                      seekerId: ins.seekerId,
+                      createdAt: now(),
+                    },
+                    ...prompts,
+                  ];
+            return {
+              inspections: st.inspections.map((i) =>
+                i.id === inspectionId
+                  ? {
+                      ...i,
+                      report,
+                      reportStatus: "ready" as const,
+                      submittedAt: now(),
+                      completedAt: now(),
+                      status: "report_ready" as const,
+                      payoutStatus: "eligible" as const,
+                    }
+                  : i,
+              ),
+              payments: st.payments.map((p) =>
+                p.kind === "inspection" &&
+                (p as { inspectionId?: string }).inspectionId === inspectionId &&
+                p.status === "captured"
+                  ? { ...p, status: "settlement_pending" as const }
+                  : p,
+              ),
+              ...(prompts !== nextPrompts ? { reviewPrompts: nextPrompts } : {}),
+            } as Partial<typeof st>;
+          });
+          void get().loadPayments({ force: true });
+          return { ok: true };
+        } catch (err) {
+          return { ok: false, error: apiErrorText(err, "Could not submit the report.") };
+        }
       },
-      requestPayout: (inspectionId) => {
-        const user = get().currentUser();
-        if (!user || user.role !== "inspector") return { ok: false, error: "Inspectors only." };
-        const ins = get().inspections.find((i) => i.id === inspectionId);
-        if (!ins || ins.inspectorId !== user.id) return { ok: false, error: "Not found." };
-        if (ins.payoutStatus !== "eligible" && ins.reportStatus !== "ready") {
-          return { ok: false, error: "Earnings are not eligible yet." };
-        }
-        if (["cancelled", "access_declined", "declined", "no_show"].includes(ins.status)) {
-          return { ok: false, error: "No payout for a closed inspection." };
-        }
-        if (ins.refundStatus && ins.refundStatus !== "not_applicable") {
-          return { ok: false, error: "No payout while a refund is in progress or completed." };
-        }
-        const acct =
-          get().payoutAccounts.find((a) => a.userId === user.id) ??
-          get().payoutAccounts.find((a) => a.id === user.payoutAccountId);
-        if (!acct) {
-          return { ok: false, error: "Add payout details to receive eligible earnings." };
-        }
-        const payment = get().payments.find(
-          (p) =>
-            p.kind === "inspection" &&
-            (p as { inspectionId?: string }).inspectionId === inspectionId &&
-            (p.status === "captured" || p.status === "settled" || p.status === "settlement_pending"),
-        ) as { inspectorShare: number } | undefined;
-        if (!payment) return { ok: false, error: "No captured payment for this job." };
-        const key = `payout-${inspectionId}`;
-        const existing = get().payouts.find((p) => p.idempotencyKey === key && p.status !== "failed");
-        if (existing) return { ok: false, error: "Payout already requested for this inspection." };
-        const payoutId = nid("po");
-        set((st) => ({
-          payouts: [
-            {
-              id: payoutId,
-              inspectionId,
-              inspectorId: user.id,
-              amount: payment.inspectorShare,
-              payoutAccountId: acct.id,
-              status: "processing",
-              attempts: [{ at: now(), status: "processing" }],
-              idempotencyKey: key,
-              createdAt: now(),
-              updatedAt: now(),
-            },
-            ...st.payouts,
-          ],
-          inspections: st.inspections.map((i) =>
-            i.id === inspectionId ? { ...i, payoutStatus: "processing" as const } : i,
-          ),
-          notifications: [
-            {
-              id: nid("n"),
-              recipientId: user.id,
-              type: "inspection_payout",
-              title: "Payout processing (demo)",
-              body: "Payout request submitted. Not a real bank transfer.",
-              href: "/inspector/earnings",
-              read: false,
-              createdAt: now(),
-            },
-            ...st.notifications,
-          ],
-        }));
-        return { ok: true };
-      },
-      advancePayout: (payoutId, to) => {
-        const user = get().currentUser();
-        if (!user || user.role !== "admin") return { ok: false, error: "Admin only (demo)." };
-        const po = get().payouts.find((p) => p.id === payoutId);
-        if (!po) return { ok: false, error: "Payout not found." };
-        if (to === "paid" && po.status !== "processing") {
-          return { ok: false, error: "Only processing payouts can be marked paid." };
-        }
-        if (to === "failed" && po.status !== "processing") {
-          return { ok: false, error: "Only processing payouts can be marked failed." };
-        }
-        set((st) => ({
-          payouts: st.payouts.map((p) =>
-            p.id === payoutId
-              ? {
-                  ...p,
-                  status: to,
-                  updatedAt: now(),
-                  attempts: [...p.attempts, { at: now(), status: to }],
-                }
-              : p,
-          ),
-          inspections: st.inspections.map((i) =>
-            i.id === po.inspectionId
-              ? { ...i, payoutStatus: to === "paid" ? ("paid" as const) : ("failed" as const) }
-              : i,
-          ),
-          notifications: [
-            {
-              id: nid("n"),
-              recipientId: po.inspectorId,
-              type: "inspection_payout",
-              title: to === "paid" ? "Payout paid (demo)" : "Payout failed (demo)",
-              body:
-                to === "paid"
-                  ? "Demo payout marked paid. Not a real bank transfer."
-                  : "Demo payout failed. You can retry from Earnings.",
-              href: "/inspector/earnings",
-              read: false,
-              createdAt: now(),
-            },
-            ...st.notifications,
-          ],
-        }));
-        return { ok: true };
-      },
-      rateInspection: (inspectionId, rating, comment) => {
-        const user = get().currentUser();
-        if (!user) return;
-        if (rating < 1 || rating > 5) return;
-        const ins = get().inspections.find((i) => i.id === inspectionId);
-        if (!ins) return;
-        const guard = canRate(ins, user.id);
-        if (!guard.ok) return;
-        set((st) => ({
-          inspections: st.inspections.map((i) =>
-            i.id === inspectionId
-              ? {
-                  ...i,
-                  clientRating: rating,
-                  ratingSubmitted: true,
-                  ratingComment: comment?.trim() || undefined,
-                }
-              : i,
-          ),
-        }));
-      },
-      submitReview: (promptId, rating, text) => {
-        const s = get();
-        const prompt = s.reviewPrompts.find((p) => p.id === promptId);
-        const user = s.currentUser();
-        if (!prompt || !user) return;
-        const review: Review = {
-          id: nid("rv"),
-          reviewerId: user.id,
-          targetUserId: prompt.targetUserId,
-          targetRole: prompt.targetRole,
-          interactionId: prompt.interactionId,
-          interactionType: prompt.interactionType,
-          rating,
-          text,
-          status: "visible",
-          createdAt: now(),
+      // The backend has no payout-request endpoint; payouts are not yet
+      // supported server-side. A local request would claim a payout the
+      // server never recorded.
+      requestPayout: async (_inspectionId) => {
+        return {
+          ok: false,
+          error:
+            "Requesting a payout is not supported by the backend yet. Earnings become available once payouts are implemented.",
         };
-        set({
-          reviews: [review, ...s.reviews],
-          reviewPrompts: s.reviewPrompts.filter((p) => p.id !== promptId),
-          dismissedPrompts: [...s.dismissedPrompts, promptId],
-        });
+      },
+      // No backend endpoint advances payouts — they are not yet implemented.
+      advancePayout: async (_payoutId, _to) => {
+        return {
+          ok: false,
+          error: "Advancing a payout is not supported by the backend yet.",
+        };
+      },
+      // No backend endpoint records an inspection rating yet.
+      rateInspection: async (_inspectionId, _rating, _comment) => {
+        return {
+          ok: false,
+          error: "Rating an inspection is not supported by the backend yet.",
+        };
+      },
+      submitReview: async (_promptId, _rating, _text) => {
+        return {
+          ok: false,
+          error: "Submitting a review is not supported by the backend yet.",
+        };
       },
       dismissPrompt: (promptId) =>
         set((s) => ({ dismissedPrompts: [...s.dismissedPrompts, promptId] })),
-      submitVerification: (userId) =>
-        set((s) => ({
-          users: s.users.map((u) =>
-            u.id === userId ? { ...u, verificationStatus: "pending" } : u,
-          ),
-          verifications: [
-            {
-              id: nid("ver"),
-              userId,
-              status: "pending",
-              submittedAt: now(),
-              hasIdOnFile: true,
-              phoneOnFile: true,
-            },
-            ...s.verifications.filter((v) => v.userId !== userId),
-          ],
-        })),
+      submitVerification: async (userId) => {
+        const user = get().currentUser();
+        if (!user) return { ok: false, error: "Not signed in." };
+        if (user.id !== userId) return { ok: false, error: "Not allowed." };
+        try {
+          // Real backend endpoint: POST /auth/me/identity-verification.
+          const serverUser = await svcAuth.submitIdentityVerification();
+          set((s) => ({
+            users: s.users.map((u) =>
+              u.id === userId ? { ...serverUser, ...pickLocalFlags(u) } : u,
+            ),
+          }));
+          return { ok: true };
+        } catch (err) {
+          return { ok: false, error: apiErrorText(err, "Could not submit verification.") };
+        }
+      },
       saveListingDraft: (draft) => set({ listingDraft: draft }),
-      publishListing: (input) => {
+      publishListing: async (input) => {
         const s = get();
         const user = s.currentUser();
         if (!user) return { ok: false, error: "Sign in first." };
@@ -2246,63 +1556,56 @@ export const useFanecto = createWithEqualityFn<FanectoState & FanectoActions>()(
         if (user.accountStatus !== "active") {
           return { ok: false, error: "Your account cannot publish listings right now." };
         }
-        const row: Property = {
-          ...input,
-          id: nid("p"),
-          status: "published",
-          inspected: false,
-          createdAt: now(),
-          savedCount: 0,
-          landlordId: user.role === "landlord" ? user.id : input.landlordId,
-          agentId: user.role === "agent" ? user.id : input.agentId,
-        };
-        set({ properties: [row, ...s.properties], listingDraft: null });
-        return { ok: true, id: row.id };
+        try {
+          // Backend flow: POST creates a draft row, POST /publish flips it to
+          // published. Image URLs collected by the wizard are attached by the
+          // upload step (properties.images.attach) — never stored as rows here.
+          const created = await svcProperties.createProperty(svcProperties.toCreateInput(input));
+          const published = await svcProperties.publishProperty(created.id);
+          const row = svcProperties.toProperty(published);
+          set((st) => ({
+            properties: mergeServerRows(st.properties, [row]),
+            listingDraft: null,
+          }));
+          return { ok: true, id: row.id };
+        } catch (err) {
+          return { ok: false, error: apiErrorText(err, "Publishing failed.") };
+        }
       },
-      updatePropertyStatus: (id, status) =>
-        set((s) => ({
-          properties: s.properties.map((p) => (p.id === id ? { ...p, status } : p)),
-        })),
-      updateAvailability: (propertyId, availableUnits, reason) => {
+      updatePropertyStatus: async (id, status) => {
         const s = get();
-        const user = s.currentUser();
-        if (!user) return { ok: false, error: "Sign in first." };
-        const prop = s.properties.find((p) => p.id === propertyId);
-        if (!prop) return { ok: false, error: "Property not found." };
-        const total = prop.totalUnits ?? 1;
-        const next = Math.max(0, Math.min(total, Math.round(availableUnits)));
-        const prev = prop.availableUnits ?? total;
-        if (next === prev) return { ok: true };
-        const entry: AvailabilityChange = {
-          id: nid("av"),
-          propertyId,
-          actorId: user.id,
-          previousAvailable: prev,
-          newAvailable: next,
-          reason,
-          createdAt: now(),
+        const prop = s.properties.find((p) => p.id === id);
+        if (!prop) return { ok: false, error: "Listing not found." };
+        if (prop.status === status) return { ok: true };
+        // The backend exposes draft → published only (no pause/unpublish/
+        // archive endpoints). Anything else is an honest gap, not a local flip.
+        if (status !== "published") {
+          return {
+            ok: false,
+            error:
+              "This listing status is not supported by the backend yet (only draft → publish exists).",
+          };
+        }
+        try {
+          const dto = await svcProperties.publishProperty(id);
+          const row = svcProperties.toProperty(dto);
+          set((st) => ({ properties: mergeServerRows(st.properties, [row]) }));
+          return { ok: true };
+        } catch (err) {
+          return { ok: false, error: apiErrorText(err, "Updating the listing failed.") };
+        }
+      },
+      // The backend has no property-availability endpoint (properties.setAvailability
+      // is not_agreed). Availability changes are not persisted server-side yet.
+      updateAvailability: async (_propertyId, _availableUnits, _reason) => {
+        return {
+          ok: false,
+          error:
+            "Updating available units is not supported by the backend yet.",
         };
-        set({
-          properties: s.properties.map((p) =>
-            p.id === propertyId ? { ...p, availableUnits: next } : p,
-          ),
-          availabilityChanges: [entry, ...s.availabilityChanges],
-          auditLogs: [
-            {
-              id: nid("al"),
-              actorId: user.id,
-              action: `availability ${prev} → ${next}`,
-              target: propertyId,
-              reason: reason,
-              createdAt: now(),
-            },
-            ...s.auditLogs,
-          ],
-        });
-        return { ok: true };
       },
 
-      createPaymentRequest: (input) => {
+      createPaymentRequest: async (input) => {
         const s = get();
         const user = s.currentUser();
         if (!user) return { ok: false, error: "Sign in first." };
@@ -2311,44 +1614,31 @@ export const useFanecto = createWithEqualityFn<FanectoState & FanectoActions>()(
         }
         const property = s.properties.find((p) => p.id === input.propertyId);
         if (!property) return { ok: false, error: "Property not found." };
-        const rent = Math.max(0, Math.round(input.annualRent));
-        const fee = Math.round(rent * 0.05);
-        const commission = input.agentCommission ? Math.round(input.agentCommission) : undefined;
-        const total = rent + fee + (commission ?? 0);
-        const row: PaymentRequest = {
-          id: nid("pr"),
-          propertyId: input.propertyId,
-          conversationId: input.conversationId,
-          fromUserId: user.id,
-          toUserId: input.toUserId,
-          periodStart: input.periodStart,
-          periodEnd: input.periodEnd,
-          annualRent: rent,
-          fanectoFee: fee,
-          agentCommission: commission,
-          totalPayable: total,
-          notes: input.notes,
-          dueDate: input.dueDate,
-          status: "awaiting_payment",
-          createdAt: now(),
-        };
-        const notif = {
-          id: nid("n"),
-          recipientId: input.toUserId,
-          title: "Rental payment request",
-          body: `${property.title} · ${row.totalPayable.toLocaleString("en-NG")} due`,
-          type: "payment" as const,
-          href: "/payments",
-          read: false,
-          createdAt: now(),
-        };
-        set({
-          paymentRequests: [row, ...s.paymentRequests],
-          notifications: [notif, ...s.notifications],
-        });
-        return { ok: true, id: row.id };
+        try {
+          // The backend computes fanecto_fee / total_payable from annual_rent —
+          // never computed here. conversationId / agentCommission have no
+          // backend column and are dropped (reported via `unsupported`).
+          const dto = await svcPayments.createRentRequest({
+            property_id: input.propertyId,
+            to_user_id: input.toUserId,
+            annual_rent: Math.max(0, Math.round(input.annualRent)),
+            period_start: input.periodStart,
+            period_end: input.periodEnd,
+            due_date: input.dueDate,
+            ...(input.notes ? { notes: input.notes } : {}),
+          });
+          const row = svcPayments.toPaymentRequest(dto);
+          set((st) => ({ paymentRequests: mergeServerRows(st.paymentRequests, [row]) }));
+          void get().loadRentRequests({ force: true });
+          const unsupported: string[] = [];
+          if (input.conversationId) unsupported.push("conversationId");
+          if (input.agentCommission) unsupported.push("agentCommission");
+          return { ok: true, id: row.id, unsupported: unsupported.length ? unsupported : undefined };
+        } catch (err) {
+          return { ok: false, error: apiErrorText(err, "Could not send the payment request.") };
+        }
       },
-      payPaymentRequest: (id) => {
+      payPaymentRequest: async (id) => {
         const s = get();
         const user = s.currentUser();
         if (!user) return { ok: false, error: "Sign in first." };
@@ -2356,286 +1646,190 @@ export const useFanecto = createWithEqualityFn<FanectoState & FanectoActions>()(
         if (!req) return { ok: false, error: "Request not found." };
         if (req.toUserId !== user.id) return { ok: false, error: "This request is not for your account." };
         if (req.status !== "awaiting_payment") return { ok: false, error: "This request is no longer open." };
-        const property = s.properties.find((p) => p.id === req.propertyId);
-        const payment: Payment = {
-          id: nid("pay"),
-          kind: "rental",
-          propertyId: req.propertyId,
-          payerId: user.id,
-          landlordId: property?.landlordId ?? req.fromUserId,
-          agentId: property?.agentId,
-          grossRent: req.annualRent,
-          fanectoFee: req.fanectoFee,
-          status: "captured",
-          createdAt: now(),
-          reference: `FCT-RENT-${Math.floor(10000 + Math.random() * 89999)}`,
-        };
-        set({
-          paymentRequests: s.paymentRequests.map((r) =>
-            r.id === id ? { ...r, status: "paid" as const, paidAt: now(), paymentId: payment.id } : r,
-          ),
-          payments: [payment, ...s.payments],
-        });
-        return { ok: true };
+        try {
+          // Server-side capture: the backend verifies with the configured
+          // provider and is authoritative for the result. `provider` is "mock"
+          // when no real payment provider is configured.
+          const res = await svcPayments.payRentRequest(id);
+          void get()
+            .loadRentRequests({ force: true })
+            .then(() => get().loadPayments({ force: true }));
+          const mock = !res.provider || res.provider === "mock";
+          return {
+            ok: true,
+            paymentId: res.payment_id,
+            mock,
+            note: mock
+              ? "Captured by the backend's mock payment provider — no real bank transfer occurred."
+              : `Captured via ${res.provider}.`,
+          };
+        } catch (err) {
+          return { ok: false, error: apiErrorText(err, "Payment could not be completed.") };
+        }
       },
 
-      markNotificationsRead: (userId) =>
-        set((s) => ({
-          notifications: s.notifications.map((n) =>
-            n.recipientId === userId ? { ...n, read: true } : n,
-          ),
-        })),
-      fileReport: (report) =>
-        set((s) => ({
-          reports: [{ ...report, id: nid("rp"), createdAt: now(), status: "open" }, ...s.reports],
-        })),
-      adminSetVerification: (userId, status, reason) =>
-        set((s) => {
-          const actor = s.sessionUserId ?? "u-adaeze";
-          return {
-            users: s.users.map((u) =>
-              u.id === userId ? { ...u, verificationStatus: status } : u,
+      markNotificationsRead: async (userId) => {
+        const s = get();
+        if (!userId) return { ok: false, error: "Not signed in." };
+        try {
+          // Server marks every one of the caller's notifications read; the
+          // local projection is refreshed from the response.
+          await svcNotifications.markAllNotificationsRead();
+          set((st) => ({
+            notifications: st.notifications.map((n) =>
+              n.recipientId === userId ? { ...n, read: true } : n,
             ),
-            verifications: s.verifications.map((v) =>
-              v.userId === userId
-                ? { ...v, status, reason, reviewedAt: now(), reviewerId: actor }
-                : v,
-            ),
-            auditLogs: [
-              {
-                id: nid("au"),
-                actorId: actor,
-                action: `Verification ${status}`,
-                target: userId,
-                reason,
-                createdAt: now(),
-              },
-              ...s.auditLogs,
-            ],
-          };
-        }),
-      adminToggleFanectoVerified: (userId, award, reason) =>
-        set((s) => ({
-          users: s.users.map((u) =>
-            u.id === userId ? { ...u, fanectoVerified: award } : u,
-          ),
-          auditLogs: [
-            {
-              id: nid("au"),
-              actorId: s.sessionUserId ?? "u-adaeze",
-              action: award ? "Awarded Fanecto Verified" : "Revoked Fanecto Verified",
-              target: userId,
-              reason,
-              createdAt: now(),
-            },
-            ...s.auditLogs,
-          ],
-        })),
-      adminSuspend: (userId, reason) =>
-        set((s) => ({
-          users: s.users.map((u) =>
-            u.id === userId
-              ? { ...u, accountStatus: "suspended", verificationStatus: "suspended" }
-              : u,
-          ),
-          suspensions: [
-            {
-              id: nid("sus"),
-              targetUserId: userId,
-              type: "suspended",
-              reason,
-              actorId: s.sessionUserId ?? "u-adaeze",
-              startAt: now(),
-              status: "active",
-            },
-            ...s.suspensions,
-          ],
-          auditLogs: [
-            {
-              id: nid("au"),
-              actorId: s.sessionUserId ?? "u-adaeze",
-              action: "Suspended account",
-              target: userId,
-              reason,
-              createdAt: now(),
-            },
-            ...s.auditLogs,
-          ],
-        })),
-      adminLift: (userId) =>
-        set((s) => ({
-          users: s.users.map((u) =>
-            u.id === userId ? { ...u, accountStatus: "active" } : u,
-          ),
-          suspensions: s.suspensions.map((x) =>
-            x.targetUserId === userId && x.status === "active" ? { ...x, status: "lifted" } : x,
-          ),
-        })),
-      adminResolveReport: (id, resolution, status) =>
-        set((s) => ({
-          reports: s.reports.map((r) => (r.id === id ? { ...r, resolution, status } : r)),
-        })),
-      adminHideReview: (id) =>
-        set((s) => ({
-          reviews: s.reviews.map((r) => (r.id === id ? { ...r, status: "hidden" } : r)),
-        })),
-      settlePayment: (id) =>
-        set((s) => ({
-          payments: s.payments.map((p) =>
-            p.id === id ? { ...p, status: "settled", settledAt: now() } : p,
-          ),
-          inspections: s.inspections.map((i) => {
-            const pay = s.payments.find((p) => p.id === id);
-            if (pay && pay.kind === "inspection" && pay.inspectionId === i.id) {
-              return { ...i, status: "settled" };
-            }
-            return i;
-          }),
-          auditLogs: [
-            {
-              id: nid("au"),
-              actorId: s.sessionUserId ?? "u-adaeze",
-              action: "Marked settlement complete",
-              target: id,
-              createdAt: now(),
-            },
-            ...s.auditLogs,
-          ],
-        })),
-      upsertAgreement: (agreement) =>
-        set((s) => {
-          const exists = s.agreements.some((a) => a.id === agreement.id);
-          return {
-            agreements: exists
-              ? s.agreements.map((a) => (a.id === agreement.id ? agreement : a))
-              : [agreement, ...s.agreements],
-          };
-        }),
-      draftAgreement: (input) => {
-        const user = get().currentUser();
-        const id = nid("ag");
-        const row: AgentAgreement = {
-          ...input,
-          id,
-          status: "sent",
-          version: 1,
-          landlordAccepted: user?.id === input.landlordId,
-          agentAccepted: user?.id === input.agentId,
-          createdAt: now(),
-          history: [
-            {
-              at: now(),
-              actorId: user?.id ?? "system",
-              action: "Created and sent",
-            },
-          ],
-        };
-        set((s) => ({
-          agreements: [row, ...s.agreements],
-          notifications: [
-            {
-              id: nid("n"),
-              recipientId: user?.id === input.landlordId ? input.agentId : input.landlordId,
-              type: "agreement",
-              title: "Commission agreement sent",
-              body: "Review terms. Both parties must accept before it becomes active. Fanecto records this; it does not settle the commission here.",
-              href: user?.role === "landlord" ? "/agent/agreements" : "/landlord/agreements",
-              read: false,
-              createdAt: now(),
-            },
-            ...s.notifications,
-          ],
-        }));
-        return id;
+          }));
+          return { ok: true };
+        } catch (err) {
+          return { ok: false, error: apiErrorText(err, "Could not mark notifications read.") };
+        }
       },
-      proposeAgreementChange: (id, userId, note, commissionValue) =>
-        set((s) => ({
-          agreements: s.agreements.map((a) =>
-            a.id === id
-              ? {
-                  ...a,
-                  commissionValue,
-                  status: "negotiating",
-                  landlordAccepted: a.landlordId === userId,
-                  agentAccepted: a.agentId === userId,
-                  version: (a.version ?? 1) + 1,
-                  history: [
-                    ...a.history,
-                    {
-                      at: now(),
-                      actorId: userId,
-                      action: "Proposed a change",
-                      note,
-                    },
-                  ],
-                }
-              : a,
-          ),
-        })),
-      acceptAgreement: (id, userId) =>
-        set((s) => ({
-          agreements: s.agreements.map((a) => {
-            if (a.id !== id) return a;
-            const landlordAccepted = a.landlordAccepted || a.landlordId === userId;
-            const agentAccepted = a.agentAccepted || a.agentId === userId;
-            const both = landlordAccepted && agentAccepted;
+      // The backend has no user-report endpoint (reports.create is not_agreed).
+      fileReport: async (_report) => {
+        return {
+          ok: false,
+          error: "Filing a report is not supported by the backend yet.",
+        };
+      },
+      adminSetVerification: async (userId, status, reason) => {
+        try {
+          // Backend accepts verified | rejected | pending on this endpoint.
+          // Anything else (e.g. "suspended" used by the legacy local flow) is
+          // not a verification state the server models.
+          if (!["verified", "rejected", "pending"].includes(status)) {
             return {
-              ...a,
-              landlordAccepted,
-              agentAccepted,
-              status: both ? "active" : "accepted",
-              version: both ? (a.version ?? 1) + 1 : (a.version ?? 1),
-              history: [
-                ...a.history,
-                {
-                  at: now(),
-                  actorId: userId,
-                  action: both ? "Accepted — agreement became active" : "Accepted",
-                },
-              ],
+              ok: false,
+              error: `The backend cannot set verification status to "${status}".`,
             };
-          }),
-        })),
-      rejectAgreement: (id, userId, note) =>
-        set((s) => ({
-          agreements: s.agreements.map((a) =>
-            a.id === id
-              ? {
-                  ...a,
-                  status: "rejected",
-                  history: [...a.history, { at: now(), actorId: userId, action: "Rejected", note }],
-                }
-              : a,
-          ),
-        })),
-      endAgreement: (id, userId) =>
-        set((s) => ({
-          agreements: s.agreements.map((a) =>
-            a.id === id
-              ? {
-                  ...a,
-                  status: "ended",
-                  history: [...a.history, { at: now(), actorId: userId, action: "Ended" }],
-                }
-              : a,
-          ),
-        })),
-      revokeAuthorization: (id) =>
-        set((s) => ({
-          authorizations: s.authorizations.map((a) =>
-            a.id === id ? { ...a, status: "revoked" } : a,
-          ),
-          auditLogs: [
-            {
-              id: nid("au"),
-              actorId: s.sessionUserId ?? "system",
-              action: "Revoked agent authorisation",
-              target: id,
-              createdAt: now(),
-            },
-            ...s.auditLogs,
-          ],
-        })),
+          }
+          const updated = await svcAdmin.setVerificationStatus(userId, status);
+          const actor = get().sessionUserId ?? "system";
+          set((s) => ({
+            users: s.users.map((u) => (u.id === userId ? { ...u, ...updated, ...pickLocalFlags(u) } : u)),
+            verifications: s.verifications.some((v) => v.userId === userId)
+              ? s.verifications.map((v) =>
+                  v.userId === userId
+                    ? { ...v, status, reason, reviewedAt: now(), reviewerId: actor }
+                    : v,
+                )
+              : [
+                  {
+                    id: nid("ver"),
+                    userId,
+                    status,
+                    submittedAt: now(),
+                    reviewedAt: now(),
+                    reviewerId: actor,
+                    reason,
+                    hasIdOnFile: true,
+                    phoneOnFile: true,
+                  },
+                  ...s.verifications,
+                ],
+          }));
+          return { ok: true };
+        } catch (err) {
+          return { ok: false, error: apiErrorText(err, "Could not update verification.") };
+        }
+      },
+      adminToggleFanectoVerified: async (_userId, _award, _reason) => {
+        // No backend endpoint toggles fanecto_verified — it is set by other
+        // backend flows only. A local flip would claim an admin action the
+        // server never recorded.
+        return {
+          ok: false,
+          error:
+            "Awarding or revoking Fanecto Verified is not supported by the backend yet.",
+        };
+      },
+      adminSuspend: async (userId, reason) => {
+        try {
+          const updated = await svcAdmin.setUserStatus(userId, "suspended", reason);
+          set((s) => ({
+            users: s.users.map((u) => (u.id === userId ? { ...u, ...updated, ...pickLocalFlags(u) } : u)),
+            suspensions: [
+              {
+                id: nid("sus"),
+                targetUserId: userId,
+                type: "suspended" as const,
+                reason,
+                actorId: s.sessionUserId ?? "system",
+                startAt: now(),
+                status: "active" as const,
+              },
+              ...s.suspensions,
+            ],
+          }));
+          return { ok: true };
+        } catch (err) {
+          return { ok: false, error: apiErrorText(err, "Could not suspend the account.") };
+        }
+      },
+      adminLift: async (userId) => {
+        try {
+          const updated = await svcAdmin.setUserStatus(userId, "active");
+          set((s) => ({
+            users: s.users.map((u) => (u.id === userId ? { ...u, ...updated, ...pickLocalFlags(u) } : u)),
+            suspensions: s.suspensions.map((x) =>
+              x.targetUserId === userId && x.status === "active" ? { ...x, status: "lifted" as const } : x,
+            ),
+          }));
+          return { ok: true };
+        } catch (err) {
+          return { ok: false, error: apiErrorText(err, "Could not lift the suspension.") };
+        }
+      },
+      // No backend endpoint resolves user reports (admin report moderation is
+      // not implemented server-side).
+      adminResolveReport: async (_id, _resolution, _status) => {
+        return {
+          ok: false,
+          error: "Resolving a report is not supported by the backend yet.",
+        };
+      },
+      // No backend endpoint hides reviews (review moderation is not implemented
+      // server-side).
+      adminHideReview: async (_id) => {
+        return {
+          ok: false,
+          error: "Hiding a review is not supported by the backend yet.",
+        };
+      },
+      // No backend endpoint settles payments manually — settlement is handled by
+      // the payment provider / backend flow.
+      settlePayment: async (_id) => {
+        return {
+          ok: false,
+          error: "Manually settling a payment is not supported by the backend yet.",
+        };
+      },
+      // All agreement actions are not_agreed — the backend has no agreement
+      // endpoints. A local change would claim a state the server never recorded.
+      upsertAgreement: async (_agreement) => {
+        return { ok: false, error: "Saving a commission agreement is not supported by the backend yet." };
+      },
+      draftAgreement: async (_input) => {
+        return {
+          ok: false,
+          error: "Drafting a commission agreement is not supported by the backend yet.",
+        };
+      },
+      proposeAgreementChange: async (_id, _userId, _note, _commissionValue) => {
+        return { ok: false, error: "Proposing an agreement change is not supported by the backend yet." };
+      },
+      acceptAgreement: async (_id, _userId) => {
+        return { ok: false, error: "Accepting an agreement is not supported by the backend yet." };
+      },
+      rejectAgreement: async (_id, _userId, _note) => {
+        return { ok: false, error: "Rejecting an agreement is not supported by the backend yet." };
+      },
+      endAgreement: async (_id, _userId) => {
+        return { ok: false, error: "Ending an agreement is not supported by the backend yet." };
+      },
+      revokeAuthorization: async (_id) => {
+        return { ok: false, error: "Revoking an authorisation is not supported by the backend yet." };
+      },
       addNotification: (n) =>
         set((s) => ({
           notifications: [{ ...n, id: nid("n"), createdAt: now(), read: false }, ...s.notifications],
@@ -2655,67 +1849,63 @@ export const useFanecto = createWithEqualityFn<FanectoState & FanectoActions>()(
           ],
         })),
 
-      scheduleInspection: (inspectionId, iso) => {
-        set((st) => ({
-          inspections: st.inspections.map((i) =>
-            i.id === inspectionId
-              ? { ...i, scheduledAt: iso, status: i.status === "confirmed" ? i.status : "scheduled" }
-              : i,
-          ),
-        }));
+      // No backend endpoint schedules an inspection directly — scheduling comes
+      // from the quote flow (scheduled_at on the quote).
+      scheduleInspection: async (_inspectionId, _iso) => {
+        return { ok: false, error: "Scheduling an inspection directly is not supported by the backend yet." };
       },
-      setInspectionStatus: (inspectionId, status) => {
-        set((st) => ({
-          inspections: st.inspections.map((i) => (i.id === inspectionId ? { ...i, status } : i)),
-        }));
+      // No backend endpoint sets an arbitrary inspection status — statuses move
+      // through the quote/access/report state machine only.
+      setInspectionStatus: async (_inspectionId, _status) => {
+        return { ok: false, error: "Setting an inspection status directly is not supported by the backend yet." };
       },
-      payRent: (propertyId) => {
+      // No backend endpoint captures rent directly — rent is paid through a
+      // rent request (POST /payments/rent-requests/{id}/pay). A local capture
+      // would claim a payment the server never saw.
+      payRent: async (_propertyId) => {
+        return {
+          ok: false,
+          error:
+            "Rent is paid from a payment request under Payments — direct rent capture is not supported by the backend yet.",
+        };
+      },
+      createRoommateListing: async (listing) => {
         const user = get().currentUser();
         if (!user) return { ok: false, error: "Not signed in." };
-        const property = get().properties.find((p) => p.id === propertyId);
-        if (!property) return { ok: false, error: "Property not found." };
-        const units = property.availableUnits ?? 0;
-        if (units <= 0) return { ok: false, error: "This home is no longer available." };
-        const fee = rentalFee(property.annualRent);
-        const payId = nid("pay");
-        const payment = {
-          id: payId,
-          kind: "rental" as const,
-          propertyId,
-          payerId: user.id,
-          landlordId: property.landlordId,
-          agentId: property.agentId,
-          grossRent: property.annualRent,
-          fanectoFee: fee,
-          status: "captured" as const,
-          createdAt: now(),
-          reference: `FCT-RNT-${Math.floor(10000 + Math.random() * 89999)}`,
-        };
-        set((st) => ({
-          payments: [payment, ...st.payments],
-          properties: st.properties.map((p) =>
-            p.id === propertyId
-              ? { ...p, availableUnits: Math.max(0, (p.availableUnits ?? 0) - 1) }
-              : p,
-          ),
-        }));
-        return { ok: true, paymentId: payId };
+        if (!listing.title.trim() || !listing.location.trim()) {
+          return { ok: false, error: "Title and location are required." };
+        }
+        try {
+          // Backend columns only: title, location, contribution, wanted count,
+          // description, amenities (JSON), gender preference, move-in date.
+          // Everything else in the payload has no server column and is
+          // reported as unsupported rather than persisted locally.
+          const dto = await svcRoommates.createListing({
+            title: listing.title.trim(),
+            location: listing.location.trim(),
+            contribution_ngn: Math.max(0, Math.round(listing.budget)),
+            roommates_wanted: Math.max(1, listing.roommatesWanted || 1),
+            ...(listing.bio ? { description: listing.bio } : {}),
+            ...(listing.amenities?.length
+              ? { amenities_json: JSON.stringify(listing.amenities) }
+              : {}),
+            ...(listing.lookingFor && listing.lookingFor !== "any"
+              ? { gender_preference: listing.lookingFor }
+              : {}),
+            ...(listing.moveIn ? { move_in_date: listing.moveIn } : {}),
+          });
+          const row = svcRoommates.toRoommateListing(dto);
+          set((st) => ({ roommateListings: mergeServerRows(st.roommateListings, [row]) }));
+          void get().loadRoommates({ force: true });
+          const unsupported = (
+            ["school", "campus", "preferredArea", "housingType", "images", "age", "occupation", "level", "avatarUrl"] as const
+          ).filter((k) => (listing as Record<string, unknown>)[k] !== undefined && (listing as Record<string, unknown>)[k] !== "");
+          return { ok: true, id: row.id, unsupported: unsupported.length ? unsupported : undefined };
+        } catch (err) {
+          return { ok: false, error: apiErrorText(err, "Could not publish the listing.") };
+        }
       },
-      createRoommateListing: (listing) => {
-        const user = get().currentUser();
-        if (!user) return "";
-        const id = nid("rm");
-        const row = {
-          ...listing,
-          id,
-          creatorId: user.id,
-          status: "active" as const,
-          createdAt: now(),
-        };
-        set((st) => ({ roommateListings: [row, ...st.roommateListings] }));
-        return id;
-      },
-      payRoommateConnection: (listingId) => {
+      payRoommateConnection: async (listingId) => {
         const user = get().currentUser();
         if (!user) return { ok: false, error: "Not signed in." };
         const listing = get().roommateListings.find((l) => l.id === listingId);
@@ -2728,84 +1918,63 @@ export const useFanecto = createWithEqualityFn<FanectoState & FanectoActions>()(
         if (existing?.paid && existing.status !== "declined") {
           return { ok: false, error: "You already have an active request for this post." };
         }
-        const connId = nid("rc");
-        const payId = nid("pay");
-        const connection = {
-          id: connId,
-          listingId,
-          seekerId: user.id,
-          creatorId: listing.creatorId,
-          fee: ROOMMATE_CONNECTION_FEE,
-          paid: true,
-          status: "pending" as const,
-          chatUnlocked: true,
-          createdAt: now(),
-        };
-        const payment = {
-          id: payId,
-          kind: "roommate" as const,
-          connectionId: connId,
-          payerId: user.id,
-          amount: ROOMMATE_CONNECTION_FEE,
-          status: "captured" as const,
-          createdAt: now(),
-          reference: `FCT-RM-${Math.floor(10000 + Math.random() * 89999)}`,
-        };
-        const conv: Conversation = {
-          id: nid("cv"),
-          context: "roommate",
-          title: listing.title,
-          participantIds: [user.id, listing.creatorId],
-          roommateListingId: listingId,
-          circumventionWarnings: 0,
-          restricted: false,
-          updatedAt: now(),
-        };
-        set((st) => ({
-          roommateConnections: [connection, ...st.roommateConnections],
-          payments: [payment, ...st.payments],
-          conversations: [conv, ...st.conversations],
-          notifications: [
-            {
-              id: nid("n"),
-              recipientId: listing.creatorId,
-              type: "roommate",
-              title: "New roommate connection request",
-              body: `${user.displayName} paid to connect about "${listing.title}".`,
-              href: "/messages",
-              read: false,
-              createdAt: now(),
-            },
-            ...st.notifications,
-          ],
-        }));
-        return { ok: true };
+        try {
+          // The ₦3,000 fee is charged server-side by the connect endpoint.
+          const dto = await svcRoommates.connectToListing(listingId);
+          const connection = svcRoommates.toRoommateConnection(dto);
+          set((st) => ({
+            roommateConnections: mergeServerRows(st.roommateConnections, [connection]),
+          }));
+          void get()
+            .loadConnections({ force: true })
+            .then(() => get().loadPayments({ force: true }))
+            .then(() => get().loadConversations({ force: true }));
+          return { ok: true };
+        } catch (err) {
+          return { ok: false, error: apiErrorText(err, "Could not connect to this listing.") };
+        }
       },
-      updateRoommateListing: (id, patch) => {
-        set((st) => ({
-          roommateListings: st.roommateListings.map((l) => (l.id === id ? { ...l, ...patch } : l)),
-        }));
+      // The backend has no roommate-listing update endpoint (roommates.update is
+      // not_agreed).
+      updateRoommateListing: async (_id, _patch) => {
+        return { ok: false, error: "Updating a roommate listing is not supported by the backend yet." };
       },
-      setRoommateListingStatus: (id, status) => {
-        set((st) => ({
-          roommateListings: st.roommateListings.map((l) => (l.id === id ? { ...l, status } : l)),
-        }));
+      // The backend has no roommate-listing status endpoint (roommates.setStatus is
+      // not_agreed).
+      setRoommateListingStatus: async (_id, _status) => {
+        return { ok: false, error: "Changing a roommate listing status is not supported by the backend yet." };
       },
-      acceptRoommateConnection: (connectionId) => {
-        set((st) => ({
-          roommateConnections: st.roommateConnections.map((c) =>
-            c.id === connectionId ? { ...c, status: "accepted" as const, chatUnlocked: true } : c,
-          ),
-        }));
+      acceptRoommateConnection: async (connectionId) => {
+        try {
+          const dto = await svcRoommates.decideConnection(connectionId, true);
+          const connection = svcRoommates.toRoommateConnection(dto);
+          set((st) => ({
+            roommateConnections: st.roommateConnections.map((c) =>
+              c.id === connectionId ? { ...c, ...connection } : c,
+            ),
+          }));
+          void get()
+            .loadConnections({ force: true })
+            .then(() => get().loadConversations({ force: true }));
+          return { ok: true };
+        } catch (err) {
+          return { ok: false, error: apiErrorText(err, "Could not accept the request.") };
+        }
       },
-      declineRoommateConnection: (connectionId) => {
-        set((st) => ({
-          roommateConnections: st.roommateConnections.map((c) =>
-            c.id === connectionId
-              ? { ...c, status: "declined" as const, chatUnlocked: false }
-              : c,
-          ),
-        }));
+      declineRoommateConnection: async (connectionId) => {
+        try {
+          const dto = await svcRoommates.decideConnection(connectionId, false);
+          const connection = svcRoommates.toRoommateConnection(dto);
+          set((st) => ({
+            roommateConnections: st.roommateConnections.map((c) =>
+              c.id === connectionId ? { ...c, ...connection } : c,
+            ),
+          }));
+          void get().loadConnections({ force: true });
+          return { ok: true };
+        } catch (err) {
+          return { ok: false, error: apiErrorText(err, "Could not decline the request.") };
+        }
       },
 
       resetDemo: () => set({ ...seed(), sessionUserId: get().sessionUserId }),
@@ -2813,40 +1982,19 @@ export const useFanecto = createWithEqualityFn<FanectoState & FanectoActions>()(
     {
       name: "fanecto-demo-v3",
       skipHydration: true,
+      // v2 — server-backed collections are no longer persisted. Only client-only
+      // state (session, saved ids, dismissed prompts, listing draft) survives a
+      // reload; everything else is refetched from the backend by the loaders.
+      version: 2,
+      migrate: () => ({
+        sessionUserId: null,
+        savedIds: [],
+        dismissedPrompts: [],
+        listingDraft: null,
+      }),
       partialize: (s) => ({
         sessionUserId: s.sessionUserId,
-        accountCredentials: s.accountCredentials,
         savedIds: s.savedIds,
-        users: s.users,
-        properties: s.properties,
-        inspections: s.inspections,
-        payments: s.payments,
-        supportTickets: s.supportTickets,
-        payoutAccounts: s.payoutAccounts.map((a) => ({
-          ...a,
-          // Demo only — avoid persisting full NUBAN in localStorage when possible
-          accountNumber:
-            a.accountNumber.length > 4
-              ? `${"*".repeat(a.accountNumber.length - 4)}${a.accountNumber.slice(-4)}`
-              : a.accountNumber,
-        })),
-        payoutConsents: s.payoutConsents,
-        inspectionQuotes: s.inspectionQuotes,
-        inspectionRefunds: s.inspectionRefunds,
-        payouts: s.payouts,
-        roommateListings: s.roommateListings,
-        roommateConnections: s.roommateConnections,
-        agreements: s.agreements,
-        authorizations: s.authorizations,
-        conversations: s.conversations,
-        messages: s.messages,
-        reviews: s.reviews,
-        reviewPrompts: s.reviewPrompts,
-        notifications: s.notifications,
-        reports: s.reports,
-        suspensions: s.suspensions,
-        auditLogs: s.auditLogs,
-        verifications: s.verifications,
         dismissedPrompts: s.dismissedPrompts,
         listingDraft: s.listingDraft,
       }),

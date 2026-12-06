@@ -16,6 +16,7 @@ import { formatFeeRange, validateFeeRange } from "@/lib/fanecto/inspector-onboar
 export function ProfilePanel() {
   const user = useCurrentFanectoUser();
   const updateCurrentUser = useFanecto((s) => s.updateCurrentUser);
+  const uploadAvatar = useFanecto((s) => s.uploadAvatar);
 
   const [editing, setEditing] = useState(false);
   const [firstName, setFirstName] = useState("");
@@ -55,12 +56,12 @@ export function ProfilePanel() {
     setEditing(false);
   }
 
-  function saveEdit() {
+  async function saveEdit() {
     if (!firstName.trim() || !lastName.trim()) {
       toast.error("First and last name are required");
       return;
     }
-    updateCurrentUser({
+    const res = await updateCurrentUser({
       firstName: firstName.trim(),
       lastName: lastName.trim(),
       bio: bio.trim(),
@@ -69,8 +70,18 @@ export function ProfilePanel() {
       area: area.trim(),
       city: city.trim(),
     });
+    if (!res.ok) {
+      toast.error(res.error ?? "Could not save your profile.");
+      return;
+    }
     setEditing(false);
-    toast.success("Profile updated (demo)");
+    if (res.unsupported?.length) {
+      toast.message(
+        `Name saved. Not saved to the server (no backend field yet): ${res.unsupported.join(", ")}`,
+      );
+    } else {
+      toast.success("Profile updated");
+    }
   }
 
   return (
@@ -132,9 +143,19 @@ export function ProfilePanel() {
                   size,
                   size,
                 );
-                updateCurrentUser({ avatar: canvas.toDataURL("image/jpeg", 0.85) });
                 URL.revokeObjectURL(objectUrl);
-                toast.success("Profile photo updated");
+                // Real upload: presign → PUT bytes → avatar_object_key on the
+                // profile. The server's returned avatar_url is what renders.
+                canvas.toBlob(async (blob) => {
+                  if (!blob) {
+                    toast.error("Could not read that image");
+                    return;
+                  }
+                  const resized = new File([blob], "avatar.jpg", { type: "image/jpeg" });
+                  const res = await uploadAvatar(resized);
+                  if (res.ok) toast.success("Profile photo updated");
+                  else toast.error(res.error ?? "Photo upload failed.");
+                }, "image/jpeg", 0.85);
               };
               img.onerror = () => {
                 URL.revokeObjectURL(objectUrl);
@@ -252,8 +273,8 @@ export function ProfilePanel() {
       ) : null}
 
       <p className="text-xs leading-relaxed text-muted-foreground">
-        Verification status reflects mock data. Fanecto Verified is awarded separately by Fanecto and does not prove
-        legal ownership of a property. For password and notification preferences, use Settings.
+        Verification status comes from Fanecto operations review. Fanecto Verified is awarded separately by Fanecto and
+        does not prove legal ownership of a property. For password and notification preferences, use Settings.
       </p>
     </div>
   );

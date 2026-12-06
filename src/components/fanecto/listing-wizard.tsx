@@ -36,6 +36,8 @@ export function ListingWizard({ mode }: { mode: "landlord" | "agent" }) {
   const [city, setCity] = useState("Lagos");
   const [area, setArea] = useState("Yaba");
   const [addressHint, setAddressHint] = useState("");
+  const [latitude, setLatitude] = useState("");
+  const [longitude, setLongitude] = useState("");
   const [annualRent, setAnnualRent] = useState("800000");
   const [estateCharge, setEstateCharge] = useState("0");
   const [totalUnits, setTotalUnits] = useState("1");
@@ -72,6 +74,8 @@ export function ListingWizard({ mode }: { mode: "landlord" | "agent" }) {
     area,
     state: city === "Abuja" ? "FCT" : city,
     addressHint: addressHint || area,
+    latitude: latitude ? Number(latitude) : undefined,
+    longitude: longitude ? Number(longitude) : undefined,
     annualRent: Number(annualRent) || 0,
     serviceCharge: Number(estateCharge) || undefined,
     totalUnits: total,
@@ -142,9 +146,20 @@ export function ListingWizard({ mode }: { mode: "landlord" | "agent" }) {
               <Input className="mt-1.5" value={area} onChange={(e) => setArea(e.target.value)} />
             </div>
             <div>
-              <Label>Location hint (no precise private address required)</Label>
+              <Label>Location hint</Label>
               <Input className="mt-1.5" value={addressHint} onChange={(e) => setAddressHint(e.target.value)} placeholder="Near campus gate / estate name" />
             </div>
+            <div className="grid gap-3 sm:grid-cols-2">
+              <div>
+                <Label>Latitude (public pin)</Label>
+                <Input className="mt-1.5" inputMode="decimal" value={latitude} onChange={(e) => setLatitude(e.target.value)} placeholder="6.5145" />
+              </div>
+              <div>
+                <Label>Longitude (public pin)</Label>
+                <Input className="mt-1.5" inputMode="decimal" value={longitude} onChange={(e) => setLongitude(e.target.value)} placeholder="3.3865" />
+              </div>
+            </div>
+            <p className="text-xs text-muted-foreground">The exact pin is public on the listing. Students and inspectors use it for location and transport quotes.</p>
           </>
         )}
 
@@ -285,12 +300,12 @@ export function ListingWizard({ mode }: { mode: "landlord" | "agent" }) {
         ) : (
           <Button
             type="button"
-            onClick={() => {
+            onClick={async () => {
               if (images.length < 4) {
                 toast.error("At least 4 photos are required.");
                 return;
               }
-              const res = publishListing(payload as Omit<Property, "id" | "createdAt" | "savedCount" | "status" | "inspected">);
+              const res = await publishListing(payload as Omit<Property, "id" | "createdAt" | "savedCount" | "status" | "inspected">);
               if (!res.ok) toast.error(res.error);
               else {
                 toast.success("Listing published to the marketplace.");

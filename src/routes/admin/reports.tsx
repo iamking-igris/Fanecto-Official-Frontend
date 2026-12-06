@@ -1,4 +1,5 @@
 import { createFileRoute } from "@tanstack/react-router";
+import { toast } from "sonner";
 import { EmptyState } from "@/components/fanecto/empty-state";
 import { PageHeader } from "@/components/fanecto/page-header";
 import { RoleGate } from "@/components/layout/role-gate";
@@ -36,10 +37,25 @@ function View() {
               <p className="mt-1 text-ops-foreground/70">{r.reason}</p>
               {r.status === "open" || r.status === "reviewing" ? (
                 <div className="mt-3 flex flex-wrap gap-2">
-                  <Button size="sm" onClick={() => adminResolveReport(r.id, "Resolved in demo", "resolved")}>
+                  <Button
+                    size="sm"
+                    onClick={async () => {
+                      const res = await adminResolveReport(r.id, "Resolved", "resolved");
+                      if (!res.ok) toast.error(res.error ?? "Could not resolve.");
+                      else toast.success("Report resolved.");
+                    }}
+                  >
                     Resolve
                   </Button>
-                  <Button size="sm" variant="outline" onClick={() => adminResolveReport(r.id, "Dismissed", "dismissed")}>
+                  <Button
+                    size="sm"
+                    variant="outline"
+                    onClick={async () => {
+                      const res = await adminResolveReport(r.id, "Dismissed", "dismissed");
+                      if (!res.ok) toast.error(res.error ?? "Could not dismiss.");
+                      else toast.success("Report dismissed.");
+                    }}
+                  >
                     Dismiss
                   </Button>
                 </div>

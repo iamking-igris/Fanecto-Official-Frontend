@@ -23,12 +23,12 @@ function SavedPage() {
       <PageHeader
         kicker="Shortlist"
         title="Saved homes"
-        description="Hearts live on this device in the demo. Open a listing when you are ready to inspect."
+        description="Hearts are saved on this device for now. Open a listing when you are ready to inspect."
       />
       {saved.length === 0 ? (
         <EmptyState
           title="Nothing saved yet."
-          body="Tap the heart on a listing to keep it here. Saved homes stay on this device in the demo."
+          body="Tap the heart on a listing to keep it here. Saved homes stay on this device until the backend is connected."
           action={
             <Button asChild>
               <Link to="/properties">Browse homes</Link>

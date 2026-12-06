@@ -1,7 +1,6 @@
 import { Link, useRouterState } from "@tanstack/react-router";
 import { Menu } from "lucide-react";
 import { Logo } from "@/components/fanecto/logo";
-import { DemoSwitcher } from "@/components/layout/demo-switcher";
 import { Button } from "@/components/ui/button";
 import { Sheet, SheetContent, SheetHeader, SheetTitle, SheetTrigger } from "@/components/ui/sheet";
 import { ROLE_HOME } from "@/lib/fanecto/constants";
@@ -46,9 +45,6 @@ export function PublicShell({ children }: { children: React.ReactNode }) {
             ))}
           </nav>
           <div className="flex items-center gap-2">
-            <div className="hidden sm:block">
-              <DemoSwitcher compact />
-            </div>
             {user ? (
               <Button asChild size="sm" className="hidden sm:inline-flex">
                 <Link to={ROLE_HOME[user.role]}>Dashboard</Link>
@@ -74,7 +70,6 @@ export function PublicShell({ children }: { children: React.ReactNode }) {
                       {l.label}
                     </Link>
                   ))}
-                  <DemoSwitcher />
                   {user ? (
                     <Button asChild>
                       <Link to={ROLE_HOME[user.role]}>Dashboard</Link>

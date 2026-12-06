@@ -19,7 +19,7 @@ export function RoleGate({
         <div className="mx-auto max-w-lg px-4 py-20">
           <h1 className="font-display text-3xl">Sign in to continue</h1>
           <p className="mt-2 text-sm text-muted-foreground">
-            This area is role-specific. Use the demo switcher or open the sign-in page to try a persona.
+            This area is for a specific role. Sign in with your Fanecto account to open it.
           </p>
           <Button asChild className="mt-6">
             <Link to="/login">Sign in</Link>
@@ -33,7 +33,8 @@ export function RoleGate({
       <AppShell role={user.role}>
         <h1 className="font-display text-3xl">This page isn’t for this role</h1>
         <p className="mt-2 text-sm text-muted-foreground">
-          You’re signed in as {user.displayName}. Switch persona from the header to open another workspace.
+          You’re signed in as {user.displayName}, whose account doesn’t have access to this
+          workspace.
         </p>
       </AppShell>
     );

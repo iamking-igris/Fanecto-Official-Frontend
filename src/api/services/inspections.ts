@@ -1,0 +1,276 @@
+/**
+ * Inspections service — the ONLY module that talks to `/api/v1/inspections/*`.
+ *
+ * Contract: `src/api/contracts.ts` (request/list/get/quote.create/respond/pay,
+ * accept/decline, suggestTime, access.*, complete, report.get are `agreed`;
+ * quote.withdraw / schedule / start / cancel / rate / refund.start /
+ * availability.* are NOT — see notes there) and
+ * `docs/integration/INTEGRATION_AUDIT.md`.
+ *
+ * Lifecycle (backend-authoritative):
+ *   request → quote(awaiting_student) → respond(accept|decline)
+ *   → pay → awaiting_property_authorization → access(approve|decline|suggest_time)
+ *   → confirmed → report submit (GET/POST /{id}/report) → report_ready
+ */
+
+import { api } from "../client.ts";
+import type {
+  Inspection,
+  InspectionPayoutStatus,
+  InspectionQuote,
+  InspectionQuoteStatus,
+  InspectionReport,
+  InspectionReportStatus,
+  InspectionStatus,
+  PropertyAuthorizationStatus,
+  RefundStatus,
+} from "@/lib/fanecto/types";
+
+// --- Backend DTOs (verified against app/api/v1/endpoints/inspections.py) ---
+
+export interface QuoteDto {
+  id: string;
+  inspection_id: string;
+  inspection_fee: number;
+  transport_fee: number;
+  other_fee: number;
+  total_payable: number;
+  fanecto_share: number;
+  inspector_share: number;
+  scheduled_at: string;
+  status: string;
+  note: string | null;
+  version: number;
+  created_at: string;
+}
+
+export interface InspectionDto {
+  id: string;
+  property_id: string;
+  seeker_id: string;
+  inspector_id: string;
+  status: string;
+  fee_total: number;
+  scheduled_at: string | null;
+  chat_unlocked: boolean;
+  property_authorization_status: string;
+  report_status: string;
+  payout_status: string;
+  paid_at: string | null;
+  created_at: string;
+  refund_status?: string | null;
+  conversation_id?: string | null;
+  latest_quote?: QuoteDto | null;
+}
+
+export interface ReportResponseDto {
+  report_id: string;
+  inspection_id: string;
+  body: InspectionReport;
+  submitted_at: string;
+  status: string;
+}
+
+export interface QuotePayResponseDto {
+  payment_id: string;
+  status: string;
+  amount: number;
+  provider: string | null;
+  note?: string;
+}
+
+// --- Mapping ---------------------------------------------------------------
+
+const INSPECTION_STATUSES: readonly string[] = [
+  "requested",
+  "payment_pending",
+  "paid",
+  "awaiting_confirmation",
+  "awaiting_property_authorization",
+  "confirmed",
+  "scheduled",
+  "in_progress",
+  "completed",
+  "report_ready",
+  "settlement_pending",
+  "settled",
+  "declined",
+  "access_declined",
+  "cancelled",
+  "no_show",
+  "disputed",
+];
+
+const QUOTE_STATUSES: readonly string[] = [
+  "draft",
+  "awaiting_student",
+  "accepted",
+  "declined",
+  "superseded",
+  "payment_pending",
+  "paid",
+  "cancelled",
+];
+
+function asEnum<T extends string>(value: string, known: readonly string[], fallback: T): T {
+  return (known.includes(value) ? value : fallback) as T;
+}
+
+/**
+ * Backend `QuotePublic` → frontend `InspectionQuote`.
+ * `propertyId`/`inspectorId`/`studentId` are not on the quote payload; pass the
+ * parent inspection when available so the UI can route without inventing ids.
+ */
+export function toQuote(dto: QuoteDto, inspection?: InspectionDto): InspectionQuote {
+  return {
+    id: dto.id,
+    inspectionId: dto.inspection_id,
+    propertyId: inspection?.property_id ?? "",
+    inspectorId: inspection?.inspector_id ?? "",
+    studentId: inspection?.seeker_id ?? "",
+    scheduledAt: dto.scheduled_at,
+    inspectionFee: dto.inspection_fee,
+    transportFee: dto.transport_fee,
+    otherFee: dto.other_fee,
+    totalPayable: dto.total_payable,
+    fanectoShare: dto.fanecto_share,
+    inspectorShare: dto.inspector_share,
+    note: dto.note ?? undefined,
+    status: asEnum<InspectionQuoteStatus>(dto.status, QUOTE_STATUSES, "awaiting_student"),
+    version: dto.version,
+    createdAt: dto.created_at,
+  };
+}
+
+/** Backend `InspectionPublic` → frontend `Inspection` (report fetched separately). */
+export function toInspection(dto: InspectionDto): Inspection {
+  return {
+    id: dto.id,
+    propertyId: dto.property_id,
+    seekerId: dto.seeker_id,
+    inspectorId: dto.inspector_id,
+    fee: dto.fee_total,
+    status: asEnum<InspectionStatus>(dto.status, INSPECTION_STATUSES, "requested"),
+    scheduledAt: dto.scheduled_at ?? undefined,
+    paidAt: dto.paid_at ?? undefined,
+    chatUnlocked: dto.chat_unlocked,
+    reportStatus: asEnum<InspectionReportStatus>(
+      dto.report_status,
+      ["not_submitted", "draft", "ready"],
+      "not_submitted",
+    ),
+    payoutStatus: asEnum<InspectionPayoutStatus>(
+      dto.payout_status,
+      ["not_applicable", "pending", "eligible", "processing", "paid", "failed", "on_hold"],
+      "not_applicable",
+    ),
+    propertyAuthorizationStatus: asEnum<PropertyAuthorizationStatus>(
+      dto.property_authorization_status,
+      ["not_required", "pending", "approved", "declined", "reschedule_suggested"],
+      "not_required",
+    ),
+    refundStatus: dto.refund_status
+      ? asEnum<RefundStatus>(
+          dto.refund_status,
+          ["not_applicable", "eligible", "initiated", "processing", "refunded", "failed", "under_review"],
+          "not_applicable",
+        )
+      : undefined,
+    createdAt: dto.created_at,
+  };
+}
+
+/** GET /{id}/report body → frontend InspectionReport (submitted = ready, not draft). */
+export function toReport(dto: ReportResponseDto): InspectionReport {
+  return {
+    ...dto.body,
+    completedAt: dto.submitted_at,
+    isDraft: false,
+  };
+}
+
+// --- Operations ------------------------------------------------------------
+
+/** POST /api/v1/inspections/requests — seeker requests an inspection. */
+export function requestInspection(input: {
+  property_id: string;
+  inspector_id: string;
+}): Promise<InspectionDto> {
+  return api.post<InspectionDto>("/api/v1/inspections/requests", input);
+}
+
+/** GET /api/v1/inspections/mine — role-scoped list for the caller (auth). */
+export function listMyInspections(): Promise<InspectionDto[]> {
+  return api.get<InspectionDto[]>("/api/v1/inspections/mine");
+}
+
+/** GET /api/v1/inspections/{id} — single inspection (viewer-scoped). */
+export function getInspection(id: string): Promise<InspectionDto> {
+  return api.get<InspectionDto>(`/api/v1/inspections/${encodeURIComponent(id)}`);
+}
+
+/** POST /api/v1/inspections/quotes — inspector quotes an inspection. */
+export function createQuote(input: {
+  inspection_id: string;
+  scheduled_at: string;
+  inspection_fee: number;
+  transport_fee?: number;
+  other_fee?: number;
+  other_label?: string;
+  note?: string;
+}): Promise<QuoteDto> {
+  return api.post<QuoteDto>("/api/v1/inspections/quotes", input);
+}
+
+/** POST /api/v1/inspections/quotes/{id}/respond — seeker accepts/declines. */
+export function respondQuote(
+  quoteId: string,
+  action: "accept" | "decline",
+): Promise<QuoteDto> {
+  return api.post<QuoteDto>(
+    `/api/v1/inspections/quotes/${encodeURIComponent(quoteId)}/respond`,
+    { action },
+  );
+}
+
+/**
+ * POST /api/v1/inspections/quotes/{id}/pay — server-side capture.
+ * The backend records a mock capture while PAYMENT_PROVIDER is unset and says
+ * so in `note`; this function never fabricates a success of its own.
+ */
+export function payQuote(quoteId: string, idempotencyKey?: string): Promise<QuotePayResponseDto> {
+  return api.post<QuotePayResponseDto>(
+    `/api/v1/inspections/quotes/${encodeURIComponent(quoteId)}/pay`,
+    undefined,
+    { query: idempotencyKey ? { idempotency_key: idempotencyKey } : undefined },
+  );
+}
+
+/** POST /api/v1/inspections/{id}/access — landlord/agent decision. */
+export function decideAccess(
+  inspectionId: string,
+  input: { decision: "approve" | "decline" | "suggest_time"; note?: string; suggested_scheduled_at?: string },
+): Promise<InspectionDto> {
+  return api.post<InspectionDto>(
+    `/api/v1/inspections/${encodeURIComponent(inspectionId)}/access`,
+    input,
+  );
+}
+
+/** GET /api/v1/inspections/{id}/report — 404 until a report exists. */
+export function getReport(inspectionId: string): Promise<ReportResponseDto> {
+  return api.get<ReportResponseDto>(
+    `/api/v1/inspections/${encodeURIComponent(inspectionId)}/report`,
+  );
+}
+
+/** POST /api/v1/inspections/{id}/report — submit; completes the inspection. */
+export function submitReport(
+  inspectionId: string,
+  body: InspectionReport,
+): Promise<{ report_id: string; inspection_id: string; status: string }> {
+  return api.post<{ report_id: string; inspection_id: string; status: string }>(
+    `/api/v1/inspections/${encodeURIComponent(inspectionId)}/report`,
+    { body },
+  );
+}

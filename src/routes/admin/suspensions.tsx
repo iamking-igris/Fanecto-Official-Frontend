@@ -26,7 +26,7 @@ function View() {
         description="Restricted accounts cannot publish, inspect or receive new payouts until lifted."
       />
       {suspensions.length === 0 ? (
-        <EmptyState title="No suspensions in this demo yet." body="Suspend a user from the Users queue to record one." />
+        <EmptyState title="No suspensions yet." body="Suspend a user from the Users queue to record one." />
       ) : (
         <ul className="space-y-3">
           {suspensions.map((s) => (

@@ -57,13 +57,13 @@ function Form() {
     });
   }
 
-  function publish() {
+  async function publish() {
     if (!user) return;
     if (!title.trim()) {
       toast.error("Add a post title");
       return;
     }
-    const id = createRoommateListing({
+    const res = await createRoommateListing({
       displayName: user.displayName,
       title: title.trim(),
       school,
@@ -89,8 +89,18 @@ function Form() {
       level,
       avatarUrl: user.avatar,
     });
-    toast.success("Listing published — free");
-    void navigate({ to: "/roommates/$id", params: { id } });
+    if (!res.ok) {
+      toast.error(res.error ?? "Could not publish the listing.");
+      return;
+    }
+    if (res.unsupported?.length) {
+      toast.message(
+        `Listing published. Not saved to the server (no backend field yet): ${res.unsupported.join(", ")}`,
+      );
+    } else {
+      toast.success("Listing published — free");
+    }
+    void navigate({ to: "/roommates/$id", params: { id: res.id! } });
   }
 
   if (preview) {

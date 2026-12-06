@@ -86,18 +86,21 @@ function AvailabilityCenter() {
   const isBlankSetup =
     configuredDays === 0 && cfg.serviceAreas.length === 0 && cfg.status !== "open";
 
-  function persistWeek(dayKey: DayKey, nextDay: typeof day) {
+  async function persistWeek(dayKey: DayKey, nextDay: typeof day) {
     setSaving(true);
-    const res = saveInspectorAvailability({
-      week: { ...cfg.week, [dayKey]: nextDay },
-      serviceAreas: cfg.serviceAreas,
-      status: cfg.status === "not_configured" && (nextDay.mode === "available" || cfg.serviceAreas.length)
-        ? "paused"
-        : cfg.status,
-    });
-    setSaving(false);
-    if (!res.ok) toast.error(res.error ?? "Could not save");
-    else toast.success("Schedule updated");
+    try {
+      const res = await saveInspectorAvailability({
+        week: { ...cfg.week, [dayKey]: nextDay },
+        serviceAreas: cfg.serviceAreas,
+        status: cfg.status === "not_configured" && (nextDay.mode === "available" || cfg.serviceAreas.length)
+          ? "paused"
+          : cfg.status,
+      });
+      if (!res.ok) toast.error(res.error ?? "Could not save");
+      else toast.success("Schedule updated");
+    } finally {
+      setSaving(false);
+    }
   }
 
   function openSlotEditor(d: DayKey, editing?: AvailabilityTimeSlot) {
@@ -153,7 +156,7 @@ function AvailabilityCenter() {
     }
   }
 
-  function addArea() {
+  async function addArea() {
     const name = normalizeAreaName(areaInput);
     if (!name) {
       toast.error("Enter an area name");
@@ -163,7 +166,7 @@ function AvailabilityCenter() {
       toast.error("That area is already on your list");
       return;
     }
-    const res = saveInspectorAvailability({
+    const res = await saveInspectorAvailability({
       serviceAreas: [...cfg.serviceAreas, name],
       week: cfg.week,
       status: cfg.status === "not_configured" ? "paused" : cfg.status,
@@ -175,8 +178,8 @@ function AvailabilityCenter() {
     }
   }
 
-  function removeArea(name: string) {
-    const res = saveInspectorAvailability({
+  async function removeArea(name: string) {
+    const res = await saveInspectorAvailability({
       serviceAreas: cfg.serviceAreas.filter((a) => a !== name),
       week: cfg.week,
       status: cfg.status,
@@ -185,9 +188,9 @@ function AvailabilityCenter() {
     else toast.success("Service area removed");
   }
 
-  function toggleOpen(next: boolean) {
+  async function toggleOpen(next: boolean) {
     if (next) {
-      const res = setInspectorAvailabilityStatus("open");
+      const res = await setInspectorAvailabilityStatus("open");
       if (!res.ok) {
         toast.error(res.error ?? "Finish setup first");
         document.getElementById("schedule-section")?.scrollIntoView({ behavior: "smooth" });
@@ -195,13 +198,13 @@ function AvailabilityCenter() {
       }
       toast.success("You're open for new inspection requests");
     } else {
-      const res = setInspectorAvailabilityStatus("paused");
+      const res = await setInspectorAvailabilityStatus("paused");
       if (!res.ok) toast.error(res.error ?? "Could not update");
       else toast.message("Availability paused — your schedule is saved");
     }
   }
 
-  function copyToDays() {
+  async function copyToDays() {
     if (!copyTargets.length) {
       toast.error("Choose at least one day");
       return;
@@ -219,7 +222,7 @@ function AvailabilityCenter() {
         slots: source.slots.map((s) => ({ ...s, id: nid() })),
       };
     }
-    const res = saveInspectorAvailability({ week, serviceAreas: cfg.serviceAreas, status: cfg.status });
+    const res = await saveInspectorAvailability({ week, serviceAreas: cfg.serviceAreas, status: cfg.status });
     if (!res.ok) toast.error(res.error ?? "Could not copy");
     else {
       toast.success("Hours copied");
@@ -499,7 +502,7 @@ function AvailabilityCenter() {
         <p className="mt-1 text-muted-foreground">
           {user.inspectionFee != null ? formatNaira(user.inspectionFee) + " is listed on older profiles as a single guidance fee." : "No single fixed fee is required — set an optional public range on your profile, then quote each job in chat."} Final amounts are agreed in chat and
           confirmed on a payment request. After a completed report, Fanecto retains 20% and you receive 80% of the
-          agreed total (demo split).
+          agreed total.
         </p>
       </section>
 

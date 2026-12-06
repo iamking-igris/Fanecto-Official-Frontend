@@ -113,9 +113,9 @@ function View() {
                   <div className="flex flex-wrap gap-2">
                     <Button
                       size="sm"
-                      onClick={() => {
-                        const r = approve(i.id);
-                        if (r && "ok" in r && !r.ok) toast.error(r.error);
+                      onClick={async () => {
+                        const r = await approve(i.id);
+                        if (!r.ok) toast.error(r.error ?? "Could not approve access");
                         else toast.success("Access approved — inspection confirmed");
                       }}
                     >
@@ -202,10 +202,11 @@ function View() {
             </Button>
             <Button
               variant="destructive"
-              onClick={() => {
+              onClick={async () => {
                 if (declineId) {
-                  decline(declineId);
-                  toast.success("Access declined");
+                  const r = await decline(declineId);
+                  if (!r.ok) toast.error(r.error ?? "Could not decline access");
+                  else toast.success("Access declined");
                   setDeclineId(null);
                 }
               }}

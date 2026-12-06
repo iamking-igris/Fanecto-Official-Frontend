@@ -15,7 +15,8 @@ function ForgotPage() {
       <h1 className="mt-8 font-display text-3xl">Reset password</h1>
       {sent ? (
         <p className="mt-3 text-sm text-muted-foreground">
-          If this were connected to email, a reset link would be on its way. This demo does not send mail.
+          Password reset is not supported by the backend yet — no reset endpoint exists, so no mail was
+          sent. Contact Fanecto support to change your password.
         </p>
       ) : (
         <form

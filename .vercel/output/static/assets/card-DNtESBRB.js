@@ -1,0 +1,1 @@
+import{H as e,g as t,t as n}from"./utils-O1CpwRRK.js";e();var r=t();function i({className:e,...t}){return(0,r.jsx)(`div`,{className:n(`rounded-2xl bg-card text-card-foreground shadow-[var(--shadow-border)]`,e),...t})}export{i as t};

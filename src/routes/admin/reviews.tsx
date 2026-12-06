@@ -1,4 +1,5 @@
 import { createFileRoute } from "@tanstack/react-router";
+import { toast } from "sonner";
 import { PageHeader } from "@/components/fanecto/page-header";
 import { Stars } from "@/components/fanecto/stars";
 import { RoleGate } from "@/components/layout/role-gate";
@@ -36,7 +37,16 @@ function View() {
             </div>
             <p className="mt-2 text-sm">{r.text}</p>
             {r.status === "visible" ? (
-              <Button size="sm" variant="outline" className="mt-3" onClick={() => adminHideReview(r.id)}>
+              <Button
+                size="sm"
+                variant="outline"
+                className="mt-3"
+                onClick={async () => {
+                  const res = await adminHideReview(r.id);
+                  if (!res.ok) toast.error(res.error ?? "Could not hide the review.");
+                  else toast.success("Review hidden.");
+                }}
+              >
                 Hide
               </Button>
             ) : null}

@@ -3,6 +3,7 @@ import { useState } from "react";
 import { Link } from "@tanstack/react-router";
 import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
+import { PaymentPendingNotice, isPaymentIntegrationReady } from "@/components/fanecto/payment-pending";
 import { formatDateTime, formatNaira } from "@/lib/fanecto/format";
 import { useCurrentFanectoUser, useFanecto } from "@/lib/fanecto/store";
 import type { InspectionQuote } from "@/lib/fanecto/types";
@@ -29,9 +30,6 @@ function pillFor(
   }
   if (quote.status === "declined") {
     return { label: "Declined", className: "bg-secondary text-muted-foreground" };
-  }
-  if (quote.status === "changes_requested") {
-    return { label: "Changes requested", className: "bg-amber-50 text-amber-900" };
   }
   if (quote.status === "superseded") {
     return { label: "Replaced", className: "bg-secondary text-muted-foreground" };
@@ -61,12 +59,12 @@ export function InspectionQuoteCard({
     quote ? s.inspections.find((i) => i.id === quote.inspectionId) : undefined,
   );
   const respondInspectionQuote = useFanecto((s) => s.respondInspectionQuote);
-  const requestQuoteChanges = useFanecto((s) => s.requestQuoteChanges);
-  const withdrawQuote = useFanecto((s) => s.withdrawQuote);
   const payInspectionQuote = useFanecto((s) => s.payInspectionQuote);
+  const withdrawQuote = useFanecto((s) => s.withdrawQuote);
   const [splitOpen, setSplitOpen] = useState(Boolean(user?.role === "inspector"));
   const [busy, setBusy] = useState(false);
-  const [simFail, setSimFail] = useState(false);
+  // No genuine payment integration yet — pay controls stay disabled (D10).
+  const paymentReady = isPaymentIntegrationReady();
 
   if (!quote) {
     return (
@@ -89,11 +87,14 @@ export function InspectionQuoteCard({
   const pill = pillFor(quote, inspection?.propertyAuthorizationStatus);
   const showActions = !preview && latest && !muted;
 
-  async function run(fn: () => { ok: boolean; error?: string }, okMsg?: string) {
+  async function run(
+    fn: () => { ok: boolean; error?: string } | Promise<{ ok: boolean; error?: string }>,
+    okMsg?: string,
+  ) {
     if (busy) return;
     setBusy(true);
     try {
-      const r = fn();
+      const r = await fn();
       if (!r.ok) toast.error(r.error ?? "Something went wrong");
       else if (okMsg) toast.success(okMsg);
     } finally {
@@ -220,11 +221,6 @@ export function InspectionQuoteCard({
       {quote.note ? (
         <p className="line-clamp-2 text-xs text-muted-foreground">{quote.note}</p>
       ) : null}
-      {quote.status === "changes_requested" && quote.changeRequestNote ? (
-        <p className="rounded-lg bg-amber-50 px-2 py-1.5 text-xs text-amber-950">
-          Requested changes: {quote.changeRequestNote}
-        </p>
-      ) : null}
 
       {quote.status === "awaiting_student" && isStudent ? (
         <p className="text-xs text-muted-foreground">
@@ -237,7 +233,7 @@ export function InspectionQuoteCard({
       ) : null}
       {quote.status === "paid" && inspection?.propertyAuthorizationStatus === "pending" ? (
         <p className="text-xs text-muted-foreground">
-          Payment received (demo). The landlord or agent must approve access before the visit.
+          Payment received. The landlord or agent must approve access before the visit.
           {isInspector ? " You can&apos;t visit yet." : ""}
         </p>
       ) : null}
@@ -248,10 +244,21 @@ export function InspectionQuoteCard({
             className="min-h-11 w-full sm:flex-1"
             disabled={busy}
             onClick={() =>
-              run(() => respondInspectionQuote(quote.id, "accept"), "Quote accepted — complete payment")
+              run(
+                () => respondInspectionQuote(quote.id, "accept"),
+                paymentReady
+                  ? "Quote accepted — complete payment"
+                  : "Quote accepted. Payment is pending backend connection.",
+              )
             }
           >
-            Accept &amp; pay {formatNaira(quote.totalPayable)}
+            {paymentReady ? (
+              <>
+                Accept &amp; pay {formatNaira(quote.totalPayable)}
+              </>
+            ) : (
+              "Accept"
+            )}
           </Button>
           <Button
             variant="outline"
@@ -259,57 +266,39 @@ export function InspectionQuoteCard({
             disabled={busy}
             onClick={() => {
               run(() => respondInspectionQuote(quote.id, "decline"));
-              toast.message("Declined. You can keep negotiating in chat.");
+              toast.message("Declined. No payment was taken.");
             }}
           >
             Decline
-          </Button>
-          <Button
-            variant="ghost"
-            className="min-h-11 w-full text-xs"
-            disabled={busy}
-            onClick={() => {
-              const note = window.prompt(
-                "Tell the inspector what to change. They'll send a new request. (10–300 characters)",
-              );
-              if (note == null) return;
-              run(() => requestQuoteChanges(quote.id, note), "Changes requested");
-            }}
-          >
-            Suggest changes
           </Button>
         </div>
       ) : null}
 
       {showActions && isStudent && quote.status === "accepted" ? (
         <div className="space-y-2">
-          <label className="flex items-center gap-2 text-[11px] text-muted-foreground">
-            <input
-              type="checkbox"
-              className="size-3.5 accent-primary"
-              checked={simFail}
-              onChange={(e) => setSimFail(e.target.checked)}
-            />
-            Demo: simulate a failed payment
-          </label>
           <Button
             className="min-h-11 w-full"
             disabled={busy}
             onClick={() =>
-              run(
-                () => payInspectionQuote(quote.id, { simulateFailure: simFail }),
-                simFail
-                  ? undefined
-                  : "Payment received (demo). Waiting for access approval.",
-              )
+              run(async () => {
+                const r = await payInspectionQuote(quote.id);
+                if (r.ok && r.mock) {
+                  toast.message(
+                    r.note ?? "No payment provider is configured — the server recorded a mock capture.",
+                  );
+                  return { ok: true };
+                }
+                return r;
+              }, "Payment captured")
             }
           >
-            Pay {formatNaira(quote.totalPayable)} (demo)
+            Pay {formatNaira(quote.totalPayable)}
           </Button>
+          {paymentReady ? null : <PaymentPendingNotice compact />}
         </div>
       ) : null}
 
-      {showActions && isInspector && ["awaiting_student", "accepted", "changes_requested"].includes(quote.status) ? (
+      {showActions && isInspector && ["awaiting_student", "accepted"].includes(quote.status) ? (
         <Button
           variant="ghost"
           className="min-h-11 w-full text-xs"

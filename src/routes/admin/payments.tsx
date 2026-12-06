@@ -38,7 +38,7 @@ function View() {
         invert
         kicker="Money"
         title="Payments"
-        description="Mock captures only. Settlement pending means funds are staged — 20/80 on inspections, 5% on rent — not legal escrow."
+        description="Settlement pending means funds are staged — 20/80 on inspections, 5% on rent — not legal escrow."
       />
       <ul className="space-y-2">
         {payments.map((p) => (
@@ -60,7 +60,15 @@ function View() {
             <div className="flex flex-wrap items-center gap-2">
               <PaymentPill status={p.status} />
               {p.status === "settlement_pending" ? (
-                <Button size="sm" variant="outline" onClick={() => settlePayment(p.id)}>
+                <Button
+                  size="sm"
+                  variant="outline"
+                  onClick={async () => {
+                    const res = await settlePayment(p.id);
+                    if (!res.ok) toast.error(res.error);
+                    else toast.success("Marked settled");
+                  }}
+                >
                   Mark settled
                 </Button>
               ) : null}
@@ -73,7 +81,8 @@ function View() {
         <div>
           <h2 className="font-display text-lg font-medium">Refunds</h2>
           <p className="text-sm text-muted-foreground">
-            Simulation: real refunds need a payment provider. Advance statuses for demo only.
+            Refund status is managed by the backend and payment provider. Manual advancement is not
+            supported yet.
           </p>
         </div>
         {refunds.length === 0 ? (
@@ -98,13 +107,13 @@ function View() {
                     <Button
                       size="sm"
                       variant="outline"
-                      onClick={() => {
-                        const res = advanceRefund(r.id, "processing");
+                      onClick={async () => {
+                        const res = await advanceRefund(r.id, "processing");
                         if (!res.ok) toast.error(res.error);
-                        else toast.message("Refund processing (demo)");
+                        else toast.message("Refund processing");
                       }}
                     >
-                      Mark processing (demo)
+                      Mark processing
                     </Button>
                   ) : null}
                   {r.status === "processing" ? (
@@ -112,24 +121,24 @@ function View() {
                       <Button
                         size="sm"
                         variant="outline"
-                        onClick={() => {
-                          const res = advanceRefund(r.id, "refunded");
+                        onClick={async () => {
+                          const res = await advanceRefund(r.id, "refunded");
                           if (!res.ok) toast.error(res.error);
-                          else toast.success("Refunded (demo)");
+                          else toast.success("Refunded");
                         }}
                       >
-                        Mark refunded (demo)
+                        Mark refunded
                       </Button>
                       <Button
                         size="sm"
                         variant="ghost"
-                        onClick={() => {
-                          const res = advanceRefund(r.id, "failed");
+                        onClick={async () => {
+                          const res = await advanceRefund(r.id, "failed");
                           if (!res.ok) toast.error(res.error);
                           else toast.message("Marked failed");
                         }}
                       >
-                        Mark failed (demo)
+                        Mark failed
                       </Button>
                     </>
                   ) : null}
@@ -137,13 +146,13 @@ function View() {
                     <Button
                       size="sm"
                       variant="outline"
-                      onClick={() => {
-                        const res = advanceRefund(r.id, "processing");
+                      onClick={async () => {
+                        const res = await advanceRefund(r.id, "processing");
                         if (!res.ok) toast.error(res.error);
-                        else toast.message("Retry processing (demo)");
+                        else toast.message("Retry processing");
                       }}
                     >
-                      Retry (demo)
+                      Retry
                     </Button>
                   ) : null}
                 </div>
@@ -184,24 +193,24 @@ function View() {
                       <Button
                         size="sm"
                         variant="outline"
-                        onClick={() => {
-                          const res = advancePayout(po.id, "paid");
+                        onClick={async () => {
+                          const res = await advancePayout(po.id, "paid");
                           if (!res.ok) toast.error(res.error);
-                          else toast.success("Marked paid (demo)");
+                          else toast.success("Marked paid");
                         }}
                       >
-                        Mark paid (demo)
+                        Mark paid
                       </Button>
                       <Button
                         size="sm"
                         variant="ghost"
-                        onClick={() => {
-                          const res = advancePayout(po.id, "failed");
+                        onClick={async () => {
+                          const res = await advancePayout(po.id, "failed");
                           if (!res.ok) toast.error(res.error);
                           else toast.message("Marked failed");
                         }}
                       >
-                        Mark failed (demo)
+                        Mark failed
                       </Button>
                     </>
                   ) : null}
@@ -215,9 +224,10 @@ function View() {
       {missedCandidates.length > 0 ? (
         <section className="space-y-3">
           <div>
-            <h2 className="font-display text-lg font-medium">Missed appointment (simulation)</h2>
+            <h2 className="font-display text-lg font-medium">Missed appointment</h2>
             <p className="text-sm text-muted-foreground">
-              Policy unresolved — this is a manual admin simulation only.
+              Marking an inspection as not completed is not supported by the backend yet — no
+              changes are made.
             </p>
           </div>
           <ul className="space-y-2">
@@ -230,13 +240,13 @@ function View() {
                 <Button
                   size="sm"
                   variant="outline"
-                  onClick={() => {
-                    const res = markInspectionNotCompleted(i.id);
+                  onClick={async () => {
+                    const res = await markInspectionNotCompleted(i.id);
                     if (!res.ok) toast.error(res.error);
-                    else toast.message("Marked not completed + refund started (demo)");
+                    else toast.message("Marked not completed");
                   }}
                 >
-                  Mark as not completed (simulation)
+                  Mark as not completed
                 </Button>
               </li>
             ))}

@@ -1,0 +1,182 @@
+/**
+ * Payments service — the ONLY module that talks to `/api/v1/payments/*`.
+ *
+ * Contract: `src/api/contracts.ts` (payments.request.create/rent.pay/
+ * request.pay/history are `agreed`; payouts.* are NOT — see notes there).
+ *
+ * The backend is authoritative for money: every amount here is read from the
+ * server; nothing is computed client-side to claim a payment happened.
+ */
+
+import { api } from "../client.ts";
+import type {
+  InspectionPayment,
+  PaymentRequest,
+  PaymentStatus,
+  RentalTransaction,
+  RoommatePayment,
+} from "@/lib/fanecto/types";
+
+// --- Backend DTOs (verified against app/api/v1/endpoints/payments.py) -----
+
+export interface RentRequestDto {
+  id: string;
+  property_id: string;
+  from_user_id: string;
+  to_user_id: string;
+  annual_rent: number;
+  fanecto_fee: number;
+  total_payable: number;
+  status: string;
+  period_start: string;
+  period_end: string;
+  due_date: string;
+  notes: string | null;
+  payment_id: string | null;
+  created_at: string;
+  paid_at: string | null;
+}
+
+export interface PaymentDto {
+  id: string;
+  kind: string;
+  amount: number;
+  status: string;
+  provider: string | null;
+  inspection_id: string | null;
+  property_id: string | null;
+  fanecto_fee: number;
+  payer_id: string;
+  provider_reference: string | null;
+  inspector_share: number;
+  roommate_connection_id: string | null;
+  created_at: string;
+}
+
+export interface RentRequestCreateInput {
+  property_id: string;
+  to_user_id: string;
+  annual_rent: number;
+  period_start: string;
+  period_end: string;
+  due_date: string;
+  notes?: string;
+}
+
+export interface RentPayResponseDto {
+  payment_id: string;
+  status: string;
+  amount: number;
+  provider: string | null;
+}
+
+// --- Mapping ---------------------------------------------------------------
+
+const REQUEST_STATUSES: readonly string[] = ["awaiting_payment", "paid", "cancelled", "expired"];
+const PAYMENT_STATUSES: readonly string[] = [
+  "initiated",
+  "pending",
+  "captured",
+  "settled",
+  "failed",
+  "refunded",
+  "expired",
+  "cancelled",
+];
+
+/** Backend `RentRequestOut` → frontend `PaymentRequest`. */
+export function toPaymentRequest(dto: RentRequestDto): PaymentRequest {
+  return {
+    id: dto.id,
+    propertyId: dto.property_id,
+    fromUserId: dto.from_user_id,
+    toUserId: dto.to_user_id,
+    periodStart: dto.period_start,
+    periodEnd: dto.period_end,
+    annualRent: dto.annual_rent,
+    fanectoFee: dto.fanecto_fee,
+    totalPayable: dto.total_payable,
+    notes: dto.notes ?? undefined,
+    dueDate: dto.due_date,
+    status: (REQUEST_STATUSES.includes(dto.status)
+      ? dto.status
+      : "awaiting_payment") as PaymentRequest["status"],
+    createdAt: dto.created_at,
+    paidAt: dto.paid_at ?? undefined,
+    paymentId: dto.payment_id ?? undefined,
+  };
+}
+
+/**
+ * Backend `PaymentOut` → the frontend's Payment union.
+ * Fields the backend does not carry (landlordId, agentId, gross rent split for
+ * rentals) fall back to neutral values — the union's discriminating `kind` and
+ * every money/status field still come from the server.
+ */
+export function toPayment(dto: PaymentDto): RentalTransaction | InspectionPayment | RoommatePayment {
+  const status = (PAYMENT_STATUSES.includes(dto.status) ? dto.status : "initiated") as PaymentStatus;
+  const reference = dto.provider_reference ?? dto.id;
+  if (dto.kind === "inspection") {
+    return {
+      id: dto.id,
+      kind: "inspection",
+      inspectionId: dto.inspection_id ?? "",
+      payerId: dto.payer_id,
+      inspectorId: "", // not on the payment payload; never invented
+      amount: dto.amount,
+      fanectoShare: dto.fanecto_fee,
+      inspectorShare: dto.inspector_share,
+      status,
+      createdAt: dto.created_at,
+      reference,
+    } satisfies InspectionPayment;
+  }
+  if (dto.kind === "roommate") {
+    return {
+      id: dto.id,
+      kind: "roommate",
+      connectionId: dto.roommate_connection_id ?? "",
+      payerId: dto.payer_id,
+      amount: dto.amount,
+      status,
+      createdAt: dto.created_at,
+      reference,
+    } satisfies RoommatePayment;
+  }
+  return {
+    id: dto.id,
+    kind: "rental",
+    propertyId: dto.property_id ?? "",
+    payerId: dto.payer_id,
+    landlordId: "", // not on the payment payload; never invented
+    grossRent: dto.amount - dto.fanecto_fee,
+    fanectoFee: dto.fanecto_fee,
+    status,
+    createdAt: dto.created_at,
+    reference,
+  } satisfies RentalTransaction;
+}
+
+// --- Operations ------------------------------------------------------------
+
+/** GET /api/v1/payments/rent-requests — rent requests involving the caller (auth). */
+export function listRentRequests(): Promise<RentRequestDto[]> {
+  return api.get<RentRequestDto[]>("/api/v1/payments/rent-requests");
+}
+
+/** POST /api/v1/payments/rent-requests — landlord/agent requests rent. */
+export function createRentRequest(input: RentRequestCreateInput): Promise<RentRequestDto> {
+  return api.post<RentRequestDto>("/api/v1/payments/rent-requests", input);
+}
+
+/** POST /api/v1/payments/rent-requests/{id}/pay — seeker pays (server-verified). */
+export function payRentRequest(requestId: string): Promise<RentPayResponseDto> {
+  return api.post<RentPayResponseDto>(
+    `/api/v1/payments/rent-requests/${encodeURIComponent(requestId)}/pay`,
+  );
+}
+
+/** GET /api/v1/payments/history — the caller's payment rows (auth). */
+export function listPaymentHistory(): Promise<PaymentDto[]> {
+  return api.get<PaymentDto[]>("/api/v1/payments/history");
+}

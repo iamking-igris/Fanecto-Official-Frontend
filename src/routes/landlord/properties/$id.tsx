@@ -126,11 +126,26 @@ function View() {
               <p className="line-clamp-4 text-muted-foreground">{property.description}</p>
               <div className="flex flex-wrap gap-2">
                 {property.status === "published" ? (
-                  <Button size="sm" variant="outline" onClick={() => { updatePropertyStatus(property.id, "unavailable"); toast.success("Listing paused."); }}>
+                  <Button
+                    size="sm"
+                    variant="outline"
+                    onClick={async () => {
+                      const res = await updatePropertyStatus(property.id, "unavailable");
+                      if (res.ok) toast.success("Listing paused.");
+                      else toast.error(res.error ?? "Could not pause the listing.");
+                    }}
+                  >
                     Pause listing
                   </Button>
                 ) : (
-                  <Button size="sm" onClick={() => { updatePropertyStatus(property.id, "published"); toast.success("Listing published."); }}>
+                  <Button
+                    size="sm"
+                    onClick={async () => {
+                      const res = await updatePropertyStatus(property.id, "published");
+                      if (res.ok) toast.success("Listing published.");
+                      else toast.error(res.error ?? "Could not publish the listing.");
+                    }}
+                  >
                     Publish
                   </Button>
                 )}
@@ -311,9 +326,9 @@ function View() {
           <DialogFooter>
             <Button variant="outline" onClick={() => setAvailOpen(false)}>Cancel</Button>
             <Button
-              onClick={() => {
-                const res = updateAvailability(property.id, Number(nextAvail), reason || undefined);
-                if (!res.ok) toast.error(res.error);
+              onClick={async () => {
+                const res = await updateAvailability(property.id, Number(nextAvail), reason || undefined);
+                if (!res.ok) toast.error(res.error ?? "Could not update availability.");
                 else {
                   toast.success("Availability updated.");
                   setAvailOpen(false);
@@ -375,12 +390,12 @@ function View() {
           <DialogFooter>
             <Button variant="outline" onClick={() => setPayOpen(false)}>Cancel</Button>
             <Button
-              onClick={() => {
+              onClick={async () => {
                 if (!tenantId) {
                   toast.error("Select a tenant.");
                   return;
                 }
-                const res = createPaymentRequest({
+                const res = await createPaymentRequest({
                   propertyId: property.id,
                   toUserId: tenantId,
                   periodStart,
@@ -389,7 +404,7 @@ function View() {
                   notes: notes || undefined,
                   dueDate,
                 });
-                if (!res.ok) toast.error(res.error);
+                if (!res.ok) toast.error(res.error ?? "Could not send the request.");
                 else {
                   toast.success("Payment request sent.");
                   setPayOpen(false);

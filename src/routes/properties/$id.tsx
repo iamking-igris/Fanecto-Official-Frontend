@@ -5,7 +5,7 @@ import { Flag, Heart, MessageSquare, Share2 } from "lucide-react";
 import { useEffect, useMemo, useState } from "react";
 import { toast } from "sonner";
 import { FanectoVerifiedBadge, IdentityVerifiedBadge, InspectedBadge } from "@/components/fanecto/badges";
-import { MockPay } from "@/components/fanecto/mock-pay";
+import { CheckoutPanel } from "@/components/fanecto/checkout-panel";
 import { Stars } from "@/components/fanecto/stars";
 import { SmartShell } from "@/components/layout/smart-shell";
 import { Button } from "@/components/ui/button";
@@ -163,7 +163,6 @@ function PropertyDetailPage() {
   const startRentalConversation = useFanecto((s) => s.startRentalConversation);
   const bookAndPayInspection = useFanecto((s) => s.bookAndPayInspection);
   const startInspectionInquiry = useFanecto((s) => s.startInspectionInquiry);
-  const payRent = useFanecto((s) => s.payRent);
   const fileReport = useFanecto((s) => s.fileReport);
   const [active, setActive] = useState(0);
   const [lightbox, setLightbox] = useState(false);
@@ -288,6 +287,22 @@ function PropertyDetailPage() {
               ))}
             </div>
 
+            {property.latitude != null && property.longitude != null ? (
+              <div className="mt-8">
+                <h2 className="font-display text-2xl">Location</h2>
+                <p className="mt-1 text-sm text-muted-foreground">
+                  {property.addressHint || `${property.area}, ${property.city}`} · Exact pin set by the lister
+                </p>
+                <div className="mt-3 overflow-hidden rounded-2xl border border-border">
+                  <iframe
+                    title="Property location"
+                    className="h-64 w-full"
+                    src={`https://www.openstreetmap.org/export/embed.html?bbox=${property.longitude - 0.01}%2C${property.latitude - 0.01}%2C${property.longitude + 0.01}%2C${property.latitude + 0.01}&layer=mapnik&marker=${property.latitude}%2C${property.longitude}`}
+                  />
+                </div>
+              </div>
+            ) : null}
+
             <h2 className="mt-10 font-display text-2xl">Amenities</h2>
             <ul className="mt-3 grid grid-cols-2 gap-2 text-sm sm:grid-cols-3">
               {property.amenities.map((a) => (
@@ -368,10 +383,14 @@ function PropertyDetailPage() {
                   <Button
                     variant="outline"
                     onClick={() =>
-                      requireSeeker(() => {
-                        const cid = startRentalConversation(property.id);
+                      requireSeeker(async () => {
+                        const r = await startRentalConversation(property.id);
+                        if (!r.ok || !r.conversationId) {
+                          toast.error(r.error ?? "Could not open a conversation.");
+                          return;
+                        }
                         toast.message("Conversation opened. Rental chats warn if you try to move payment off Fanecto.");
-                        void navigate({ to: "/messages", search: { c: cid } });
+                        void navigate({ to: "/messages", search: { c: r.conversationId } });
                       })
                     }
                   >
@@ -402,8 +421,8 @@ function PropertyDetailPage() {
                 </Button>
               </div>
               <p className="mt-3 text-xs text-muted-foreground">
-                Fanecto fee on rent paid here is 5% of total rent, shown before you pay. This demo does not move real
-                money.
+                Fanecto fee on rent paid here is 5% of total rent, shown before you pay. Rent is captured by the
+                backend&apos;s payment provider — until one is configured, the server records a mock capture.
               </p>
             </Card>
           </aside>
@@ -493,21 +512,18 @@ function PropertyDetailPage() {
               </Button>
               <Button
                 size="sm"
-                onClick={() => {
-                  const res = startInspectionInquiry(property.id, selectedInspector.id);
+                onClick={async () => {
+                  const res = await startInspectionInquiry(property.id, selectedInspector.id);
                   if (!res.ok) {
-                    toast.error(res.error ?? "Could not start conversation");
+                    toast.error(res.error ?? "Could not request inspection");
                     return;
                   }
                   setInspectOpen(false);
-                  toast.success("Conversation opened. Negotiate the fee, then wait for a formal quote.");
-                  void navigate({
-                    to: "/messages",
-                    search: { c: res.conversationId },
-                  });
+                  toast.success("Request sent. The inspector will send a quote with the fee and transport cost. Chat opens after you pay.");
+                  void navigate({ to: "/inspections" });
                 }}
               >
-                Message {selectedInspector.displayName.split(" ")[0]}
+                Request inspection
               </Button>
             </div>
           ) : null}
@@ -524,25 +540,14 @@ function PropertyDetailPage() {
               agreement.
             </DialogDescription>
           </DialogHeader>
-          <MockPay
+          <CheckoutPanel
             title="Rental payment"
             lines={[
               { label: "Annual rent", value: property.annualRent },
               { label: "Fanecto fee (5%)", value: rentalFee(property.annualRent) },
             ]}
             total={rentalTotal(property.annualRent)}
-            disclaimer="Mock capture only. Availability is re-checked at commit. A failed uncaptured payment is not a refund."
-            successMessage="Captured. Listing marked reserved. You may be asked to review the provider."
-            onSuccess={() => {
-              const res = payRent(property.id);
-              if (!res.ok) {
-                toast.error(res.error);
-                return;
-              }
-              setPayOpen(false);
-              toast.success("Rent captured (demo).");
-              if (user) void navigate({ to: ROLE_HOME[user.role] });
-            }}
+            disclaimer="Availability is re-checked when a payment is committed. A failed uncaptured payment is not a refund."
           />
         </DialogContent>
       </Dialog>
@@ -556,13 +561,17 @@ function PropertyDetailPage() {
           <Label htmlFor="rep">Reason</Label>
           <Textarea id="rep" value={reportReason} onChange={(e) => setReportReason(e.target.value)} />
           <Button
-            onClick={() => {
-              fileReport({
+            onClick={async () => {
+              const r = await fileReport({
                 reporterId: user?.id ?? "guest",
                 targetType: "property",
                 targetId: property.id,
                 reason: reportReason || "Reported listing",
               });
+              if (!r.ok) {
+                toast.error(r.error ?? "Could not submit the report.");
+                return;
+              }
               setReportOpen(false);
               toast.success("Report submitted to operations.");
             }}

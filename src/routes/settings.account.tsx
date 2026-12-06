@@ -31,26 +31,37 @@ function AccountSettings() {
 
   if (!user) return null;
 
-  function save() {
+  async function save() {
     const err: Record<string, string> = {};
     if (!email.trim() || !email.includes("@")) err.email = "Enter a valid email";
     if (!phone.trim() || phone.replace(/\D/g, "").length < 10) err.phone = "Enter a valid phone number";
     setErrors(err);
     if (Object.keys(err).length) return;
-    updateCurrentUser({
+    const res = await updateCurrentUser({
       email: email.trim(),
       phone: phone.trim(),
       area: area.trim(),
       city: city.trim(),
     });
+    if (!res.ok) {
+      toast.error(res.error ?? "Could not save your account details.");
+      return;
+    }
     setEditing(false);
-    toast.success("Account details saved");
+    // Phone is stored server-side; email/area/city have no backend column yet.
+    if (res.unsupported?.length) {
+      toast.message(
+        `Saved phone. Not saved to the server (no backend field yet): ${res.unsupported.join(", ")}`,
+      );
+    } else {
+      toast.success("Account details saved");
+    }
   }
 
   return (
     <div className="space-y-6">
       <SettingsBack />
-      <PageHeader title="Account" description="Contact details used for this demo account." />
+      <PageHeader title="Account" description="Contact details for your Fanecto account." />
       <SettingsSection title="Contact">
         {!editing ? (
           <div className="divide-y divide-border">

@@ -1,9 +1,13 @@
-import { createRootRoute, HeadContent, Outlet, Scripts } from "@tanstack/react-router";
+import { createRootRoute, HeadContent, Outlet, Scripts, useRouter } from "@tanstack/react-router";
 import { useEffect } from "react";
+import { toast } from "sonner";
 import { AuthProvider } from "@/lib/auth/provider";
+import { BackendStatusNotice } from "@/components/backend-status-notice";
 import { PreviewHostBridge } from "@/components/preview-host-bridge";
 import { TooltipProvider } from "@/components/ui/tooltip";
 import { Toaster } from "sonner";
+import { hasAccessToken, onUnauthorized } from "@/api";
+import { fetchMe } from "@/api/services/auth";
 import { useFanecto } from "@/lib/fanecto/store";
 import appCss from "../styles.css?url";
 
@@ -44,7 +48,8 @@ function Root() {
       </head>
       <body>
         <PreviewHostBridge />
-        <FanectoHydrate />
+        <BackendStatusNotice />
+        <SessionBootstrap />
         <AuthProvider>
           <TooltipProvider delayDuration={200}>
             <Outlet />
@@ -57,9 +62,69 @@ function Root() {
   );
 }
 
-function FanectoHydrate() {
+/**
+ * Client-side session bootstrap, in order:
+ *
+ * 1. Rehydrate the Zustand store (existing behaviour — restores UI state).
+ * 2. Restore the SESSION FROM THE BACKEND: a tab-scoped JWT (if any) is
+ *    revalidated with `GET /auth/me`; the server's answer replaces whatever
+ *    the store had persisted. A persisted `sessionUserId` with NO token is
+ *    explicitly treated as signed out — localStorage is never proof of auth.
+ * 3. Subscribe to 401s: any rejected token drops local session state and
+ *    routes to sign-in once, with a friendly message.
+ *
+ * Runs after mount, so server-rendered HTML never claims a session.
+ */
+function SessionBootstrap() {
+  const router = useRouter();
+
   useEffect(() => {
-    void useFanecto.persist.rehydrate();
-  }, []);
+    let cancelled = false;
+
+    async function restore() {
+      try {
+        await useFanecto.persist.rehydrate();
+      } catch {
+        // Persisted state is a cache; a broken cache must not block sign-in.
+      }
+      if (cancelled) return;
+
+      if (!hasAccessToken()) {
+        // Token is the only credential; a stale persisted id never authenticates.
+        useFanecto.getState().signOut();
+        return;
+      }
+      try {
+        const user = await fetchMe();
+        if (!cancelled) useFanecto.getState().setSessionUser(user);
+      } catch (err) {
+        // 401 → the client already cleared the token; drop the local session.
+        // Any other failure (offline, backend down, env not configured) keeps
+        // the cached profile — connectivity is surfaced by the API layer and
+        // the status-notice banner, not by faking a sign-out.
+        const status = (err as { status?: number | null })?.status;
+        if (!cancelled && status === 401) {
+          useFanecto.getState().signOut();
+        }
+      }
+    }
+
+    void restore();
+
+    const unsubscribe = onUnauthorized(() => {
+      const hadSession = useFanecto.getState().sessionUserId !== null;
+      useFanecto.getState().signOut();
+      if (hadSession) {
+        toast.error("Your session has expired. Please sign in again.");
+        void router.navigate({ to: "/login" });
+      }
+    });
+
+    return () => {
+      cancelled = true;
+      unsubscribe();
+    };
+  }, [router]);
+
   return null;
 }

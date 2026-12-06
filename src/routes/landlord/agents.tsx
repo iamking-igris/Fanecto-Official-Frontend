@@ -60,9 +60,10 @@ function View() {
                     <Button
                       size="sm"
                       variant="ghost"
-                      onClick={() => {
-                        revokeAuthorization(a.id);
-                        toast.message("Authorisation revoked. Existing chats remain in history.");
+                      onClick={async () => {
+                        const r = await revokeAuthorization(a.id);
+                        if (!r.ok) toast.error(r.error ?? "Could not revoke.");
+                        else toast.message("Authorisation revoked. Existing chats remain in history.");
                       }}
                     >
                       Revoke

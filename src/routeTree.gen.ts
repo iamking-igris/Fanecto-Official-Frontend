@@ -48,6 +48,7 @@ import { Route as AgentMessagesRouteImport } from './routes/agent/messages'
 import { Route as AgentPaymentsRouteImport } from './routes/agent/payments'
 import { Route as AgentProfileRouteImport } from './routes/agent/profile'
 import { Route as AgentVerificationRouteImport } from './routes/agent/verification'
+import { Route as AuthCallbackRouteImport } from './routes/auth/callback'
 import { Route as InspectorAvailabilityRouteImport } from './routes/inspector/availability'
 import { Route as InspectorDashboardRouteImport } from './routes/inspector/dashboard'
 import { Route as InspectorEarningsRouteImport } from './routes/inspector/earnings'
@@ -281,6 +282,11 @@ const AgentProfileRoute = AgentProfileRouteImport.update({
 const AgentVerificationRoute = AgentVerificationRouteImport.update({
   id: '/agent/verification',
   path: '/agent/verification',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const AuthCallbackRoute = AuthCallbackRouteImport.update({
+  id: '/auth/callback',
+  path: '/auth/callback',
   getParentRoute: () => rootRouteImport,
 } as any)
 const InspectorAvailabilityRoute = InspectorAvailabilityRouteImport.update({
@@ -518,6 +524,7 @@ export interface FileRoutesByFullPath {
   '/agent/payments': typeof AgentPaymentsRoute
   '/agent/profile': typeof AgentProfileRoute
   '/agent/verification': typeof AgentVerificationRoute
+  '/auth/callback': typeof AuthCallbackRoute
   '/inspector/availability': typeof InspectorAvailabilityRoute
   '/inspector/dashboard': typeof InspectorDashboardRoute
   '/inspector/earnings': typeof InspectorEarningsRoute
@@ -597,6 +604,7 @@ export interface FileRoutesByTo {
   '/agent/payments': typeof AgentPaymentsRoute
   '/agent/profile': typeof AgentProfileRoute
   '/agent/verification': typeof AgentVerificationRoute
+  '/auth/callback': typeof AuthCallbackRoute
   '/inspector/availability': typeof InspectorAvailabilityRoute
   '/inspector/dashboard': typeof InspectorDashboardRoute
   '/inspector/earnings': typeof InspectorEarningsRoute
@@ -678,6 +686,7 @@ export interface FileRoutesById {
   '/agent/payments': typeof AgentPaymentsRoute
   '/agent/profile': typeof AgentProfileRoute
   '/agent/verification': typeof AgentVerificationRoute
+  '/auth/callback': typeof AuthCallbackRoute
   '/inspector/availability': typeof InspectorAvailabilityRoute
   '/inspector/dashboard': typeof InspectorDashboardRoute
   '/inspector/earnings': typeof InspectorEarningsRoute
@@ -760,6 +769,7 @@ export interface FileRouteTypes {
     | '/agent/payments'
     | '/agent/profile'
     | '/agent/verification'
+    | '/auth/callback'
     | '/inspector/availability'
     | '/inspector/dashboard'
     | '/inspector/earnings'
@@ -839,6 +849,7 @@ export interface FileRouteTypes {
     | '/agent/payments'
     | '/agent/profile'
     | '/agent/verification'
+    | '/auth/callback'
     | '/inspector/availability'
     | '/inspector/dashboard'
     | '/inspector/earnings'
@@ -919,6 +930,7 @@ export interface FileRouteTypes {
     | '/agent/payments'
     | '/agent/profile'
     | '/agent/verification'
+    | '/auth/callback'
     | '/inspector/availability'
     | '/inspector/dashboard'
     | '/inspector/earnings'
@@ -1000,6 +1012,7 @@ export interface RootRouteChildren {
   AgentPaymentsRoute: typeof AgentPaymentsRoute
   AgentProfileRoute: typeof AgentProfileRoute
   AgentVerificationRoute: typeof AgentVerificationRoute
+  AuthCallbackRoute: typeof AuthCallbackRoute
   InspectorAvailabilityRoute: typeof InspectorAvailabilityRoute
   InspectorDashboardRoute: typeof InspectorDashboardRoute
   InspectorEarningsRoute: typeof InspectorEarningsRoute
@@ -1310,6 +1323,13 @@ declare module '@tanstack/react-router' {
       path: '/agent/verification'
       fullPath: '/agent/verification'
       preLoaderRoute: typeof AgentVerificationRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/auth/callback': {
+      id: '/auth/callback'
+      path: '/auth/callback'
+      fullPath: '/auth/callback'
+      preLoaderRoute: typeof AuthCallbackRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/inspector/availability': {
@@ -1648,6 +1668,7 @@ const rootRouteChildren: RootRouteChildren = {
   AgentPaymentsRoute: AgentPaymentsRoute,
   AgentProfileRoute: AgentProfileRoute,
   AgentVerificationRoute: AgentVerificationRoute,
+  AuthCallbackRoute: AuthCallbackRoute,
   InspectorAvailabilityRoute: InspectorAvailabilityRoute,
   InspectorDashboardRoute: InspectorDashboardRoute,
   InspectorEarningsRoute: InspectorEarningsRoute,

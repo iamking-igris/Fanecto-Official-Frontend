@@ -348,7 +348,7 @@ function View() {
               <h2 className="font-display text-lg font-medium">Earnings</h2>
             </div>
             <p className="mt-1 text-xs text-muted-foreground">
-              Eligible only after report submission. Demo figures — not bank transfers.
+              Eligible only after report submission. Payouts are not implemented by the backend yet.
             </p>
             <dl className="mt-4 space-y-3">
               <div className="flex justify-between text-sm">
@@ -360,7 +360,7 @@ function View() {
                 <dd className="tabular-nums font-medium text-primary">{formatNaira(money.eligible)}</dd>
               </div>
               <div className="flex justify-between text-sm">
-                <dt className="text-muted-foreground">Paid out (demo)</dt>
+                <dt className="text-muted-foreground">Paid out</dt>
                 <dd className="tabular-nums font-medium">{formatNaira(money.paid)}</dd>
               </div>
             </dl>

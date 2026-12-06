@@ -1,0 +1,38 @@
+{
+  "url": "http://127.0.0.1:8080/",
+  "viewports": {
+    "desktop": {
+      "width": 1280,
+      "height": 800,
+      "status": 200,
+      "title": "Fanecto",
+      "hasCanvas": false,
+      "bodyTextLen": 4752,
+      "bodyTextHash": "e450b6af692017bc939ac97abb8f3105ef058b02846d4d0cf6753e96467ac46c",
+      "bodyTextPrefix": "FANECTO Homes Roommates How it works Pricing About Sign in NIGER",
+      "horizontalOverflow": false,
+      "consoleErrors": [],
+      "pageErrors": [],
+      "screenshot": "/home/king/Downloads/Fanecto-Frontend-Complete-Updated (1)/screenshots/baseline-home.png"
+    },
+    "mobile": {
+      "width": 390,
+      "height": 844,
+      "status": 200,
+      "title": "Fanecto",
+      "hasCanvas": false,
+      "bodyTextLen": 4701,
+      "bodyTextHash": "e9441e4b38d0b628af139000a472a29fca32efaf1b48be778701870fb6ca8d64",
+      "bodyTextPrefix": "FANECTO NIGERIAN HOUSING · TRUST FIRST Find a home you can actua",
+      "horizontalOverflow": false,
+      "consoleErrors": [],
+      "pageErrors": [],
+      "screenshot": "/home/king/Downloads/Fanecto-Frontend-Complete-Updated (1)/screenshots/baseline-home-mobile.png"
+    }
+  },
+  "brandWarnings": [
+    "BRAND NOTE: no custom public/og.jpg — the platform will serve the og.grok.me placeholder. Custom cards are the default for games of every kind (DOM board/word games included), whimsical apps, creative tools, and brand-forward pages — only plain utilities (converters, CRUD trackers, admin dashboards) keep the placeholder. If this app is not a plain utility, finish the brand-asset pass per /workspace/.grok/skills/og/SKILL.md."
+  ],
+  "authWarnings": [],
+  "verdictFile": "/home/king/Downloads/Fanecto-Frontend-Complete-Updated (1)/screenshots/baseline-home.json"
+}

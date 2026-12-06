@@ -22,7 +22,7 @@ function View() {
         invert
         kicker="Trace"
         title="Audit logs"
-        description="Every verification, suspension and settlement in this demo is recorded with a reason."
+        description="Every verification, suspension and settlement is recorded with a reason."
       />
       {logs.length === 0 ? (
         <EmptyState title="No audit events yet." body="Actions from this console will appear here." />

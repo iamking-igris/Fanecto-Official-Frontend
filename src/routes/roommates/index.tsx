@@ -350,9 +350,10 @@ function View() {
                   <div className="flex shrink-0 gap-2">
                     <Button
                       size="sm"
-                      onClick={() => {
-                        accept(c.id);
-                        toast.success("Accepted — chat unlocked");
+                      onClick={async () => {
+                        const r = await accept(c.id);
+                        if (!r.ok) toast.error(r.error ?? "Could not accept");
+                        else toast.success("Accepted — chat unlocked");
                       }}
                     >
                       Accept
@@ -360,9 +361,10 @@ function View() {
                     <Button
                       size="sm"
                       variant="outline"
-                      onClick={() => {
-                        decline(c.id);
-                        toast.success("Declined");
+                      onClick={async () => {
+                        const r = await decline(c.id);
+                        if (!r.ok) toast.error(r.error ?? "Could not decline");
+                        else toast.success("Declined");
                       }}
                     >
                       Decline

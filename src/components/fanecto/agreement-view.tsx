@@ -152,22 +152,32 @@ export function AgreementDetail({ id, role }: { id: string; role: "landlord" | "
       {canAct ? (
         <div className="flex flex-wrap gap-2">
           <Button
-            onClick={() => {
-              acceptAgreement(agreement.id, user.id);
-              toast.success("Acceptance recorded.");
+            onClick={async () => {
+              const r = await acceptAgreement(agreement.id, user.id);
+              if (!r.ok) toast.error(r.error ?? "Could not accept.");
+              else toast.success("Acceptance recorded.");
             }}
           >
             Accept
           </Button>
           <Button
             variant="outline"
-            onClick={() => {
-              rejectAgreement(agreement.id, user.id, "Declined on demo");
+            onClick={async () => {
+              const r = await rejectAgreement(agreement.id, user.id, "Declined");
+              if (!r.ok) toast.error(r.error ?? "Could not reject.");
+              else toast.success("Rejected.");
             }}
           >
             Reject
           </Button>
-          <Button variant="ghost" onClick={() => endAgreement(agreement.id, user.id)}>
+          <Button
+            variant="ghost"
+            onClick={async () => {
+              const r = await endAgreement(agreement.id, user.id);
+              if (!r.ok) toast.error(r.error ?? "Could not end the agreement.");
+              else toast.success("Agreement ended.");
+            }}
+          >
             End
           </Button>
         </div>
@@ -184,17 +194,20 @@ export function AgreementDetail({ id, role }: { id: string; role: "landlord" | "
             />
             <Button
               variant="outline"
-              onClick={() => {
+              onClick={async () => {
                 const n = Number(counter);
                 if (!n) return;
-                proposeAgreementChange(
+                const r = await proposeAgreementChange(
                   agreement.id,
                   user.id,
                   `Proposed ${n}% (was ${agreement.commissionValue}%)`,
                   n,
                 );
-                toast.message("Change proposed. The other party must accept again.");
-                setCounter("");
+                if (!r.ok) toast.error(r.error ?? "Could not propose a change.");
+                else {
+                  toast.message("Change proposed. The other party must accept again.");
+                  setCounter("");
+                }
               }}
             >
               Propose

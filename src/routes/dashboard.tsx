@@ -1,4 +1,5 @@
 import { createFileRoute, Link } from "@tanstack/react-router";
+import { toast } from "sonner";
 import { PropertyCard } from "@/components/fanecto/property-card";
 import { PageHeader } from "@/components/fanecto/page-header";
 import { Section } from "@/components/fanecto/kit";
@@ -391,7 +392,13 @@ function ReviewCard({ promptId, title }: { promptId: string; title: string }) {
         placeholder="What should the next person know?"
       />
       <div className="mt-3 flex flex-wrap gap-2">
-        <Button onClick={() => submitReview(promptId, rating, text || "Completed without written notes.")}>
+        <Button
+          onClick={async () => {
+            const res = await submitReview(promptId, rating, text || "Completed without written notes.");
+            if (!res.ok) toast.error(res.error ?? "Could not submit the review.");
+            else toast.success("Review submitted.");
+          }}
+        >
           Submit review
         </Button>
         <Button variant="ghost" onClick={() => dismissPrompt(promptId)}>

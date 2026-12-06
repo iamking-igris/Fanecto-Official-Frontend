@@ -9,7 +9,7 @@ const LOCKED = [
   { label: "Inspection split", value: "20% Fanecto / 80% inspector after completion" },
   { label: "Roommate connection", value: "₦3,000 paid by the person who wants to connect" },
   { label: "Agent subscriptions", value: "Not part of the product" },
-  { label: "Payment provider", value: "Open decision — mock captures only" },
+  { label: "Payment provider", value: "Not configured — the backend records mock captures" },
 ];
 
 export const Route = createFileRoute("/admin/settings")({
@@ -39,12 +39,13 @@ function View() {
         ))}
       </ul>
       <div className="surface-ops p-5">
-        <p className="text-sm">Reset demo data</p>
+        <p className="text-sm">Clear local data</p>
         <p className="mt-1 text-xs text-ops-foreground/60">
-          Restores seed listings, inspections, chats and payments on this device.
+          Clears everything this browser stores for the app — drafts, saved homes and dismissed
+          prompts. Real records live in the backend, not on this device.
         </p>
         <Button variant="outline" className="mt-4" onClick={() => resetDemo()}>
-          Reset demo data
+          Clear local data
         </Button>
       </div>
     </div>

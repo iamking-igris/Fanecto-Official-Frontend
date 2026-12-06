@@ -167,20 +167,26 @@ function PropertiesPage() {
         {filtered.length === 0 ? (
           <EmptyState
             className="mt-8"
-            title="Nothing matching your search yet."
-            body="Change the area, clear filters, or browse all available homes."
+            title={all.length === 0 ? "No listings yet." : "Nothing matching your search yet."}
+            body={
+              all.length === 0
+                ? "Homes appear here as soon as the backend supplies real listings. Nothing is seeded in the meantime."
+                : "Change the area, clear filters, or browse all available homes."
+            }
             action={
-              <Button
-                variant="outline"
-                onClick={() => {
-                  setQ("");
-                  setType("all");
-                  setCity("all");
-                  setInspected("all");
-                }}
-              >
-                Clear filters
-              </Button>
+              all.length === 0 ? undefined : (
+                <Button
+                  variant="outline"
+                  onClick={() => {
+                    setQ("");
+                    setType("all");
+                    setCity("all");
+                    setInspected("all");
+                  }}
+                >
+                  Clear filters
+                </Button>
+              )
             }
           />
         ) : (

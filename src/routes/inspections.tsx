@@ -5,6 +5,7 @@ import { EmptyState } from "@/components/fanecto/empty-state";
 import { PageHeader } from "@/components/fanecto/page-header";
 import { Stars } from "@/components/fanecto/stars";
 import { InspectionPill } from "@/components/fanecto/status-pill";
+import { FundsStatusBanner, LockedChatBanner } from "@/components/fanecto/inspection-status-banners";
 import { RoleGate } from "@/components/layout/role-gate";
 import { Button } from "@/components/ui/button";
 import {
@@ -275,33 +276,51 @@ function InspectionDetail({
       </div>
 
       {/* State messages */}
+      {!inspection.chatUnlocked &&
+      inspection.status !== "declined" &&
+      inspection.status !== "cancelled" ? (
+        <LockedChatBanner
+          role="student"
+          hasQuote={inspection.status !== "requested"}
+        />
+      ) : null}
+      <FundsStatusBanner inspection={inspection} role="student" />
+
       {inspection.status === "awaiting_property_authorization" ? (
         <p className="rounded-xl bg-secondary/60 px-3 py-2 text-sm">
           Payment received. The landlord or authorised agent must approve property access before this visit is
           confirmed. Paying does not unlock the property.
         </p>
       ) : null}
-      
-      
+
       {inspection.status === "confirmed" || inspection.status === "scheduled" ? (
         <p className="rounded-xl bg-secondary/40 px-3 py-2 text-sm">
-          ✓ Inspector accepted · ✓ Property access authorized
+          ✓ Property access authorized · visit confirmed
         </p>
       ) : null}
       {inspection.status === "awaiting_confirmation" || inspection.status === "paid" ? (
         <p className="rounded-xl bg-secondary/60 px-3 py-2 text-sm">
-          Payment received. Waiting for the inspector to accept this appointment.
+          Payment received. Waiting for property access approval.
         </p>
       ) : null}
 
-      
       {inspection.status === "requested" || inspection.status === "payment_pending" ? (
         <p className="rounded-xl bg-secondary/40 px-3 py-2 text-sm">
-          Negotiate in chat. The inspector sends a formal quote; you pay only after you accept it.
+          Waiting for the inspector&apos;s price. You&apos;ll see the full fee and transport under Payments.
+          Chat opens only after you pay.
         </p>
       ) : null}
 
-      {["cancelled", "access_declined", "declined", "no_show"].includes(inspection.status) ? (
+      {inspection.status === "declined" ? (
+        <div className="rounded-xl border border-border bg-card p-4 text-sm">
+          <p className="font-medium">You declined this price. No payment was taken.</p>
+          <Button asChild size="sm" className="mt-3">
+            <Link to="/properties/$id" params={{ id: property.id }} search={{ inspect: "1" }}>
+              Request inspection again
+            </Link>
+          </Button>
+        </div>
+      ) : ["cancelled", "access_declined", "no_show"].includes(inspection.status) ? (
         <RefundStatusCard inspectionId={inspection.id} status={inspection.status} />
       ) : null}
 
@@ -377,7 +396,7 @@ function RefundStatusCard({
       : status === "declined"
         ? "The inspector declined this appointment."
         : status === "no_show"
-          ? "Marked as not completed (simulation)."
+          ? "Marked as not completed."
           : "This inspection was cancelled.";
   if (!refund && !payment) {
     return (
@@ -406,7 +425,7 @@ function RefundStatusCard({
             Amount: {formatNaira(refund.amount)} · Ref {refund.id}
           </p>
           <p className="text-xs text-muted-foreground">
-            Demo only — not a real bank transfer.
+            Refunds are created and processed by the backend and its payment provider.
           </p>
           {refund.status === "failed" ? (
             <p className="text-sm text-destructive">Refund needs attention.</p>
@@ -471,8 +490,8 @@ function CancelInspectionButton({ inspectionId }: { inspectionId: string }) {
             </p>
             {paidAmount > 0 ? (
               <p>
-                Amount paid: <span className="font-medium tabular-nums">{formatNaira(paidAmount)}</span>. A full
-                refund of this amount will be started in the demo (not a real bank refund).
+                Amount paid: <span className="font-medium tabular-nums">{formatNaira(paidAmount)}</span>. Cancelling
+                an inspection is not supported by the backend yet.
               </p>
             ) : (
               <p>No payment has been captured for this inspection, so there is nothing to refund.</p>
@@ -484,15 +503,11 @@ function CancelInspectionButton({ inspectionId }: { inspectionId: string }) {
             </Button>
             <Button
               variant="destructive"
-              onClick={() => {
-                const r = cancelInspection(inspectionId, "Student cancelled unfinished inspection");
-                if (!r.ok) toast.error(r.error);
+              onClick={async () => {
+                const r = await cancelInspection(inspectionId, "Student cancelled unfinished inspection");
+                if (!r.ok) toast.error(r.error ?? "Could not cancel.");
                 else {
-                  toast.success(
-                    paidAmount > 0
-                      ? "Cancelled. Refund initiated (demo)."
-                      : "Cancelled. No payment to refund.",
-                  );
+                  toast.success("Cancelled.");
                   setOpen(false);
                 }
               }}
@@ -563,9 +578,10 @@ function RateSection({
       <Button
         size="sm"
         disabled={rating < 1}
-        onClick={() => {
-          rateInspection(inspectionId, rating, text);
-          toast.success("Rating submitted");
+        onClick={async () => {
+          const r = await rateInspection(inspectionId, rating, text);
+          if (!r.ok) toast.error(r.error ?? "Could not submit the rating.");
+          else toast.success("Rating submitted");
         }}
       >
         Submit rating

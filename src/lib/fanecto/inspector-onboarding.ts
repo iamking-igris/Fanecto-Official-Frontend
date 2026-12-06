@@ -77,12 +77,6 @@ export function availabilityOpen(user: User): boolean {
   return cfg.status === "open" && hasUsableSchedule(cfg.week) && cfg.serviceAreas.length > 0;
 }
 
-export function demoPasswordFingerprint(password: string): string {
-  let h = 0;
-  for (let i = 0; i < password.length; i++) h = (h * 31 + password.charCodeAt(i)) | 0;
-  return `demo:${password.length}:${h}`;
-}
-
 /** Legacy helper used by dashboard — maps to derived steps. */
 export function hasPayoutAccount(
   user: User,

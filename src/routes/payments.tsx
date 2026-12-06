@@ -3,6 +3,7 @@ import { Search } from "lucide-react";
 import { useMemo, useState } from "react";
 import { toast } from "sonner";
 import { PageHeader } from "@/components/fanecto/page-header";
+import { PaymentPendingNotice, isPaymentIntegrationReady } from "@/components/fanecto/payment-pending";
 import { PaymentPill } from "@/components/fanecto/status-pill";
 import { RoleGate } from "@/components/layout/role-gate";
 import { Button } from "@/components/ui/button";
@@ -60,7 +61,6 @@ function PaymentsPage() {
   );
   const properties = useFanecto((s) => s.properties);
   const users = useFanecto((s) => s.users);
-  const payPaymentRequest = useFanecto((s) => s.payPaymentRequest);
   const tenancies = useFanecto((s) =>
     s.tenancies.filter((t) => t.tenantId === user?.id && t.status === "active"),
   );
@@ -76,6 +76,10 @@ function PaymentsPage() {
   );
   const respondInspectionQuote = useFanecto((s) => s.respondInspectionQuote);
   const payInspectionQuote = useFanecto((s) => s.payInspectionQuote);
+  const payPaymentRequest = useFanecto((s) => s.payPaymentRequest);
+
+  // No genuine payment integration yet — every pay control stays disabled.
+  const paymentReady = isPaymentIntegrationReady();
 
   const openRequestCount = requests.length + inspectionQuotesOpen.length;
 
@@ -189,7 +193,7 @@ function PaymentsPage() {
                         size="sm"
                         onClick={() => {
                           toast.message(
-                            "Use Review & pay from the landlord payment request or property flow when available (demo).",
+                            "Use Review & pay from the landlord payment request or property flow.",
                           );
                         }}
                       >
@@ -199,13 +203,13 @@ function PaymentsPage() {
                     <Button
                       size="sm"
                       variant="outline"
-                      onClick={() => {
+                      onClick={async () => {
                         if (!prop) return;
-                        const cid = startRentalConversation(prop.id);
-                        if (cid) {
-                          window.location.href = `/messages?c=${cid}`;
+                        const r = await startRentalConversation(prop.id);
+                        if (r.ok && r.conversationId) {
+                          window.location.href = `/messages?c=${r.conversationId}`;
                         } else {
-                          toast.error("Could not open conversation");
+                          toast.error(r.error ?? "Could not open conversation");
                         }
                       }}
                     >
@@ -291,8 +295,8 @@ function PaymentsPage() {
                           <Button
                             size="sm"
                             variant="outline"
-                            onClick={() => {
-                              const res = respondInspectionQuote(iq.id, "decline");
+                            onClick={async () => {
+                              const res = await respondInspectionQuote(iq.id, "decline");
                               if (!res.ok) toast.error(res.error ?? "Could not decline");
                               else toast.message("Request declined.");
                             }}
@@ -301,31 +305,50 @@ function PaymentsPage() {
                           </Button>
                           <Button
                             size="sm"
-                            onClick={() => {
-                              const acc = respondInspectionQuote(iq.id, "accept");
+                            onClick={async () => {
+                              const acc = await respondInspectionQuote(iq.id, "accept");
                               if (!acc.ok) {
                                 toast.error(acc.error ?? "Could not accept");
                                 return;
                               }
-                              const pay = payInspectionQuote(iq.id);
+                              if (!paymentReady) {
+                                toast.message(
+                                  "Quote accepted. Payment stays pending until the backend payment contract is live.",
+                                );
+                                return;
+                              }
+                              const pay = await payInspectionQuote(iq.id);
                               if (!pay.ok) toast.error(pay.error ?? "Could not pay");
-                              else toast.success("Inspection payment captured (demo). No real money moved.");
+                              else if (pay.mock)
+                                toast.message(
+                                  pay.note ?? "No payment provider is configured — the server recorded a mock capture.",
+                                );
+                              else toast.success("Inspection payment captured.");
                             }}
                           >
-                            Accept &amp; pay {formatNaira(iq.totalPayable)}
+                            {paymentReady ? <>Accept &amp; pay {formatNaira(iq.totalPayable)}</> : "Accept"}
                           </Button>
                         </>
                       ) : (
-                        <Button
-                          size="sm"
-                          onClick={() => {
-                            const pay = payInspectionQuote(iq.id);
-                            if (!pay.ok) toast.error(pay.error ?? "Could not pay");
-                            else toast.success("Inspection payment captured (demo). No real money moved.");
-                          }}
-                        >
-                          Pay {formatNaira(iq.totalPayable)}
-                        </Button>
+                        <>
+                          <Button
+                            size="sm"
+                            disabled={!paymentReady}
+                            onClick={async () => {
+                              if (!paymentReady) return;
+                              const pay = await payInspectionQuote(iq.id);
+                              if (!pay.ok) toast.error(pay.error ?? "Could not pay");
+                              else if (pay.mock)
+                                toast.message(
+                                  pay.note ?? "No payment provider is configured — the server recorded a mock capture.",
+                                );
+                              else toast.success("Inspection payment captured.");
+                            }}
+                          >
+                            Pay {formatNaira(iq.totalPayable)}
+                          </Button>
+                          {paymentReady ? null : <PaymentPendingNotice compact />}
+                        </>
                       )}
                     </div>
                   </div>
@@ -359,16 +382,23 @@ function PaymentsPage() {
                       </p>
                       <p className="text-lg font-semibold tabular-nums">{formatNaira(r.totalPayable)}</p>
                     </div>
-                    <Button
-                      size="sm"
-                      onClick={() => {
-                        const res = payPaymentRequest(r.id);
-                        if (!res.ok) toast.error(res.error ?? "Could not pay");
-                        else toast.success("Payment captured (demo). No real money moved.");
-                      }}
-                    >
-                      Pay {formatNaira(r.totalPayable)}
-                    </Button>
+                    <div className="space-y-2">
+                      <Button
+                        size="sm"
+                        onClick={async () => {
+                          const res = await payPaymentRequest(r.id);
+                          if (!res.ok) {
+                            toast.error(res.error ?? "Payment could not be completed.");
+                            return;
+                          }
+                          if (res.note) toast.message(res.note);
+                          else toast.success("Payment captured.");
+                        }}
+                      >
+                        Pay {formatNaira(r.totalPayable)}
+                      </Button>
+                      {paymentReady ? null : <PaymentPendingNotice compact />}
+                    </div>
                   </div>
                 </li>
               );
@@ -522,7 +552,9 @@ function PaymentsPage() {
                 ) : null}
                 <DetailRow label="Status" value={detail.status.replace(/_/g, " ")} />
               </dl>
-              <p className="text-xs text-muted-foreground">Demo record — not a bank-confirmed receipt.</p>
+              <p className="text-xs text-muted-foreground">
+                Payment record from Fanecto — not a bank-confirmed receipt.
+              </p>
               <DialogFooter>
                 <Button onClick={() => setDetailId(null)}>Close</Button>
               </DialogFooter>

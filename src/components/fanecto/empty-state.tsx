@@ -29,7 +29,7 @@ export function EmptyState({
 
 export function ErrorState({
   title = "Something didn’t load",
-  body = "This is a frontend demo. Try again or switch persona from the header.",
+  body = "We couldn’t load this. Try again — if it keeps failing, the backend may not be connected yet.",
   onRetry,
 }: {
   title?: string;

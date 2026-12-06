@@ -49,7 +49,7 @@ const ARTICLES = [
     id: "a-report",
     category: "Payments",
     title: "Reporting a payment issue",
-    body: "Use this Help page or Payments to describe the problem and include a transaction reference if you have one. This demo stores your request on this device only — it does not email a real support team.",
+    body: "Use this Help page or Payments to describe the problem and include a transaction reference if you have one. Your request stays on this device only — nothing is emailed to a support team yet.",
   },
 ] as const;
 
@@ -86,7 +86,7 @@ function SupportPage() {
     });
   }, [q, cat]);
 
-  function onSubmit(e: React.FormEvent) {
+  async function onSubmit(e: React.FormEvent) {
     e.preventDefault();
     const next: Record<string, string> = {};
     if (!subject.trim()) next.subject = "Subject is required";
@@ -97,7 +97,7 @@ function SupportPage() {
     setErrors(next);
     if (Object.keys(next).length) return;
 
-    const res = submit({
+    const res = await submit({
       category,
       subject,
       description,
@@ -119,7 +119,7 @@ function SupportPage() {
       <PageHeader
         kicker="Support"
         title="Help & Support"
-        description="Answers for payments, inspections, roommates and your account. Submit a request below — this demo keeps tickets on this device only."
+        description="Answers for payments, inspections, roommates and your account. Submit a request below — tickets are sent to Fanecto support."
       />
 
       <section className="space-y-3">
@@ -175,8 +175,8 @@ function SupportPage() {
         <div>
           <h2 className="font-display text-lg font-medium">Submit a request</h2>
           <p className="mt-1 text-sm text-muted-foreground">
-            Do not include passwords, card numbers, bank PINs or National ID numbers. This is a simulated ticket for the
-            demo.
+            Do not include passwords, card numbers, bank PINs or National ID numbers. Tickets are sent
+            to Fanecto support.
           </p>
         </div>
         <form onSubmit={onSubmit} className="space-y-4">
@@ -236,7 +236,7 @@ function SupportPage() {
       <section className="space-y-3">
         <h2 className="font-display text-lg font-medium">My requests</h2>
         {tickets.length === 0 ? (
-          <p className="text-sm text-muted-foreground">You have not submitted any requests in this demo session.</p>
+          <p className="text-sm text-muted-foreground">You have not submitted any requests yet.</p>
         ) : (
           <ul className="space-y-2">
             {tickets.map((t) => (

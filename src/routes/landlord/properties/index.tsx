@@ -91,11 +91,27 @@ function View() {
                   <div className="flex flex-wrap items-center gap-2">
                     <PropertyPill status={p.status} />
                     {p.status === "published" ? (
-                      <Button size="sm" variant="outline" onClick={() => updatePropertyStatus(p.id, "unavailable")}>
+                      <Button
+                        size="sm"
+                        variant="outline"
+                        onClick={async () => {
+                          const res = await updatePropertyStatus(p.id, "unavailable");
+                          if (res.ok) toast.success("Listing paused.");
+                          else toast.error(res.error ?? "Could not pause the listing.");
+                        }}
+                      >
                         Mark unavailable
                       </Button>
                     ) : p.status === "unavailable" || p.status === "draft" ? (
-                      <Button size="sm" variant="outline" onClick={() => updatePropertyStatus(p.id, "published")}>
+                      <Button
+                        size="sm"
+                        variant="outline"
+                        onClick={async () => {
+                          const res = await updatePropertyStatus(p.id, "published");
+                          if (res.ok) toast.success("Listing published.");
+                          else toast.error(res.error ?? "Could not publish the listing.");
+                        }}
+                      >
                         Publish
                       </Button>
                     ) : null}
@@ -204,10 +220,10 @@ function View() {
               Cancel
             </Button>
             <Button
-              onClick={() => {
+              onClick={async () => {
                 if (!editId) return;
-                const res = updateAvailability(editId, Number(nextAvail), reason || undefined);
-                if (!res.ok) toast.error(res.error);
+                const res = await updateAvailability(editId, Number(nextAvail), reason || undefined);
+                if (!res.ok) toast.error(res.error ?? "Could not update availability.");
                 else {
                   toast.success("Availability updated.");
                   setEditId(null);

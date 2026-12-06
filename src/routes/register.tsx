@@ -6,9 +6,11 @@ import { Logo } from "@/components/fanecto/logo";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
-import { ROLE_HOME, ROLE_LABEL } from "@/lib/fanecto/constants";
-import type { Role } from "@/lib/fanecto/types";
+import { endpointStatus, isApiError } from "@/api";
+import { register } from "@/api/services/auth";
+import { ROLE_HOME } from "@/lib/fanecto/constants";
 import { useFanecto } from "@/lib/fanecto/store";
+import type { Role } from "@/lib/fanecto/types";
 
 const searchSchema = z.object({
   role: z.enum(["student", "seeker", "landlord", "agent", "inspector"]).optional(),
@@ -27,10 +29,19 @@ const roles: { value: Role; label: string; hint: string }[] = [
   { value: "inspector", label: "Inspector", hint: "Accept inspection jobs and submit reports" },
 ];
 
+/**
+ * Registration page — wired to FastAPI (`POST /api/v1/auth/register`, agreed).
+ *
+ * Accounts are created by the backend; the browser never stores the password
+ * and never fabricates a session. `admin` is not an offered role — the server
+ * rejects it independently (422), so a self-granted privileged role is
+ * impossible from this form.
+ */
+const registrationReady = endpointStatus("auth.register") === "agreed";
+
 function RegisterPage() {
-  const navigate = useNavigate();
   const search = Route.useSearch();
-  const registerAccount = useFanecto((s) => s.registerAccount);
+  const navigate = useNavigate({ from: "/register" });
   const [role, setRole] = useState<Role>(search.role ?? "student");
   const [firstName, setFirstName] = useState("");
   const [lastName, setLastName] = useState("");
@@ -38,54 +49,59 @@ function RegisterPage() {
   const [phone, setPhone] = useState("");
   const [password, setPassword] = useState("");
   const [showPw, setShowPw] = useState(false);
-  const [loading, setLoading] = useState(false);
-  const [error, setError] = useState("");
+  const [submitting, setSubmitting] = useState(false);
+  const [formError, setFormError] = useState<string | null>(null);
+
+  async function onSubmit(e: React.FormEvent) {
+    e.preventDefault();
+    if (!registrationReady || submitting) return;
+    setFormError(null);
+    setSubmitting(true);
+    try {
+      const user = await register({
+        email,
+        password,
+        firstName,
+        lastName,
+        phone: phone || undefined,
+        role,
+      });
+      useFanecto.getState().setSessionUser(user);
+      toast.success("Account created — welcome to Fanecto");
+      await navigate({ to: ROLE_HOME[user.role] });
+    } catch (err) {
+      if (isApiError(err)) {
+        if (err.kind === "conflict") setFormError("An account with this email already exists.");
+        else if (err.kind === "validation")
+          setFormError(err.fieldErrors[0]?.message ?? "Please check the highlighted fields and try again.");
+        else if (err.kind === "not_configured")
+          setFormError("Registration isn’t connected to the backend yet.");
+        else setFormError(err.message);
+      } else {
+        setFormError("Something went wrong. Please try again.");
+      }
+    } finally {
+      setSubmitting(false);
+    }
+  }
 
   return (
     <div className="mx-auto flex min-h-dvh max-w-md flex-col justify-center px-6 py-12">
       <Logo />
       <h1 className="mt-8 font-display text-3xl tracking-tight">Create an account</h1>
       <p className="mt-2 text-sm text-muted-foreground">
-        Create a new mock Fanecto account. This is demo authentication only — not production security.
+        Join Fanecto as a student, landlord, agent or inspector.
       </p>
-      <form
-        className="mt-6 space-y-4"
-        onSubmit={(e) => {
-          e.preventDefault();
-          setError("");
-          if (loading) return;
-          setLoading(true);
-          const res = registerAccount({
-            role,
-            firstName,
-            lastName,
-            email,
-            phone,
-            password,
-          });
-          setLoading(false);
-          if (!res.ok) {
-            setError(res.error ?? "Could not create account");
-            toast.error(res.error ?? "Could not create account");
-            return;
-          }
-          toast.success(`Welcome, ${firstName.trim()} — ${ROLE_LABEL[role]}`);
-          if (role === "inspector") {
-            void navigate({ to: "/inspector/dashboard" });
-          } else {
-            void navigate({ to: ROLE_HOME[role] });
-          }
-        }}
-      >
+      <form className="mt-6 space-y-4" onSubmit={onSubmit}>
         <div>
           <Label>I am a…</Label>
           <div className="mt-2 space-y-2">
             {roles.map((r) => (
               <label
                 key={r.value}
-                className={`flex cursor-pointer gap-3 rounded-xl border px-3 py-2.5 text-sm ${
+                className={`flex gap-3 rounded-xl border px-3 py-2.5 text-sm ${
                   role === r.value ? "border-primary bg-primary/5" : "border-border"
-                }`}
+                } ${registrationReady ? "cursor-pointer" : "opacity-90"}`}
               >
                 <input
                   type="radio"
@@ -93,6 +109,7 @@ function RegisterPage() {
                   className="mt-1"
                   checked={role === r.value}
                   onChange={() => setRole(r.value)}
+                  disabled={!registrationReady || submitting}
                 />
                 <span>
                   <span className="font-medium">{r.label}</span>
@@ -105,11 +122,25 @@ function RegisterPage() {
         <div className="grid gap-3 sm:grid-cols-2">
           <div>
             <Label htmlFor="fn">First name</Label>
-            <Input id="fn" className="mt-1.5" value={firstName} onChange={(e) => setFirstName(e.target.value)} required />
+            <Input
+              id="fn"
+              className="mt-1.5"
+              value={firstName}
+              onChange={(e) => setFirstName(e.target.value)}
+              required
+              disabled={!registrationReady || submitting}
+            />
           </div>
           <div>
             <Label htmlFor="ln">Last name</Label>
-            <Input id="ln" className="mt-1.5" value={lastName} onChange={(e) => setLastName(e.target.value)} required />
+            <Input
+              id="ln"
+              className="mt-1.5"
+              value={lastName}
+              onChange={(e) => setLastName(e.target.value)}
+              required
+              disabled={!registrationReady || submitting}
+            />
           </div>
         </div>
         <div>
@@ -122,14 +153,24 @@ function RegisterPage() {
             onChange={(e) => setEmail(e.target.value)}
             required
             autoComplete="email"
+            disabled={!registrationReady || submitting}
           />
         </div>
         <div>
           <Label htmlFor="phone">Phone</Label>
-          <Input id="phone" className="mt-1.5" value={phone} onChange={(e) => setPhone(e.target.value)} required />
+          <Input
+            id="phone"
+            type="tel"
+            className="mt-1.5"
+            value={phone}
+            onChange={(e) => setPhone(e.target.value)}
+            required
+            autoComplete="tel"
+            disabled={!registrationReady || submitting}
+          />
         </div>
         <div>
-          <Label htmlFor="pw">Password (demo)</Label>
+          <Label htmlFor="pw">Password</Label>
           <div className="relative mt-1.5">
             <Input
               id="pw"
@@ -139,6 +180,7 @@ function RegisterPage() {
               required
               minLength={6}
               autoComplete="new-password"
+              disabled={!registrationReady || submitting}
             />
             <button
               type="button"
@@ -148,16 +190,29 @@ function RegisterPage() {
               {showPw ? "Hide" : "Show"}
             </button>
           </div>
-          <p className="mt-1 text-xs text-muted-foreground">At least 6 characters. Stored only as a demo fingerprint.</p>
+          <p className="mt-1 text-xs text-muted-foreground">At least 6 characters.</p>
         </div>
-        {error ? (
-          <p className="text-sm text-red-700" role="alert">
-            {error}
+        {formError ? (
+          <p
+            className="rounded-lg border border-red-200 bg-red-50 px-4 py-3 text-sm text-red-900"
+            role="alert"
+          >
+            {formError}
           </p>
         ) : null}
-        <Button type="submit" className="w-full" disabled={loading}>
-          {loading ? "Creating…" : "Create account"}
+        <Button type="submit" className="w-full" disabled={!registrationReady || submitting}>
+          {submitting ? "Creating account…" : "Create account"}
         </Button>
+        {registrationReady ? null : (
+          <p
+            className="rounded-lg border border-dashed border-border bg-card/60 px-4 py-3 text-sm text-muted-foreground"
+            role="status"
+          >
+            <span className="font-medium text-foreground">Registration pending backend connection.</span>{" "}
+            Accounts are created by the backend, so this form stays disabled until the registration
+            contract is agreed and implemented.
+          </p>
+        )}
       </form>
       <p className="mt-6 text-center text-sm text-muted-foreground">
         Already have an account?{" "}

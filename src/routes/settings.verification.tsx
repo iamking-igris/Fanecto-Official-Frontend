@@ -32,7 +32,7 @@ function VerificationSettings() {
       <SettingsBack />
       <PageHeader
         title="Identity verification"
-        description="Demo submission only. Fanecto reviews it — you cannot approve yourself."
+        description="Submission only. Fanecto reviews it — you cannot approve yourself."
       />
       <SettingsSection title="Status">
         <div className="space-y-3 p-4 text-sm">
@@ -44,9 +44,14 @@ function VerificationSettings() {
           ) : null}
           {user.verificationStatus === "unverified" || user.verificationStatus === "rejected" ? (
             <IdentitySubmitForm />
+          ) : user.verificationStatus === "verified" ? (
+            <p className="text-muted-foreground">
+              Your identity is verified. Fanecto Verified is awarded separately by Fanecto.
+            </p>
           ) : (
             <p className="text-muted-foreground">
-              Your submission is with Fanecto operations. This demo does not automatically approve identity.
+              Your submission is with Fanecto operations. Approval is not automatic — a Fanecto admin
+              reviews it.
             </p>
           )}
         </div>
@@ -57,7 +62,7 @@ function VerificationSettings() {
 
 function IdentitySubmitForm() {
   const submitIdentityVerification = useFanecto((s) => s.submitIdentityVerification);
-  const [label, setLabel] = useState("National ID (demo label)");
+  const [label, setLabel] = useState("National ID");
   const [fileName, setFileName] = useState("");
   return (
     <div className="space-y-3">
@@ -68,13 +73,15 @@ function IdentitySubmitForm() {
           value={label}
           onChange={(e) => setLabel(e.target.value)}
         >
-          <option>National ID (demo label)</option>
-          <option>Passport (demo label)</option>
-          <option>Driver licence (demo label)</option>
+          <option>National ID</option>
+          <option>Passport</option>
+          <option>Driver licence</option>
         </select>
       </label>
       <label className="block space-y-1">
-        <span className="text-xs text-muted-foreground">File (local demo only)</span>
+        <span className="text-xs text-muted-foreground">
+          File name (sent as a label — file upload is not supported by the backend yet)
+        </span>
         <Input
           type="file"
           accept="image/*,.pdf"
@@ -85,10 +92,10 @@ function IdentitySubmitForm() {
       <Button
         type="button"
         size="sm"
-        onClick={() => {
-          const res = submitIdentityVerification(label + (fileName ? ` · ${fileName}` : ""));
+        onClick={async () => {
+          const res = await submitIdentityVerification(label + (fileName ? ` · ${fileName}` : ""));
           if (!res.ok) toast.error(res.error);
-          else toast.success("Submitted for review (demo) — not a real identity check");
+          else toast.success("Submitted for review — your status is now pending");
         }}
       >
         Submit for review

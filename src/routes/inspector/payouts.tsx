@@ -67,9 +67,9 @@ function PayoutsPage() {
     !account
       ? "Not added"
       : account.status === "verified"
-        ? "Verified (demo)"
+        ? "Verified"
         : account.status === "ready_for_review"
-          ? "Saved · demo review"
+          ? "Saved · awaiting review"
           : account.status === "awaiting_confirmation"
             ? "Pending confirmation"
             : account.status === "action_required"
@@ -81,13 +81,13 @@ function PayoutsPage() {
       <PageHeader
         kicker="Payouts"
         title="Bank account & payouts"
-        description="Add where Fanecto should send your 80% share after a report is submitted. This is mock frontend storage only — not a real bank transfer or BVN check."
+        description="Add where Fanecto should send your 80% share after a report is submitted. It is stored on this device only — not a real bank transfer or BVN check."
       />
 
       <div className="grid gap-3 sm:grid-cols-3">
         <MoneyTile label="Eligible" value={formatNaira(earnings.eligible)} hint="Report submitted" />
         <MoneyTile label="Processing" value={formatNaira(earnings.processing)} hint="Payout requested" />
-        <MoneyTile label="Paid out" value={formatNaira(earnings.paid)} hint="Demo completed" />
+        <MoneyTile label="Paid out" value={formatNaira(earnings.paid)} hint="Completed inspections" />
       </div>
 
       {/* Account card */}
@@ -119,16 +119,17 @@ function PayoutsPage() {
               {account.accountName}
             </p>
             <p className="text-xs text-muted-foreground">
-              Demo only. Name lookup is simulated. Never share real credentials in this prototype.
+              Payout details are not persisted by the backend yet — saving returns an error and
+              nothing leaves this device.
             </p>
           </div>
         ) : (
           <form
             className="mt-4 space-y-4"
-            onSubmit={(e) => {
+            onSubmit={async (e) => {
               e.preventDefault();
               if (!consent) {
-                toast.error("Confirm you understand this is a demo payout setup");
+                toast.error("Confirm the payout consent to continue");
                 return;
               }
               if (!isValidNuban(acct) && editing) {
@@ -145,17 +146,17 @@ function PayoutsPage() {
                 toast.error("Enter a 10-digit Nigerian account number");
                 return;
               }
-              const res = savePayoutAccount({
+              const res = await savePayoutAccount({
                 bankName: bank,
                 accountNumber: number,
                 accountName: name,
                 consentText:
-                  "I confirm these details are for Fanecto demo payout simulation only and do not constitute real bank verification.",
+                  "I confirm these details are for Fanecto payout setup and consent to verification.",
                 resolvedAccountName: name.trim(),
               });
               if (!res.ok) toast.error(res.error ?? "Could not save");
               else {
-                toast.success("Payout account saved (demo — not bank-verified)");
+                toast.success("Payout account saved");
                 setEditing(false);
                 setAcct("");
               }
@@ -201,7 +202,7 @@ function PayoutsPage() {
                 placeholder="As it appears at the bank"
               />
               <p className="mt-1 text-xs text-muted-foreground">
-                In production this would be resolved by a payment provider. Here you enter it for the demo.
+                The backend does not verify account names yet — no lookup is performed.
               </p>
             </div>
             <label className="flex items-start gap-2 text-sm">
@@ -212,8 +213,8 @@ function PayoutsPage() {
                 onChange={(e) => setConsent(e.target.checked)}
               />
               <span>
-                I understand this is a <strong>demo</strong> payout destination for Fanecto mock workflows, not a real
-                bank transfer setup.
+                I confirm these payout details are correct and consent to Fanecto storing them for
+                payout processing.
               </span>
             </label>
             <div className="flex flex-wrap gap-2">
@@ -237,8 +238,8 @@ function PayoutsPage() {
         </div>
         {payouts.length === 0 ? (
           <div className="rounded-2xl border border-dashed border-border px-4 py-8 text-center text-sm text-muted-foreground">
-            No payout records yet. Eligible earnings appear after you submit an inspection report. Requesting a payout
-            here remains a demo action — no money moves.
+            No payout records yet. Eligible earnings appear after you submit an inspection report.
+            Payouts are not implemented by the backend yet.
           </div>
         ) : (
           <ul className="space-y-2">
