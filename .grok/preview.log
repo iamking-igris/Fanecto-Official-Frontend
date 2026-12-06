@@ -20,3 +20,25 @@ npm notice run node scripts/with-app-env.mjs vite preview
  ╰─────────────────────────────────────────────────────────╯
 
   ➜  Local:   http://127.0.0.1:8081/
+npm notice run preview
+npm notice run node scripts/with-app-env.mjs vite preview
+
+ ╭────────── [Build Info] ─────────────╮
+ │                                     │
+ │  - Build Directory: .vercel/output  │
+ │  - Date: 12/6/2026, 11:57:14 PM     │
+ │  - Nitro Version: 3.0.260610-beta   │
+ │  - Nitro Preset: vercel             │
+ │                                     │
+ ╰─────────────────────────────────────╯
+
+
+ ╭─────────────── [Environment Variables] ─────────────────╮
+ │                                                         │
+ │  Loaded variables from .env files (preview mode only).  │
+ │  Set platform environment variables for production:     │
+ │   - VITE_API_BASE_URL                                   │
+ │                                                         │
+ ╰─────────────────────────────────────────────────────────╯
+
+  ➜  Local:   http://127.0.0.1:8081/
