@@ -1,1 +1,0 @@
-import{g as e}from"./utils-O1CpwRRK.js";import{bt as t}from"./index-IceyUwMo.js";import{t as n}from"./role-gate-CDezbabL.js";var r=e();function i(){return(0,r.jsx)(n,{allow:[`student`,`seeker`,`landlord`,`agent`,`inspector`,`admin`],children:(0,r.jsx)(`div`,{className:`mx-auto max-w-2xl pb-10`,children:(0,r.jsx)(t,{})})})}export{i as component};

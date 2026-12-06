@@ -1,0 +1,36 @@
+{
+  "url": "http://127.0.0.1:8081/",
+  "viewports": {
+    "desktop": {
+      "width": 1280,
+      "height": 800,
+      "status": 200,
+      "title": "Fanecto",
+      "hasCanvas": false,
+      "bodyTextLen": 4752,
+      "bodyTextHash": "e450b6af692017bc939ac97abb8f3105ef058b02846d4d0cf6753e96467ac46c",
+      "bodyTextPrefix": "FANECTO Homes Roommates How it works Pricing About Sign in NIGER",
+      "horizontalOverflow": false,
+      "consoleErrors": [],
+      "pageErrors": [],
+      "screenshot": "/home/king/Downloads/Fanecto-Frontend-Complete-Updated (1)/screenshots/vercel-preview-build.png"
+    },
+    "mobile": {
+      "width": 390,
+      "height": 844,
+      "status": 200,
+      "title": "Fanecto",
+      "hasCanvas": false,
+      "bodyTextLen": 4701,
+      "bodyTextHash": "e9441e4b38d0b628af139000a472a29fca32efaf1b48be778701870fb6ca8d64",
+      "bodyTextPrefix": "FANECTO NIGERIAN HOUSING · TRUST FIRST Find a home you can actua",
+      "horizontalOverflow": false,
+      "consoleErrors": [],
+      "pageErrors": [],
+      "screenshot": "/home/king/Downloads/Fanecto-Frontend-Complete-Updated (1)/screenshots/vercel-preview-build-mobile.png"
+    }
+  },
+  "brandWarnings": [],
+  "authWarnings": [],
+  "verdictFile": "/home/king/Downloads/Fanecto-Frontend-Complete-Updated (1)/screenshots/vercel-preview-build.json"
+}
