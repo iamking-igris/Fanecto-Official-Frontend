@@ -1,0 +1,10 @@
+services:
+  - type: web
+    name: fanecto-frontend
+    runtime: node
+    buildCommand: npm ci && npm run build
+    startCommand: npm start
+    healthCheckPath: /
+    envVars:
+      - key: VITE_API_BASE_URL
+        sync: false

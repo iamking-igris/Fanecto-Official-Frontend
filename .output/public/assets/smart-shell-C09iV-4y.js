@@ -1,0 +1,1 @@
+import{u as e}from"./utils-BiHmVkQD.js";import{t}from"./app-shell-CwmlB2pu.js";import{E as n,t as r}from"./index-O9-T_t6U.js";var i=e();function a({allow:e,children:a}){let o=n();return o&&e.includes(o.role)?(0,i.jsx)(t,{role:o.role,children:a}):(0,i.jsx)(r,{children:a})}export{a as t};

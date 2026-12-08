@@ -1,0 +1,1 @@
+import{F as e,L as t,o as n}from"./utils-BiHmVkQD.js";var r=t(e(),1);function i(e){let t=n();return r.useCallback(n=>t.navigate({...n,from:n.from??e?.from}),[e?.from,t])}export{i as t};
