@@ -17,7 +17,11 @@
  * once the corresponding backend contract is agreed.
  */
 
-import { apiBaseUrl, isBackendConfigured } from "./config.ts";
+import {
+  apiBaseUrl,
+  apiConfigurationErrorMessage,
+  isBackendConfigured,
+} from "./config.ts";
 import {
   ApiError,
   kindForStatus,
@@ -67,7 +71,7 @@ export interface ApiResult<T> {
 }
 
 export class ApiNotConfiguredError extends ApiError {
-  constructor(message = userMessageFor("not_configured")) {
+  constructor(message = apiConfigurationErrorMessage()) {
     super({ kind: "not_configured", message, status: null });
     this.name = "ApiNotConfiguredError";
   }

@@ -1,0 +1,1 @@
+import{u as e}from"./utils-BiHmVkQD.js";import{t}from"./role-gate-BGfRwQRy.js";import{t as n}from"./profile-panel-EkAUT7_z.js";var r=e(),i=()=>(0,r.jsx)(t,{allow:[`inspector`],children:(0,r.jsx)(n,{})});export{i as component};

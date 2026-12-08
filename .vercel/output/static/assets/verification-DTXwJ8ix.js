@@ -1,0 +1,1 @@
+import{u as e}from"./utils-BiHmVkQD.js";import{t}from"./role-gate-BGfRwQRy.js";import{t as n}from"./verification-panel-D2j7WV-J.js";var r=e(),i=()=>(0,r.jsx)(t,{allow:[`agent`],children:(0,r.jsx)(n,{})});export{i as component};

@@ -1,1 +1,0 @@
-import{u as e}from"./utils-BiHmVkQD.js";import{t}from"./role-gate-OEAmiuI4.js";import{t as n}from"./verification-panel-Biopb9ai.js";var r=e(),i=()=>(0,r.jsx)(t,{allow:[`landlord`],children:(0,r.jsx)(n,{})});export{i as component};

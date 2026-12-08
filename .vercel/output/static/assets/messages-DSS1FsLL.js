@@ -1,0 +1,1 @@
+import{u as e}from"./utils-BiHmVkQD.js";import{t}from"./inbox-DYlj4cBZ.js";import{b as n}from"./index-BZIcYEr2.js";import{t as r}from"./role-gate-BGfRwQRy.js";var i=e();function a(){let{c:e}=n.useSearch();return(0,i.jsx)(t,{initialId:e})}var o=()=>(0,i.jsx)(r,{allow:[`inspector`],children:(0,i.jsx)(a,{})});export{o as component};

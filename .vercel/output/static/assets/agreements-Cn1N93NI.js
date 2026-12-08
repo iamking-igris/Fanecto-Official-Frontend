@@ -1,0 +1,1 @@
+import{u as e}from"./utils-BiHmVkQD.js";import{n as t}from"./agreement-view-CTwda2qb.js";import{t as n}from"./role-gate-BGfRwQRy.js";var r=e(),i=()=>(0,r.jsx)(n,{allow:[`landlord`],children:(0,r.jsx)(t,{role:`landlord`})});export{i as component};

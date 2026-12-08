@@ -14,7 +14,7 @@
  * inspectable in tests.
  */
 
-type EnvBag = Record<string, string | undefined>;
+type EnvBag = Record<string, string | boolean | undefined>;
 
 /** Vite injects `import.meta.env`; Node (test runners) falls back to `process.env`. */
 const viteEnv: EnvBag = (import.meta as unknown as { env?: EnvBag }).env ?? {};
@@ -33,7 +33,28 @@ function readVar(name: string): string | undefined {
  * Returns an empty string when the environment declares no backend.
  */
 export function apiBaseUrl(): string {
-  return (readVar("VITE_API_BASE_URL") ?? "").replace(/\s+/g, "").replace(/\/+$/, "");
+  const configured = (readVar("VITE_API_BASE_URL") ?? "").replace(/\s+/g, "").replace(/\/+$/, "");
+
+  if (configured) {
+    try {
+      const url = new URL(configured);
+      const hostname = url.hostname.toLowerCase();
+      const loopback = hostname === "localhost" || hostname === "127.0.0.1" || hostname === "::1" || hostname === "[::1]";
+
+      // A browser bundle marked as production must never silently use a
+      // machine-local backend or an insecure HTTP origin.
+      if (viteEnv.PROD === true && (loopback || url.protocol !== "https:")) return "";
+      if (url.protocol !== "https:" && url.protocol !== "http:") return "";
+      return url.toString().replace(/\/+$/, "");
+    } catch {
+      return "";
+    }
+  }
+
+  // Local development uses the git-ignored .env value.
+  // Production has no fallback and refuses a missing or unsafe origin.
+
+  return "";
 }
 
 /**
@@ -45,4 +66,11 @@ export function apiBaseUrl(): string {
  */
 export function isBackendConfigured(): boolean {
   return apiBaseUrl().length > 0;
+}
+
+export function apiConfigurationErrorMessage(): string {
+  if (viteEnv.PROD === true) {
+    return "Fanecto API is not configured. Set VITE_API_BASE_URL to the deployed FastAPI HTTPS origin.";
+  }
+  return "Fanecto API is not configured.";
 }

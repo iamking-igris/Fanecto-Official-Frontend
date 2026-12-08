@@ -1,0 +1,1 @@
+import{u as e}from"./utils-BiHmVkQD.js";import{t}from"./role-gate-BGfRwQRy.js";import{t as n}from"./listing-wizard-CEkRPrC_.js";var r=e(),i=()=>(0,r.jsx)(t,{allow:[`landlord`],children:(0,r.jsx)(n,{mode:`landlord`})});export{i as component};
