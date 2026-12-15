@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import { createPortal } from "react-dom";
-import { AlertTriangle, Check, LocateFixed, MapPin, Minus, Move, Pencil, Plus, Search } from "lucide-react";
+import { AlertTriangle, Check, MapPin, Minus, Move, Pencil, Plus, Search } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
@@ -9,7 +9,6 @@ import {
   ADDRESS_NOT_FOUND,
   FALLBACK_CENTER,
   MIN_SUGGESTION_CHARS,
-  OUTSIDE_NIGERIA_HERE,
   OUTSIDE_NIGERIA_PIN,
   OVERVIEW_ZOOM,
   STREET_LEVEL_ZOOM,
@@ -24,7 +23,6 @@ import {
   hasValidCoordinates,
   isNigeriaCoordinate,
   pinAfterManualMove,
-  readCurrentPosition,
   reverseGeocode,
   subscribeGoogleMapsFailure,
   type AddressSuggestion,
@@ -130,7 +128,6 @@ export function LocationPicker({
   addressChangeRef.current = onAddressChange;
   const fieldsChangeRef = useRef(onLocationFieldsChange);
   fieldsChangeRef.current = onLocationFieldsChange;
-  const [locating, setLocating] = useState(false);
   const [suggestionBox, setSuggestionBox] = useState<{ top: number; left: number; width: number } | null>(null);
 
   useEffect(() => () => abortRef.current?.abort(), []);
@@ -337,8 +334,8 @@ export function LocationPicker({
   }, [mapVisible, attachMarker, handlePinMoved, mountTiles]);
 
   // Keep the pin in step with the address search result. A pending focus
-  // (suggestion, search, or current location) recentres at street level
-  // without changing zoom after a drag.
+  // (suggestion or search) recentres at street level without changing zoom
+  // after a drag.
   useEffect(() => {
     if (!hasPin || !mapReady) return;
     const focus = flyRef.current;
@@ -489,25 +486,6 @@ export function LocationPicker({
     }
   }, [publishAddress]);
 
-  const locateMe = useCallback(async () => {
-    setLocating(true);
-    setSearchError(null);
-    try {
-      const position = await readCurrentPosition();
-      if (!isNigeriaCoordinate(position.latitude, position.longitude)) {
-        setSearchError(OUTSIDE_NIGERIA_HERE);
-        return;
-      }
-      flyRef.current = { latitude: position.latitude, longitude: position.longitude };
-      setMapVisible(true);
-      handlePinMoved(position.latitude, position.longitude);
-    } catch (caught) {
-      setSearchError(caught instanceof GeocodeError ? caught.message : OUTSIDE_NIGERIA_HERE);
-    } finally {
-      setLocating(false);
-    }
-  }, [handlePinMoved]);
-
   useEffect(() => {
     if (!suggestionsOpen) return;
     const place = () => {
@@ -644,17 +622,6 @@ export function LocationPicker({
           Suggestions are limited to Nigeria. Pick one to drop the pin, or press Enter to search.
           Include a landmark if it helps, e.g. “Near campus gate”.
         </p>
-        <Button
-          type="button"
-          variant="outline"
-          size="sm"
-          className="mt-2"
-          onClick={() => void locateMe()}
-          disabled={locating}
-        >
-          <LocateFixed />
-          {locating ? "Finding you…" : "Use my current location"}
-        </Button>
       </div>
 
       {searchError ? (

@@ -24,8 +24,8 @@ export interface AddressSuggestion {
 
 /**
  * A pin update from the picker.
- * `googlePlaceId: null` clears the selected suggestion (drag, click, free
- * geocode, or current location). Omit it to leave the stored id alone.
+ * `googlePlaceId: null` clears the selected suggestion (drag, click, or free
+ * geocode). Omit it to leave the stored id alone.
  */
 export interface PinUpdate {
   latitude: number;
@@ -59,9 +59,6 @@ export const MAPS_LOAD_FAILED =
 export const OUTSIDE_NIGERIA_PIN =
   "That pin is outside Nigeria. Move it back into the country.";
 
-export const OUTSIDE_NIGERIA_HERE =
-  "Your current location is outside Nigeria. Search for the property address instead.";
-
 /** Street-level view used when a place or pin is chosen. */
 export const STREET_LEVEL_ZOOM = 17;
 
@@ -75,16 +72,6 @@ export const PLACE_DETAIL_FIELDS = ["id", "location", "formattedAddress", "addre
 export const GOOGLE_MAP_LIBRARIES = ["maps", "places", "geocoding"] as const;
 
 export const MIN_SUGGESTION_CHARS = 3;
-
-/**
- * Browser geolocation for "Use my current location".
- * `maximumAge: 0` refuses a cached fix; `enableHighAccuracy` asks for GPS.
- */
-export const HIGH_ACCURACY_GEOLOCATION: PositionOptions = {
-  enableHighAccuracy: true,
-  timeout: 12_000,
-  maximumAge: 0,
-};
 
 /** Backend column limits (Fanecto-Backend PR #1). */
 export const LOCATION_FIELD_LIMITS = {
@@ -185,13 +172,6 @@ export function locationValidationMessage(input: {
   }
   if (!input.confirmed) return "Confirm the map pin before continuing.";
   return null;
-}
-
-export function geolocationErrorMessage(code: number | undefined): string {
-  if (code === 1) return "Location permission was denied. Allow location access, or search for the address.";
-  if (code === 2) return "Your location is unavailable. Search for the address or drop the pin.";
-  if (code === 3) return "Finding your location timed out. Try again, or search for the address.";
-  return "This browser could not share your current location.";
 }
 
 export function describeMapsFailure(error: unknown): string {
@@ -299,8 +279,7 @@ export function suggestionFromPrediction(prediction: unknown): AddressSuggestion
 
 /**
  * Place id to store. Only an explicit suggestion selection sets it.
- * Drag, click, free-text geocode, and current location clear it: the pin is
- * no longer that place.
+ * Drag, click, and free-text geocode clear it: the pin is no longer that place.
  */
 export function googlePlaceIdAfter(
   action: "suggestion" | "manual",

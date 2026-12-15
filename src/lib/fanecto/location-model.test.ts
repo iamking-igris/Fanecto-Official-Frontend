@@ -2,7 +2,6 @@ import { describe, it } from "node:test";
 import assert from "node:assert/strict";
 import {
   GOOGLE_MAP_LIBRARIES,
-  HIGH_ACCURACY_GEOLOCATION,
   PLACE_DETAIL_FIELDS,
   STREET_LEVEL_ZOOM,
   RequestGate,
@@ -11,7 +10,6 @@ import {
   buildGeocodeRequest,
   buildReverseGeocodeRequest,
   describeMapsFailure,
-  geolocationErrorMessage,
   googleMapsBootstrapParams,
   googlePlaceIdAfter,
   hasValidCoordinates,
@@ -170,12 +168,6 @@ describe("maps loader contract", () => {
       assert.equal(PLACE_DETAIL_FIELDS.includes(field as (typeof PLACE_DETAIL_FIELDS)[number]), true);
     }
     assert.equal(STREET_LEVEL_ZOOM >= 16, true);
-  });
-
-  it("asks the browser for a fresh high-accuracy fix", () => {
-    assert.equal(HIGH_ACCURACY_GEOLOCATION.enableHighAccuracy, true);
-    assert.equal(HIGH_ACCURACY_GEOLOCATION.maximumAge, 0);
-    assert.equal(geolocationErrorMessage(1).includes("permission"), true);
   });
 
   it("does not repeat an API key from a maps error", () => {

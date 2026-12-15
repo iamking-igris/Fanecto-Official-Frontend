@@ -10,7 +10,6 @@
 import {
   ADDRESS_NOT_FOUND,
   GOOGLE_MAP_LIBRARIES,
-  HIGH_ACCURACY_GEOLOCATION,
   MAPS_AUTH_FAILED,
   MAPS_LOAD_FAILED,
   MAPS_NOT_CONFIGURED,
@@ -22,7 +21,6 @@ import {
   buildGeocodeRequest,
   buildReverseGeocodeRequest,
   describeMapsFailure,
-  geolocationErrorMessage,
   googleMapsApiKey,
   googleMapsBootstrapParams,
   hasValidCoordinates,
@@ -324,25 +322,6 @@ export async function reverseGeocode(latitude: number, longitude: number): Promi
     if (error instanceof GeocodeError && error.message !== ADDRESS_NOT_FOUND) throw error;
     return null;
   }
-}
-
-export function readCurrentPosition(): Promise<{ latitude: number; longitude: number; accuracy: number }> {
-  if (typeof navigator === "undefined" || !navigator.geolocation) {
-    return Promise.reject(new GeocodeError(geolocationErrorMessage(undefined)));
-  }
-  return new Promise((resolve, reject) => {
-    navigator.geolocation.getCurrentPosition(
-      (position) => {
-        resolve({
-          latitude: position.coords.latitude,
-          longitude: position.coords.longitude,
-          accuracy: position.coords.accuracy,
-        });
-      },
-      (error) => reject(new GeocodeError(geolocationErrorMessage(error.code))),
-      HIGH_ACCURACY_GEOLOCATION,
-    );
-  });
 }
 
 export async function createGoogleMap(
