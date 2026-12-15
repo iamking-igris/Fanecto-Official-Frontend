@@ -1,1 +1,0 @@
-import{u as e}from"./utils-BiHmVkQD.js";import{t}from"./role-gate-BGfRwQRy.js";import{t as n}from"./listing-wizard-CEkRPrC_.js";var r=e(),i=()=>(0,r.jsx)(t,{allow:[`agent`],children:(0,r.jsx)(n,{mode:`agent`})});export{i as component};

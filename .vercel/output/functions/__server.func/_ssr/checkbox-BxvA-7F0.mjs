@@ -2,7 +2,7 @@ import { i as __toESM } from "../_runtime.mjs";
 import { u as require_react } from "../_libs/@floating-ui/react-dom+[...].mjs";
 import { t as cn } from "./utils-C_uf36nf.mjs";
 import { p as require_jsx_runtime } from "../_libs/@radix-ui/react-avatar+[...].mjs";
-import { W as Check } from "../_libs/lucide-react.mjs";
+import { J as Check } from "../_libs/lucide-react.mjs";
 import { n as CheckboxIndicator, t as Checkbox$1 } from "../_libs/@radix-ui/react-checkbox+[...].mjs";
 //#region node_modules/.nitro/vite/services/ssr/assets/checkbox-BxvA-7F0.js
 var import_react = /* @__PURE__ */ __toESM(require_react());

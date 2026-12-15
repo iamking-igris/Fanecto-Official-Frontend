@@ -180,6 +180,12 @@ export interface Property {
   /** Public map pin set by the landlord or agent. Required for published listings. */
   latitude?: number;
   longitude?: number;
+  /**
+   * The landlord pressed "Use this pin" for the current coordinates. Wizard
+   * state only — the backend has no column for it, and the wizard refuses to
+   * continue or publish until it is true.
+   */
+  locationConfirmed?: boolean;
   annualRent: number;
   serviceCharge?: number;
   totalUnits?: number;

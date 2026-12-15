@@ -1,6 +1,6 @@
 import { b as Link } from "../_libs/@tanstack/react-router+[...].mjs";
 import { p as require_jsx_runtime } from "../_libs/@radix-ui/react-avatar+[...].mjs";
-import { V as ChevronRight } from "../_libs/lucide-react.mjs";
+import { G as ChevronRight } from "../_libs/lucide-react.mjs";
 import { t as PageHeader } from "./page-header-DJ4scXcT.mjs";
 import { a as SettingsSection, r as SettingsBack } from "./settings-ui-CGtHuC8j.mjs";
 //#region node_modules/.nitro/vite/services/ssr/assets/settings.legal-DXXPWr10.js

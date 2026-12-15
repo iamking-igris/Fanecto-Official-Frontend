@@ -6,6 +6,7 @@ import { useEffect, useMemo, useState } from "react";
 import { toast } from "sonner";
 import { FanectoVerifiedBadge, IdentityVerifiedBadge, InspectedBadge } from "@/components/fanecto/badges";
 import { CheckoutPanel } from "@/components/fanecto/checkout-panel";
+import { PropertyMap } from "@/components/fanecto/property-map";
 import { Stars } from "@/components/fanecto/stars";
 import { SmartShell } from "@/components/layout/smart-shell";
 import { Button } from "@/components/ui/button";
@@ -287,21 +288,14 @@ function PropertyDetailPage() {
               ))}
             </div>
 
-            {property.latitude != null && property.longitude != null ? (
-              <div className="mt-8">
-                <h2 className="font-display text-2xl">Location</h2>
-                <p className="mt-1 text-sm text-muted-foreground">
-                  {property.addressHint || `${property.area}, ${property.city}`} · Exact pin set by the lister
-                </p>
-                <div className="mt-3 overflow-hidden rounded-2xl border border-border">
-                  <iframe
-                    title="Property location"
-                    className="h-64 w-full"
-                    src={`https://www.openstreetmap.org/export/embed.html?bbox=${property.longitude - 0.01}%2C${property.latitude - 0.01}%2C${property.longitude + 0.01}%2C${property.latitude + 0.01}&layer=mapnik&marker=${property.latitude}%2C${property.longitude}`}
-                  />
-                </div>
-              </div>
-            ) : null}
+            <PropertyMap
+              className="mt-8"
+              latitude={property.latitude}
+              longitude={property.longitude}
+              address={property.addressHint}
+              area={property.area}
+              city={property.city}
+            />
 
             <h2 className="mt-10 font-display text-2xl">Amenities</h2>
             <ul className="mt-3 grid grid-cols-2 gap-2 text-sm sm:grid-cols-3">

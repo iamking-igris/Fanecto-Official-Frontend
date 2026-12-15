@@ -1,6 +1,7 @@
 import { useNavigate } from "@tanstack/react-router";
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { toast } from "sonner";
+import { LocationPicker } from "@/components/fanecto/location-picker";
 import { PageHeader } from "@/components/fanecto/page-header";
 import { Button } from "@/components/ui/button";
 import { Checkbox } from "@/components/ui/checkbox";
@@ -10,6 +11,7 @@ import { Progress } from "@/components/ui/progress";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { Textarea } from "@/components/ui/textarea";
 import { AMENITIES, PROPERTY_TYPES } from "@/lib/fanecto/constants";
+import { hasValidCoordinates, locationValidationMessage } from "@/lib/fanecto/location";
 import { useCurrentFanectoUser, useFanecto } from "@/lib/fanecto/store";
 import type { Property, PropertyType } from "@/lib/fanecto/types";
 
@@ -34,9 +36,14 @@ export function ListingWizard({ mode }: { mode: "landlord" | "agent" }) {
   const [type, setType] = useState<PropertyType>("self-contain");
   const [city, setCity] = useState("Lagos");
   const [area, setArea] = useState("Yaba");
+  /** Full address of the property — persisted as the backend's `address_line`. */
   const [addressHint, setAddressHint] = useState("");
-  const [latitude, setLatitude] = useState("");
-  const [longitude, setLongitude] = useState("");
+  const [latitude, setLatitude] = useState<number | undefined>(undefined);
+  const [longitude, setLongitude] = useState<number | undefined>(undefined);
+  /** The landlord pressed "Use this pin" for the current coordinates. */
+  const [pinConfirmed, setPinConfirmed] = useState(false);
+  /** Blocking message set when Continue / Publish is attempted too early. */
+  const [locationError, setLocationError] = useState<string | null>(null);
   const [annualRent, setAnnualRent] = useState("800000");
   const [estateCharge, setEstateCharge] = useState("0");
   const [totalUnits, setTotalUnits] = useState("1");
@@ -49,6 +56,16 @@ export function ListingWizard({ mode }: { mode: "landlord" | "agent" }) {
   const [uploading, setUploading] = useState(false);
   const [uploadError, setUploadError] = useState<string | null>(null);
   const [videoUrl, setVideoUrl] = useState("");
+
+  const addressText = addressHint.trim();
+  const pinReady = hasValidCoordinates(latitude, longitude);
+  /** Continue and Publish both require: address + valid pin + explicit confirm. */
+  const locationReady = addressText.length > 0 && pinReady && pinConfirmed;
+
+  // Once the location becomes complete, retire the message that blocked it.
+  useEffect(() => {
+    if (locationError && locationReady) setLocationError(null);
+  }, [locationError, locationReady]);
 
   if (mode === "agent" && user?.verificationStatus !== "verified") {
     return (
@@ -73,9 +90,10 @@ export function ListingWizard({ mode }: { mode: "landlord" | "agent" }) {
     city,
     area,
     state: city === "Abuja" ? "FCT" : city,
-    addressHint: addressHint || area,
-    latitude: latitude ? Number(latitude) : undefined,
-    longitude: longitude ? Number(longitude) : undefined,
+    addressHint: addressText || area,
+    latitude: pinReady ? latitude : undefined,
+    longitude: pinReady ? longitude : undefined,
+    locationConfirmed: pinReady && pinConfirmed,
     annualRent: Number(annualRent) || 0,
     serviceCharge: Number(estateCharge) || undefined,
     totalUnits: total,
@@ -115,6 +133,42 @@ export function ListingWizard({ mode }: { mode: "landlord" | "agent" }) {
     if (added.length) setImages((prev) => [...prev, ...added]);
     setUploading(false);
     if (failures.length) setUploadError(failures.join(" "));
+  }
+
+  /** Editing the address invalidates the confirmed pin until it is re-searched. */
+  function handleAddressChange(value: string) {
+    setAddressHint(value);
+    setPinConfirmed(false);
+    setLocationError(null);
+  }
+
+  /** Every pin move (drag or map tap) clears confirmation — never silent. */
+  function handlePinChange(coords: { latitude: number; longitude: number }) {
+    setLatitude(coords.latitude);
+    setLongitude(coords.longitude);
+    setPinConfirmed(false);
+    setLocationError(null);
+  }
+
+  function handlePinConfirm() {
+    setPinConfirmed(true);
+    setLocationError(null);
+  }
+
+  function handleContinue() {
+    if (step === 1) {
+      const message = locationValidationMessage({
+        addressText,
+        pinReady,
+        confirmed: pinConfirmed,
+      });
+      if (message) {
+        setLocationError(message);
+        toast.error(message);
+        return;
+      }
+    }
+    setStep((s) => s + 1);
   }
 
   return (
@@ -162,29 +216,37 @@ export function ListingWizard({ mode }: { mode: "landlord" | "agent" }) {
 
         {step === 1 && (
           <>
-            <div>
-              <Label>City</Label>
-              <Input className="mt-1.5" value={city} onChange={(e) => setCity(e.target.value)} />
-            </div>
-            <div>
-              <Label>Area</Label>
-              <Input className="mt-1.5" value={area} onChange={(e) => setArea(e.target.value)} />
-            </div>
-            <div>
-              <Label>Location hint</Label>
-              <Input className="mt-1.5" value={addressHint} onChange={(e) => setAddressHint(e.target.value)} placeholder="Near campus gate / estate name" />
-            </div>
+            <LocationPicker
+              address={addressHint}
+              onAddressChange={handleAddressChange}
+              latitude={latitude}
+              longitude={longitude}
+              confirmed={pinConfirmed}
+              onPinChange={handlePinChange}
+              onConfirm={handlePinConfirm}
+              error={locationError}
+              city={city}
+              area={area}
+              onLocationFieldsChange={(fields) => {
+                if (fields.city) setCity(fields.city);
+                if (fields.area) setArea(fields.area);
+                setPinConfirmed(false);
+              }}
+            />
             <div className="grid gap-3 sm:grid-cols-2">
               <div>
-                <Label>Latitude (public pin)</Label>
-                <Input className="mt-1.5" inputMode="decimal" value={latitude} onChange={(e) => setLatitude(e.target.value)} placeholder="6.5145" />
+                <Label>City</Label>
+                <Input className="mt-1.5" value={city} onChange={(e) => setCity(e.target.value)} />
               </div>
               <div>
-                <Label>Longitude (public pin)</Label>
-                <Input className="mt-1.5" inputMode="decimal" value={longitude} onChange={(e) => setLongitude(e.target.value)} placeholder="3.3865" />
+                <Label>Area</Label>
+                <Input className="mt-1.5" value={area} onChange={(e) => setArea(e.target.value)} />
               </div>
             </div>
-            <p className="text-xs text-muted-foreground">The exact pin is public on the listing. Students and inspectors use it for location and transport quotes.</p>
+            <p className="text-xs text-muted-foreground">
+              City and area drive browse filters. The confirmed pin is public on the listing —
+              students and inspectors use it for directions and transport quotes.
+            </p>
           </>
         )}
 
@@ -321,7 +383,13 @@ export function ListingWizard({ mode }: { mode: "landlord" | "agent" }) {
         {step === 5 && (
           <div className="space-y-3 rounded-xl bg-secondary p-4 text-sm">
             <p className="font-medium text-base">{payload.title}</p>
+            <p className="break-words">{addressText || "Full address not set yet"}</p>
             <p>{payload.area}, {payload.city} · ₦{payload.annualRent.toLocaleString("en-NG")} / year</p>
+            <p className={locationReady ? "text-xs text-success" : "text-xs text-destructive"}>
+              {locationReady
+                ? "Location confirmed — full address and public pin are set."
+                : "Location incomplete: enter the full address and confirm the map pin before publishing."}
+            </p>
             <p>Units: {available} available of {total} total ({occupied} occupied)</p>
             <p>{images.length} photos{videoUrl ? " · 1 video" : ""}</p>
             {(payload.serviceCharge ?? 0) > 0 || total > 1 || available < total || videoUrl ? (
@@ -348,7 +416,7 @@ export function ListingWizard({ mode }: { mode: "landlord" | "agent" }) {
           <Button type="button" variant="outline" onClick={() => setStep((s) => s - 1)}>Back</Button>
         ) : null}
         {step < STEPS.length - 1 ? (
-          <Button type="button" disabled={step === 4 && !canContinueFromPhotos} onClick={() => setStep((s) => s + 1)}>
+          <Button type="button" disabled={step === 4 && !canContinueFromPhotos} onClick={handleContinue}>
             Continue
           </Button>
         ) : (
@@ -362,6 +430,18 @@ export function ListingWizard({ mode }: { mode: "landlord" | "agent" }) {
               }
               if (images.length < 4) {
                 toast.error("At least 4 photos are required.");
+                return;
+              }
+              // A listing can never publish without a confirmed public pin.
+              const locationMessage = locationValidationMessage({
+                addressText,
+                pinReady,
+                confirmed: pinConfirmed,
+              });
+              if (locationMessage) {
+                setStep(1);
+                setLocationError(locationMessage);
+                toast.error(locationMessage);
                 return;
               }
               const res = await publishListing(payload as Omit<Property, "id" | "createdAt" | "savedCount" | "status" | "inspected">);

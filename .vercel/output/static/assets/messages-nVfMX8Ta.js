@@ -1,0 +1,1 @@
+import{u as e}from"./utils-Seg5Y1zE.js";import{t}from"./inbox-BdtGS0Pz.js";import{w as n}from"./index-DdLJ6c4r.js";import{t as r}from"./role-gate-Dxnjka0_.js";var i=e();function a(){let{c:e}=n.useSearch();return(0,i.jsx)(r,{allow:[`student`,`seeker`],children:(0,i.jsx)(t,{initialId:e})})}export{a as component};

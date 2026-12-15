@@ -730,6 +730,48 @@ var Mic = createLucideIcon("mic", [
 * This source code is licensed under the ISC license.
 * See the LICENSE file in the root directory of this source tree.
 */
+var Minus = createLucideIcon("minus", [["path", {
+	d: "M5 12h14",
+	key: "1ays0h"
+}]]);
+/**
+* @license lucide-react v0.510.0 - ISC
+*
+* This source code is licensed under the ISC license.
+* See the LICENSE file in the root directory of this source tree.
+*/
+var Move = createLucideIcon("move", [
+	["path", {
+		d: "M12 2v20",
+		key: "t6zp3m"
+	}],
+	["path", {
+		d: "m15 19-3 3-3-3",
+		key: "11eu04"
+	}],
+	["path", {
+		d: "m19 9 3 3-3 3",
+		key: "1mg7y2"
+	}],
+	["path", {
+		d: "M2 12h20",
+		key: "9i4pu4"
+	}],
+	["path", {
+		d: "m5 9-3 3 3 3",
+		key: "j64kie"
+	}],
+	["path", {
+		d: "m9 5 3-3 3 3",
+		key: "l8vdw6"
+	}]
+]);
+/**
+* @license lucide-react v0.510.0 - ISC
+*
+* This source code is licensed under the ISC license.
+* See the LICENSE file in the root directory of this source tree.
+*/
 var Paperclip = createLucideIcon("paperclip", [["path", {
 	d: "M13.234 20.252 21 12.3",
 	key: "1cbrk9"
@@ -764,9 +806,35 @@ var Pause = createLucideIcon("pause", [["rect", {
 * This source code is licensed under the ISC license.
 * See the LICENSE file in the root directory of this source tree.
 */
+var Pencil = createLucideIcon("pencil", [["path", {
+	d: "M21.174 6.812a1 1 0 0 0-3.986-3.987L3.842 16.174a2 2 0 0 0-.5.83l-1.321 4.352a.5.5 0 0 0 .623.622l4.353-1.32a2 2 0 0 0 .83-.497z",
+	key: "1a8usu"
+}], ["path", {
+	d: "m15 5 4 4",
+	key: "1mk7zo"
+}]]);
+/**
+* @license lucide-react v0.510.0 - ISC
+*
+* This source code is licensed under the ISC license.
+* See the LICENSE file in the root directory of this source tree.
+*/
 var Play = createLucideIcon("play", [["polygon", {
 	points: "6 3 20 12 6 21 6 3",
 	key: "1oa8hb"
+}]]);
+/**
+* @license lucide-react v0.510.0 - ISC
+*
+* This source code is licensed under the ISC license.
+* See the LICENSE file in the root directory of this source tree.
+*/
+var Plus = createLucideIcon("plus", [["path", {
+	d: "M5 12h14",
+	key: "1ays0h"
+}], ["path", {
+	d: "M12 5v14",
+	key: "s699le"
 }]]);
 /**
 * @license lucide-react v0.510.0 - ISC
@@ -1125,4 +1193,4 @@ var X = createLucideIcon("x", [["path", {
 	key: "d8bk6v"
 }]]);
 //#endregion
-export { Image as A, CircleCheck as B, Menu as C, LifeBuoy as D, Lock as E, FileText as F, Calendar as G, ChevronLeft as H, Eye as I, Bell as J, CalendarClock as K, EyeOff as L, Heart as M, Handshake as N, LayoutDashboard as O, Flag as P, ClipboardList as R, MessageSquare as S, LogOut as T, ChevronDown as U, ChevronRight as V, Check as W, BadgeCheck as X, Banknote as Y, ArrowRight as Z, Receipt as _, TriangleAlert as a, Paperclip as b, Sparkles as c, ShieldCheck as d, ShieldAlert as f, Search as g, Send as h, UserRound as i, House as j, Info as k, SlidersHorizontal as l, Settings as m, Wallet as n, Star as o, Share2 as p, Building2 as q, Users as r, Square as s, X as t, Shield as u, Play as v, MapPin as w, Mic as x, Pause as y, ClipboardCheck as z };
+export { Banknote as $, Lock as A, Eye as B, Move as C, Menu as D, MessageSquare as E, House as F, ChevronRight as G, ClipboardList as H, Heart as I, Check as J, ChevronLeft as K, Handshake as L, LayoutDashboard as M, Info as N, MapPin as O, Image as P, Bell as Q, Flag as R, Paperclip as S, Mic as T, ClipboardCheck as U, EyeOff as V, CircleCheck as W, CalendarClock as X, Calendar as Y, Building2 as Z, Receipt as _, TriangleAlert as a, Pencil as b, Sparkles as c, ShieldCheck as d, BadgeCheck as et, ShieldAlert as f, Search as g, Send as h, UserRound as i, LifeBuoy as j, LogOut as k, SlidersHorizontal as l, Settings as m, Wallet as n, Star as o, Share2 as p, ChevronDown as q, Users as r, Square as s, X as t, ArrowRight as tt, Shield as u, Plus as v, Minus as w, Pause as x, Play as y, FileText as z };

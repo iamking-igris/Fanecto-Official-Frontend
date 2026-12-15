@@ -1,0 +1,1 @@
+import{u as e}from"./utils-Seg5Y1zE.js";import{m as t}from"./index-DdLJ6c4r.js";import{t as n}from"./agreement-view-DgRIpm4d.js";import{t as r}from"./role-gate-Dxnjka0_.js";var i=e(),a=function(){let{id:e}=t.useParams();return(0,i.jsx)(r,{allow:[`admin`],children:(0,i.jsx)(n,{id:e,role:`admin`})})};export{a as component};
