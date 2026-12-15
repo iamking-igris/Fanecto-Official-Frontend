@@ -11,7 +11,7 @@ import {
   Users,
   Wallet,
 } from "lucide-react";
-import { useMemo, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import { PropertyCard } from "@/components/fanecto/property-card";
 import { PublicShell } from "@/components/layout/public-shell";
 import { Button } from "@/components/ui/button";
@@ -21,7 +21,11 @@ import { useFanecto } from "@/lib/fanecto/store";
 export const Route = createFileRoute("/")({ component: HomePage });
 
 function HomePage() {
+  const loadProperties = useFanecto((s) => s.loadProperties);
   const properties = useFanecto((s) => s.properties);
+  useEffect(() => {
+    void loadProperties();
+  }, [loadProperties]);
   const featured = useMemo(
     () => properties.filter((p) => p.status === "published").slice(0, 6),
     [properties],

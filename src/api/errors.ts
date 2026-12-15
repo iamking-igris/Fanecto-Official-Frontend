@@ -110,6 +110,29 @@ export function userMessageFor(kind: ApiErrorKind): string {
   return KIND_MESSAGE[kind];
 }
 
+/**
+ * Message from the agreed Fanecto envelope `{ error: { code, message, details } }`.
+ * Returns null when the body is missing, unrelated, or looks like a server dump.
+ */
+export function readErrorEnvelopeMessage(raw: string | null): string | null {
+  if (!raw) return null;
+  let parsed: unknown;
+  try {
+    parsed = JSON.parse(raw);
+  } catch {
+    return null;
+  }
+  if (!parsed || typeof parsed !== "object") return null;
+  const error = (parsed as { error?: unknown }).error;
+  if (!error || typeof error !== "object") return null;
+  const message = (error as { message?: unknown }).message;
+  if (typeof message !== "string") return null;
+  const trimmed = message.trim();
+  if (!trimmed || trimmed.length > 300) return null;
+  if (/traceback|sqlalchemy|internal server error/i.test(trimmed)) return null;
+  return trimmed;
+}
+
 /** Best-effort extraction of field errors from an unagreed response envelope. */
 export function parseFieldErrors(raw: string | null): ApiFieldError[] {
   if (!raw) return [];

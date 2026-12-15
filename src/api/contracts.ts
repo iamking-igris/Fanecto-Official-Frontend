@@ -103,13 +103,33 @@ export const ENDPOINTS: readonly ApiEndpoint[] = [
     status: "agreed",
     note: "rows start status=draft; draft content persists via PATCH /properties/{id}",
   },
-  { operation: "properties.publish", method: "POST", domain: "properties", status: "agreed" },
+  {
+    operation: "properties.publish",
+    method: "POST",
+    domain: "properties",
+    status: "agreed",
+    note: "POST /properties/{id}/publish — draft, unpublished, or rented (relist) → published",
+  },
+  {
+    operation: "properties.unpublish",
+    method: "POST",
+    domain: "properties",
+    status: "agreed",
+    note: "POST /properties/{id}/unpublish — published → unpublished; draft or rented is 409",
+  },
+  {
+    operation: "properties.delete",
+    method: "DELETE",
+    domain: "properties",
+    status: "agreed",
+    note: "DELETE /properties/{id} soft-deletes; 409 while an active paid rental exists",
+  },
   {
     operation: "properties.setStatus",
     method: "PATCH",
     domain: "properties",
     status: "not_agreed",
-    note: "only publish exists (properties.publish); pause/unavailable transitions NOT IMPLEMENTED",
+    note: "status is not a PATCH field; use publish, unpublish, or delete",
   },
   {
     operation: "properties.setAvailability",
@@ -134,7 +154,21 @@ export const ENDPOINTS: readonly ApiEndpoint[] = [
     method: "DELETE",
     domain: "properties",
     status: "agreed",
-    note: "DELETE /properties/{id}/images/{imageId} (owner/agent/admin only)",
+    note: "DELETE /properties/{id}/images/{imageId} — row and stored object; next image becomes cover",
+  },
+  {
+    operation: "properties.images.cover",
+    method: "POST",
+    domain: "properties",
+    status: "agreed",
+    note: "POST /properties/{id}/images/{imageId}/cover",
+  },
+  {
+    operation: "properties.images.order",
+    method: "PUT",
+    domain: "properties",
+    status: "agreed",
+    note: "PUT /properties/{id}/images/order { image_ids } lists every image once",
   },
 
   // --- Inspections (primary differentiator) -------------------------------
@@ -257,7 +291,14 @@ export const ENDPOINTS: readonly ApiEndpoint[] = [
   // All four map to one verified pipeline: POST /uploads/presign → PUT
   // upload_url (raw bytes) → GET /files/{key}. Purposes: property_image,
   // avatar, id_document, inspection_photo (all in ALLOWED_PURPOSES).
-  { operation: "uploads.propertyImage", method: "POST", domain: "files", status: "agreed", note: "presign purpose=property_image (public)" },
+  { operation: "uploads.propertyImage", method: "POST", domain: "files", status: "agreed", note: "presign purpose=property_image (public), then POST /uploads/complete" },
+  {
+    operation: "uploads.complete",
+    method: "POST",
+    domain: "files",
+    status: "agreed",
+    note: "POST /uploads/complete { key, purpose } after the PUT succeeds",
+  },
   { operation: "uploads.profileImage", method: "POST", domain: "files", status: "agreed", note: "presign purpose=avatar (public)" },
   { operation: "uploads.identityDocument", method: "POST", domain: "files", status: "agreed", note: "presign purpose=id_document (auth+ownership to read)" },
   { operation: "uploads.inspectionPhoto", method: "POST", domain: "files", status: "agreed", note: "presign purpose=inspection_photo (auth+ownership to read)" },

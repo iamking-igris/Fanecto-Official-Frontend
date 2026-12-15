@@ -139,13 +139,39 @@ export function propertyStatusLabel(status: PropertyStatus) {
   const map: Record<PropertyStatus, string> = {
     draft: "Draft",
     pending: "Pending eligibility",
-    published: "Published",
+    published: "Live",
+    unpublished: "Unpublished",
     reserved: "Reserved",
     rented: "Rented",
     unavailable: "Unavailable",
     archived: "Archived",
+    deleted: "Deleted",
   };
   return map[status];
+}
+
+/** Suffix after the naira amount. Unknown values stay on the annual default. */
+export function rentPeriodLabel(frequency?: string | null) {
+  switch (frequency) {
+    case "monthly":
+      return "per month";
+    case "quarterly":
+      return "per quarter";
+    case "weekly":
+      return "per week";
+    default:
+      return "per year";
+  }
+}
+
+/** Cover photo when the server flagged one, otherwise the first gallery URL. */
+export function listingCoverUrl(property: {
+  images?: string[];
+  photos?: { url: string; isCover: boolean }[];
+}) {
+  const cover = property.photos?.find((photo) => photo.isCover && photo.url);
+  if (cover) return cover.url;
+  return property.images?.find((src) => Boolean(src));
 }
 
 export function agreementStatusLabel(status: AgreementStatus) {

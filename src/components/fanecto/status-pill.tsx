@@ -20,7 +20,8 @@ const tone = (s: string): "success" | "warning" | "danger" | "secondary" | "outl
   if (["pending", "processing", "settlement_pending", "negotiating", "in_progress", "payment_pending", "awaiting_confirmation", "awaiting_property_authorization", "paid"].includes(s))
     return "warning";
   if (["rejected", "suspended", "failed", "disputed", "cancelled", "restricted", "declined", "access_declined"].includes(s)) return "danger";
-  if (["rented", "unavailable", "ended", "archived"].includes(s)) return "outline";
+  if (["rented", "unpublished", "unavailable", "ended", "archived"].includes(s)) return "outline";
+  if (s === "deleted") return "danger";
   return "secondary";
 };
 

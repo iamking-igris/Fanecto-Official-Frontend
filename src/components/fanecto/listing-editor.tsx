@@ -1,0 +1,682 @@
+import { Link, useNavigate } from "@tanstack/react-router";
+import { ChevronDown, ChevronUp, Star } from "lucide-react";
+import { useEffect, useState } from "react";
+import { toast } from "sonner";
+import { isApiError } from "@/api/errors";
+import {
+  attachPropertyImage,
+  detachPropertyImage,
+  getProperty,
+  reorderPropertyImages,
+  setPropertyCover,
+  toProperty,
+  updateProperty,
+  type PropertyUpdateInput,
+} from "@/api/services/properties";
+import { ListingActions } from "@/components/fanecto/listing-actions";
+import { LocationPicker } from "@/components/fanecto/location-picker";
+import { PageHeader } from "@/components/fanecto/page-header";
+import { ErrorState } from "@/components/fanecto/empty-state";
+import { PropertyPill } from "@/components/fanecto/status-pill";
+import { Button } from "@/components/ui/button";
+import { Checkbox } from "@/components/ui/checkbox";
+import { Input } from "@/components/ui/input";
+import { Label } from "@/components/ui/label";
+import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
+import { Textarea } from "@/components/ui/textarea";
+import {
+  Dialog,
+  DialogContent,
+  DialogDescription,
+  DialogFooter,
+  DialogHeader,
+  DialogTitle,
+} from "@/components/ui/dialog";
+import { AMENITIES, PROPERTY_TYPES } from "@/lib/fanecto/constants";
+import { formatDate, formatNaira, rentPeriodLabel } from "@/lib/fanecto/format";
+import { hasValidCoordinates, type PinUpdate } from "@/lib/fanecto/location";
+import { rememberProperty, useCurrentFanectoUser, useFanecto } from "@/lib/fanecto/store";
+import type { Property, PropertyPhoto, PropertyType } from "@/lib/fanecto/types";
+
+const FREQUENCIES = [
+  { value: "annually", label: "Yearly" },
+  { value: "quarterly", label: "Quarterly" },
+  { value: "monthly", label: "Monthly" },
+] as const;
+
+interface Draft {
+  title: string;
+  description: string;
+  type: string;
+  state: string;
+  city: string;
+  area: string;
+  addressHint: string;
+  formattedAddress?: string;
+  googlePlaceId?: string;
+  latitude?: number;
+  longitude?: number;
+  pinConfirmed: boolean;
+  annualRent: string;
+  rentFrequency: string;
+  bedrooms: string;
+  bathrooms: string;
+  amenities: string[];
+}
+
+function draftFrom(property: Property): Draft {
+  return {
+    title: property.title,
+    description: property.description,
+    type: property.type,
+    state: property.state,
+    city: property.city,
+    area: property.area,
+    addressHint: property.addressHint,
+    formattedAddress: property.formattedAddress,
+    googlePlaceId: property.googlePlaceId,
+    latitude: property.latitude,
+    longitude: property.longitude,
+    pinConfirmed: hasValidCoordinates(property.latitude, property.longitude),
+    annualRent: property.annualRent ? String(property.annualRent) : "",
+    rentFrequency: property.rentFrequency || "annually",
+    bedrooms: String(property.bedrooms ?? 0),
+    bathrooms: String(property.bathrooms ?? 0),
+    amenities: [...property.amenities],
+  };
+}
+
+function messageOf(err: unknown, fallback: string) {
+  if (isApiError(err)) return err.message;
+  if (err instanceof Error && err.message) return err.message;
+  return fallback;
+}
+
+function sortedPhotos(property: Property): PropertyPhoto[] {
+  return [...(property.photos ?? [])].sort((a, b) => a.sortOrder - b.sortOrder);
+}
+
+export function ListingEditor({ propertyId }: { propertyId: string }) {
+  const navigate = useNavigate();
+  const user = useCurrentFanectoUser();
+  const uploadPropertyImage = useFanecto((s) => s.uploadPropertyImage);
+  const users = useFanecto((s) => s.users);
+
+  const [property, setProperty] = useState<Property | null>(null);
+  const [form, setForm] = useState<Draft | null>(null);
+  const [phase, setPhase] = useState<"loading" | "ready" | "missing" | "error">("loading");
+  const [loadError, setLoadError] = useState<string | null>(null);
+  const [locationError, setLocationError] = useState<string | null>(null);
+  const [saving, setSaving] = useState(false);
+  const [imageBusy, setImageBusy] = useState<string | null>(null);
+  const [deletePhotoId, setDeletePhotoId] = useState<string | null>(null);
+
+  useEffect(() => {
+    let cancelled = false;
+    setPhase("loading");
+    setLoadError(null);
+    getProperty(propertyId)
+      .then((dto) => {
+        if (cancelled) return;
+        const row = toProperty(dto);
+        const userId = user?.id;
+        if (userId && row.landlordId !== userId && row.agentId !== userId) {
+          setPhase("missing");
+          return;
+        }
+        rememberProperty(row);
+        setProperty(row);
+        setForm(draftFrom(row));
+        setPhase("ready");
+      })
+      .catch((err: unknown) => {
+        if (cancelled) return;
+        if (isApiError(err) && err.kind === "not_found") {
+          setPhase("missing");
+          return;
+        }
+        setLoadError(messageOf(err, "Could not load this listing."));
+        setPhase("error");
+      });
+    return () => {
+      cancelled = true;
+    };
+  }, [propertyId, user?.id]);
+
+  async function refresh(rowId: string) {
+    const row = toProperty(await getProperty(rowId));
+    rememberProperty(row);
+    setProperty(row);
+    return row;
+  }
+
+  async function save() {
+    if (!property || !form) return;
+    const title = form.title.trim();
+    if (title.length < 3) {
+      toast.error("Title needs at least 3 characters.");
+      return;
+    }
+    if (!form.type || !form.state.trim() || !form.area.trim()) {
+      toast.error("Type, state, and area are required.");
+      return;
+    }
+    const rent = Math.round(Number(form.annualRent));
+    if (!Number.isFinite(rent) || rent <= 0) {
+      toast.error("Enter a rent amount greater than zero.");
+      return;
+    }
+    const pinReady = hasValidCoordinates(form.latitude, form.longitude);
+    if (pinReady && !form.pinConfirmed) {
+      setLocationError("Confirm the map pin before saving.");
+      toast.error("Confirm the map pin before saving.");
+      return;
+    }
+
+    const patch: PropertyUpdateInput = {
+      title,
+      description: form.description.trim(),
+      property_type: form.type,
+      state: form.state.trim(),
+      city: form.city.trim() || null,
+      area: form.area.trim(),
+      address_line: form.addressHint.trim() || null,
+      formatted_address: form.formattedAddress ?? null,
+      google_place_id: form.googlePlaceId ?? null,
+      rent_amount: rent,
+      rent_frequency: form.rentFrequency || "annually",
+      bedrooms: Math.max(0, Math.round(Number(form.bedrooms) || 0)),
+      bathrooms: Math.max(0, Math.round(Number(form.bathrooms) || 0)),
+      amenities: form.amenities,
+    };
+    if (pinReady && form.latitude !== undefined && form.longitude !== undefined) {
+      patch.latitude = form.latitude;
+      patch.longitude = form.longitude;
+    }
+
+    setSaving(true);
+    try {
+      const row = toProperty(await updateProperty(property.id, patch));
+      rememberProperty(row);
+      setProperty(row);
+      setForm(draftFrom(row));
+      toast.success("Changes saved.");
+    } catch (err) {
+      toast.error(messageOf(err, "Could not save this listing."));
+    } finally {
+      setSaving(false);
+    }
+  }
+
+  async function addFiles(list: FileList | null) {
+    if (!property || !list || list.length === 0) return;
+    setImageBusy("upload");
+    const failures: string[] = [];
+    let index = sortedPhotos(property).length;
+    for (const file of Array.from(list)) {
+      const uploaded = await uploadPropertyImage(file);
+      if (!uploaded.ok || !uploaded.key) {
+        failures.push(`${file.name}: ${uploaded.error ?? "upload failed"}`);
+        continue;
+      }
+      try {
+        await attachPropertyImage(property.id, {
+          object_key: uploaded.key,
+          is_cover: index === 0,
+          sort_order: index,
+        });
+        index += 1;
+      } catch (err) {
+        failures.push(`${file.name}: ${messageOf(err, "could not attach")}`);
+      }
+    }
+    try {
+      await refresh(property.id);
+    } catch (err) {
+      toast.error(messageOf(err, "Photos uploaded, but the listing could not be refreshed."));
+    }
+    setImageBusy(null);
+    const added = index - sortedPhotos(property).length;
+    if (failures.length) toast.error(failures.join(" "));
+    else if (added > 0) toast.success(added === 1 ? "Photo added." : "Photos added.");
+  }
+
+  async function movePhoto(index: number, delta: number) {
+    if (!property) return;
+    const photos = sortedPhotos(property);
+    const next = index + delta;
+    if (next < 0 || next >= photos.length) return;
+    const order = photos.map((photo) => photo.id);
+    const [moved] = order.splice(index, 1);
+    order.splice(next, 0, moved);
+    setImageBusy("order");
+    try {
+      await reorderPropertyImages(property.id, order);
+      await refresh(property.id);
+    } catch (err) {
+      toast.error(messageOf(err, "Could not reorder the photos."));
+    } finally {
+      setImageBusy(null);
+    }
+  }
+
+  async function makeCover(imageId: string) {
+    if (!property) return;
+    setImageBusy(imageId);
+    try {
+      await setPropertyCover(property.id, imageId);
+      await refresh(property.id);
+      toast.success("Cover photo updated.");
+    } catch (err) {
+      toast.error(messageOf(err, "Could not set the cover photo."));
+    } finally {
+      setImageBusy(null);
+    }
+  }
+
+  async function removePhoto(imageId: string) {
+    if (!property) return;
+    setImageBusy(imageId);
+    try {
+      await detachPropertyImage(property.id, imageId);
+      await refresh(property.id);
+      setDeletePhotoId(null);
+      toast.success("Photo removed.");
+    } catch (err) {
+      toast.error(messageOf(err, "Could not remove that photo."));
+    } finally {
+      setImageBusy(null);
+    }
+  }
+
+  if (phase === "loading") {
+    return <p className="text-sm text-muted-foreground">Loading listing…</p>;
+  }
+  if (phase === "missing") {
+    return (
+      <div className="space-y-4">
+        <h1 className="font-display text-3xl">Listing not available</h1>
+        <p className="text-sm text-muted-foreground">
+          This listing is missing, deleted, or it isn’t one you manage.
+        </p>
+        <Button asChild variant="outline" className="h-11">
+          <Link to="/landlord/properties">Back to listings</Link>
+        </Button>
+      </div>
+    );
+  }
+  if (phase === "error" || !property || !form) {
+    return (
+      <ErrorState
+        title="Couldn’t load this listing"
+        body={loadError ?? "Try again."}
+        onRetry={() => {
+          setPhase("loading");
+          setProperty(null);
+          void getProperty(propertyId)
+            .then((dto) => {
+              const row = toProperty(dto);
+              rememberProperty(row);
+              setProperty(row);
+              setForm(draftFrom(row));
+              setPhase("ready");
+            })
+            .catch((err: unknown) => {
+              setLoadError(messageOf(err, "Could not load this listing."));
+              setPhase("error");
+            });
+        }}
+      />
+    );
+  }
+
+  const photos = sortedPhotos(property);
+  const typeOptions = PROPERTY_TYPES.some((item) => item.value === form.type)
+    ? PROPERTY_TYPES
+    : [...PROPERTY_TYPES, { value: form.type as PropertyType, label: form.type }];
+  const frequencyOptions = FREQUENCIES.some((item) => item.value === form.rentFrequency)
+    ? [...FREQUENCIES]
+    : [...FREQUENCIES, { value: form.rentFrequency, label: form.rentFrequency }];
+  const renter = property.rentedByUserId
+    ? users.find((person) => person.id === property.rentedByUserId)?.displayName
+    : undefined;
+
+  return (
+    <div className="space-y-8">
+      <PageHeader
+        kicker="Listing"
+        title={property.title}
+        description={`${property.area}${property.city ? `, ${property.city}` : ""} · ${formatNaira(property.annualRent)} ${rentPeriodLabel(property.rentFrequency)}`}
+        actions={
+          <div className="flex flex-wrap items-center gap-2">
+            <PropertyPill status={property.status} />
+            <Button asChild variant="outline" className="h-11">
+              <Link to="/properties/$id" params={{ id: property.id }}>
+                Preview
+              </Link>
+            </Button>
+          </div>
+        }
+      />
+
+      {property.status === "rented" ? (
+        <div className="rounded-2xl border border-border bg-secondary/60 px-4 py-3 text-sm">
+          <p className="font-medium">Rented{property.rentedAt ? ` · ${formatDate(property.rentedAt)}` : ""}</p>
+          <p className="mt-1 text-muted-foreground">
+            {renter ? `${renter} paid the rent. ` : "A student’s rent payment was captured. "}
+            This home is hidden from students until you relist it.
+          </p>
+        </div>
+      ) : null}
+
+      <ListingActions
+        property={property}
+        showEdit={false}
+        onUpdated={(row) => {
+          setProperty(row);
+          setForm((current) => (current ? { ...draftFrom(row), ...current, pinConfirmed: current.pinConfirmed } : draftFrom(row)));
+        }}
+        onDeleted={() => void navigate({ to: "/landlord/properties" })}
+      />
+
+      <form
+        className="space-y-6"
+        onSubmit={(event) => {
+          event.preventDefault();
+          void save();
+        }}
+      >
+        <div className="grid gap-4 sm:grid-cols-2">
+          <div className="sm:col-span-2">
+            <Label htmlFor="listing-title">Title</Label>
+            <Input
+              id="listing-title"
+              className="mt-1.5"
+              value={form.title}
+              onChange={(event) => setForm({ ...form, title: event.target.value })}
+            />
+          </div>
+          <div>
+            <Label>Type</Label>
+            <Select value={form.type} onValueChange={(value) => setForm({ ...form, type: value })}>
+              <SelectTrigger className="mt-1.5 h-11">
+                <SelectValue />
+              </SelectTrigger>
+              <SelectContent>
+                {typeOptions.map((item) => (
+                  <SelectItem key={item.value} value={item.value}>
+                    {item.label}
+                  </SelectItem>
+                ))}
+              </SelectContent>
+            </Select>
+          </div>
+          <div>
+            <Label htmlFor="listing-rent">Rent (₦)</Label>
+            <Input
+              id="listing-rent"
+              className="mt-1.5"
+              inputMode="numeric"
+              value={form.annualRent}
+              onChange={(event) => setForm({ ...form, annualRent: event.target.value })}
+            />
+          </div>
+          <div>
+            <Label>How often</Label>
+            <Select value={form.rentFrequency} onValueChange={(value) => setForm({ ...form, rentFrequency: value })}>
+              <SelectTrigger className="mt-1.5 h-11">
+                <SelectValue />
+              </SelectTrigger>
+              <SelectContent>
+                {frequencyOptions.map((item) => (
+                  <SelectItem key={item.value} value={item.value}>
+                    {item.label}
+                  </SelectItem>
+                ))}
+              </SelectContent>
+            </Select>
+          </div>
+          <div className="grid grid-cols-2 gap-3 sm:col-span-2">
+            <div>
+              <Label htmlFor="listing-beds">Bedrooms</Label>
+              <Input
+                id="listing-beds"
+                className="mt-1.5"
+                inputMode="numeric"
+                value={form.bedrooms}
+                onChange={(event) => setForm({ ...form, bedrooms: event.target.value })}
+              />
+            </div>
+            <div>
+              <Label htmlFor="listing-baths">Bathrooms</Label>
+              <Input
+                id="listing-baths"
+                className="mt-1.5"
+                inputMode="numeric"
+                value={form.bathrooms}
+                onChange={(event) => setForm({ ...form, bathrooms: event.target.value })}
+              />
+            </div>
+          </div>
+          <div className="sm:col-span-2">
+            <Label htmlFor="listing-description">Description</Label>
+            <Textarea
+              id="listing-description"
+              className="mt-1.5"
+              rows={5}
+              value={form.description}
+              onChange={(event) => setForm({ ...form, description: event.target.value })}
+            />
+          </div>
+        </div>
+
+        <div className="space-y-4">
+          <h2 className="font-display text-2xl">Location</h2>
+          <LocationPicker
+            address={form.addressHint}
+            onAddressChange={(value) => {
+              setForm({ ...form, addressHint: value, pinConfirmed: false });
+              setLocationError(null);
+            }}
+            latitude={form.latitude}
+            longitude={form.longitude}
+            confirmed={form.pinConfirmed}
+            onPinChange={(coords: PinUpdate) => {
+              setForm({
+                ...form,
+                latitude: coords.latitude,
+                longitude: coords.longitude,
+                formattedAddress:
+                  coords.formattedAddress === null ? undefined : coords.formattedAddress || form.formattedAddress,
+                googlePlaceId: coords.googlePlaceId === null ? undefined : coords.googlePlaceId || form.googlePlaceId,
+                pinConfirmed: false,
+              });
+              setLocationError(null);
+            }}
+            onConfirm={() => {
+              setForm({ ...form, pinConfirmed: true });
+              setLocationError(null);
+            }}
+            error={locationError}
+            onLocationFieldsChange={(fields) => {
+              setForm({
+                ...form,
+                ...(fields.city ? { city: fields.city } : {}),
+                ...(fields.area ? { area: fields.area } : {}),
+                pinConfirmed: false,
+              });
+            }}
+          />
+          <div className="grid gap-3 sm:grid-cols-3">
+            <div>
+              <Label htmlFor="listing-state">State</Label>
+              <Input
+                id="listing-state"
+                className="mt-1.5"
+                value={form.state}
+                onChange={(event) => setForm({ ...form, state: event.target.value })}
+              />
+            </div>
+            <div>
+              <Label htmlFor="listing-city">City</Label>
+              <Input
+                id="listing-city"
+                className="mt-1.5"
+                value={form.city}
+                onChange={(event) => setForm({ ...form, city: event.target.value })}
+              />
+            </div>
+            <div>
+              <Label htmlFor="listing-area">Area</Label>
+              <Input
+                id="listing-area"
+                className="mt-1.5"
+                value={form.area}
+                onChange={(event) => setForm({ ...form, area: event.target.value })}
+              />
+            </div>
+          </div>
+        </div>
+
+        <fieldset>
+          <legend className="text-sm font-medium">Amenities</legend>
+          <div className="mt-2 grid grid-cols-1 gap-2 min-[420px]:grid-cols-2">
+            {AMENITIES.map((amenity) => (
+              <label key={amenity} className="flex min-h-11 items-center gap-2 text-sm">
+                <Checkbox
+                  checked={form.amenities.includes(amenity)}
+                  onCheckedChange={(checked) =>
+                    setForm({
+                      ...form,
+                      amenities: checked
+                        ? [...form.amenities, amenity]
+                        : form.amenities.filter((item) => item !== amenity),
+                    })
+                  }
+                />
+                {amenity}
+              </label>
+            ))}
+          </div>
+        </fieldset>
+
+        <Button type="submit" className="h-11" disabled={saving || imageBusy !== null}>
+          {saving ? "Saving…" : "Save changes"}
+        </Button>
+      </form>
+
+      <section className="space-y-3">
+        <div className="flex flex-wrap items-end justify-between gap-3">
+          <div>
+            <h2 className="font-display text-2xl">Photos</h2>
+            <p className="mt-1 text-sm text-muted-foreground">
+              Add more, set the cover, or change the order. The cover is what students see first.
+            </p>
+          </div>
+          <Label className="inline-flex h-11 cursor-pointer items-center rounded-md border border-border bg-card px-4 text-sm font-medium shadow-[var(--shadow-border)]">
+            {imageBusy === "upload" ? "Uploading…" : "Add photos"}
+            <input
+              type="file"
+              accept="image/jpeg,image/png,image/webp"
+              multiple
+              className="sr-only"
+              disabled={imageBusy !== null}
+              onChange={(event) => {
+                const files = event.target.files;
+                event.target.value = "";
+                void addFiles(files);
+              }}
+            />
+          </Label>
+        </div>
+        {photos.length === 0 ? (
+          <p className="text-sm text-muted-foreground">No photos yet.</p>
+        ) : (
+          <ul className="space-y-3">
+            {photos.map((photo, index) => (
+              <li key={photo.id} className="flex gap-3 rounded-2xl bg-card p-3 shadow-[var(--shadow-border)]">
+                {photo.url ? (
+                  <img src={photo.url} alt="" className="size-20 shrink-0 rounded-lg object-cover" />
+                ) : (
+                  <div className="flex size-20 shrink-0 items-center justify-center rounded-lg bg-secondary text-[10px] text-muted-foreground">
+                    No preview
+                  </div>
+                )}
+                <div className="min-w-0 flex-1 space-y-2">
+                  <p className="text-sm font-medium">{photo.isCover ? "Cover" : `Photo ${index + 1}`}</p>
+                  <div className="flex flex-wrap gap-2">
+                    <Button
+                      type="button"
+                      size="icon"
+                      variant="outline"
+                      className="size-11"
+                      aria-label="Move photo earlier"
+                      disabled={index === 0 || imageBusy !== null}
+                      onClick={() => void movePhoto(index, -1)}
+                    >
+                      <ChevronUp />
+                    </Button>
+                    <Button
+                      type="button"
+                      size="icon"
+                      variant="outline"
+                      className="size-11"
+                      aria-label="Move photo later"
+                      disabled={index === photos.length - 1 || imageBusy !== null}
+                      onClick={() => void movePhoto(index, 1)}
+                    >
+                      <ChevronDown />
+                    </Button>
+                    {photo.isCover ? null : (
+                      <Button
+                        type="button"
+                        variant="outline"
+                        className="h-11"
+                        disabled={imageBusy !== null}
+                        onClick={() => void makeCover(photo.id)}
+                      >
+                        <Star />
+                        Set cover
+                      </Button>
+                    )}
+                    <Button
+                      type="button"
+                      variant="destructive"
+                      className="h-11"
+                      disabled={imageBusy !== null}
+                      onClick={() => setDeletePhotoId(photo.id)}
+                    >
+                      Delete
+                    </Button>
+                  </div>
+                </div>
+              </li>
+            ))}
+          </ul>
+        )}
+      </section>
+
+      <Dialog open={Boolean(deletePhotoId)} onOpenChange={(open) => !open && imageBusy === null && setDeletePhotoId(null)}>
+        <DialogContent>
+          <DialogHeader>
+            <DialogTitle>Remove this photo?</DialogTitle>
+            <DialogDescription>It’s deleted from the listing and from storage.</DialogDescription>
+          </DialogHeader>
+          <DialogFooter>
+            <Button variant="outline" className="h-11" onClick={() => setDeletePhotoId(null)} disabled={imageBusy !== null}>
+              Cancel
+            </Button>
+            <Button
+              variant="destructive"
+              className="h-11"
+              disabled={!deletePhotoId || imageBusy !== null}
+              onClick={() => deletePhotoId && void removePhoto(deletePhotoId)}
+            >
+              {imageBusy && deletePhotoId && imageBusy === deletePhotoId ? "Removing…" : "Remove photo"}
+            </Button>
+          </DialogFooter>
+        </DialogContent>
+      </Dialog>
+    </div>
+  );
+}

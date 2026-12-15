@@ -26,6 +26,7 @@ import {
   ApiError,
   kindForStatus,
   parseFieldErrors,
+  readErrorEnvelopeMessage,
   userMessageFor,
   type ApiErrorKind,
 } from "./errors.ts";
@@ -206,8 +207,11 @@ async function handleResponse<T>(response: Response, responseType: RequestOption
   if (!response.ok) {
     const fieldErrors = status === 422 ? parseFieldErrors(raw) : [];
     const kind = kindForStatus(status);
+    // 5xx stays on the generic copy so a traceback in `error.message` never
+    // reaches the toast. 4xx prefers the agreed envelope, then field errors.
+    const envelopeMessage = status < 500 ? readErrorEnvelopeMessage(raw) : null;
     const message =
-      fieldErrors.length > 0 ? fieldErrors[0].message : userMessageFor(kind);
+      fieldErrors.length > 0 ? fieldErrors[0].message : envelopeMessage ?? userMessageFor(kind);
     throw new ApiError({ kind, message, status, raw, fieldErrors });
   }
 

@@ -1,7 +1,7 @@
 import { createFileRoute, Link } from "@tanstack/react-router";
 import { SlidersHorizontal } from "lucide-react";
-import { useMemo, useState } from "react";
-import { EmptyState } from "@/components/fanecto/empty-state";
+import { useEffect, useMemo, useState } from "react";
+import { EmptyState, ErrorState } from "@/components/fanecto/empty-state";
 import { PageHeader } from "@/components/fanecto/page-header";
 import { PropertyCard } from "@/components/fanecto/property-card";
 import { SmartShell } from "@/components/layout/smart-shell";
@@ -26,19 +26,24 @@ export const Route = createFileRoute("/properties/")({
 
 function PropertiesPage() {
   const { q: qParam } = Route.useSearch();
-  const all = useFanecto((s) => s.properties);
+  const loadProperties = useFanecto((s) => s.loadProperties);
+  const loader = useFanecto((s) => s.loaders.properties);
+  const all = useFanecto((s) => s.properties.filter((property) => property.status === "published"));
   const [q, setQ] = useState(qParam ?? "");
   const [type, setType] = useState<string>("all");
   const [city, setCity] = useState("all");
   const [inspected, setInspected] = useState("all");
   const [sort, setSort] = useState("newest");
-  const [availability, setAvailability] = useState("published");
+
+  useEffect(() => {
+    void loadProperties();
+  }, [loadProperties]);
 
   const cities = useMemo(() => Array.from(new Set(all.map((p) => p.city))), [all]);
 
   const filtered = useMemo(() => {
     let rows = all.filter((p) => {
-      if (availability === "published" && p.status !== "published") return false;
+      if (p.status !== "published") return false;
       if (q) {
         const hay = `${p.title} ${p.area} ${p.city} ${p.description}`.toLowerCase();
         if (!hay.includes(q.toLowerCase())) return false;
@@ -53,7 +58,7 @@ function PropertiesPage() {
     if (sort === "price-desc") rows = [...rows].sort((a, b) => b.annualRent - a.annualRent);
     if (sort === "newest") rows = [...rows].sort((a, b) => b.createdAt.localeCompare(a.createdAt));
     return rows;
-  }, [all, q, type, city, inspected, sort, availability]);
+  }, [all, q, type, city, inspected, sort]);
 
   const filters = (
     <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-5">
@@ -152,19 +157,16 @@ function PropertiesPage() {
               <SelectItem value="no">Not yet inspected</SelectItem>
             </SelectContent>
           </Select>
-          <Select value={availability} onValueChange={setAvailability}>
-            <SelectTrigger className="w-44">
-              <SelectValue />
-            </SelectTrigger>
-            <SelectContent>
-              <SelectItem value="published">Available</SelectItem>
-              <SelectItem value="all">Include closed</SelectItem>
-            </SelectContent>
-          </Select>
           <p className="ml-auto text-sm text-muted-foreground">{filtered.length} homes</p>
         </div>
 
-        {filtered.length === 0 ? (
+        {loader.loading && all.length === 0 ? (
+          <p className="mt-8 text-sm text-muted-foreground">Loading homes…</p>
+        ) : loader.error && all.length === 0 ? (
+          <div className="mt-8">
+            <ErrorState body={loader.error} onRetry={() => void loadProperties({ force: true })} />
+          </div>
+        ) : filtered.length === 0 ? (
           <EmptyState
             className="mt-8"
             title={all.length === 0 ? "No listings yet." : "Nothing matching your search yet."}

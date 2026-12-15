@@ -1,4 +1,5 @@
 import { createFileRoute, Link } from "@tanstack/react-router";
+import { useEffect } from "react";
 import { PageHeader } from "@/components/fanecto/page-header";
 import { Section, SoftItem, SoftList, StatCard } from "@/components/fanecto/kit";
 import { PropertyPill, VerificationPill } from "@/components/fanecto/status-pill";
@@ -20,7 +21,13 @@ function LandlordHome() {
 
 function View() {
   const user = useCurrentFanectoUser();
-  const properties = useFanecto((s) => s.properties.filter((p) => p.landlordId === user?.id));
+  const loadMyProperties = useFanecto((s) => s.loadMyProperties);
+  const properties = useFanecto((s) =>
+    s.properties.filter((p) => p.landlordId === user?.id && p.status !== "deleted"),
+  );
+  useEffect(() => {
+    void loadMyProperties();
+  }, [loadMyProperties]);
   const enquiries = useFanecto((s) =>
     s.conversations.filter((c) => c.context === "rental" && c.participantIds.includes(user?.id ?? "")),
   );
@@ -76,7 +83,7 @@ function View() {
         <SoftList>
           {properties.map((p) => (
             <SoftItem key={p.id}>
-              <Link to="/properties/$id" params={{ id: p.id }} className="min-w-0">
+              <Link to="/landlord/properties/$id" params={{ id: p.id }} className="min-w-0">
                 <p className="truncate text-sm font-medium">{p.title}</p>
                 <p className="text-xs text-muted-foreground">
                   {p.area} · {formatNaira(p.annualRent)}

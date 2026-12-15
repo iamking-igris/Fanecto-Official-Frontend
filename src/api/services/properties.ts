@@ -20,7 +20,7 @@
  */
 
 import { api } from "../client.ts";
-import type { Property, PropertyStatus, PropertyType } from "@/lib/fanecto/types";
+import type { Property, PropertyPhoto, PropertyStatus, PropertyType } from "../../lib/fanecto/types.ts";
 import { propertyListGeoParams, propertyLocationPayload, readPropertyLocation } from "./property-location.ts";
 
 // --- Backend DTOs (verified against app/api/v1/endpoints/properties.py) ----
@@ -67,6 +67,11 @@ export interface PropertyDto {
   last_inspected_at: string | null;
   created_at: string;
   published_at: string | null;
+  /** Set only while status is rented. Cleared when the listing is relisted. */
+  rented_by_user_id?: string | null;
+  rented_at?: string | null;
+  /** Null on every listing this schema returns. Delete is the only call that sets it. */
+  deleted_at?: string | null;
 }
 
 export interface PropertyCreateInput {
@@ -88,7 +93,21 @@ export interface PropertyCreateInput {
   amenities?: string[];
 }
 
-export type PropertyUpdateInput = Partial<PropertyCreateInput>;
+export type PropertyUpdateInput = Partial<
+  Omit<PropertyCreateInput, "google_place_id" | "formatted_address" | "address_line" | "city">
+> & {
+  city?: string | null;
+  address_line?: string | null;
+  formatted_address?: string | null;
+  /** Null clears a place id after the pin moves. Omitted leaves the stored value. */
+  google_place_id?: string | null;
+};
+
+export interface PropertyDeletedDto {
+  id: string;
+  status: string;
+  deleted_at: string;
+}
 
 export interface PropertyListOptions {
   state?: string;
@@ -113,11 +132,25 @@ const PROPERTY_STATUSES: readonly string[] = [
   "draft",
   "pending",
   "published",
+  "unpublished",
   "reserved",
   "rented",
   "unavailable",
   "archived",
+  "deleted",
 ];
+
+/** Gallery rows in sort order. Cover is a flag, not a position. */
+export function toPhotos(images: PropertyImageDto[] | null | undefined): PropertyPhoto[] {
+  return [...(images ?? [])]
+    .sort((a, b) => a.sort_order - b.sort_order)
+    .map((img) => ({
+      id: img.id,
+      url: img.url,
+      isCover: img.is_cover,
+      sortOrder: img.sort_order,
+    }));
+}
 
 /**
  * Backend `PropertyPublic` → frontend `Property`.
@@ -125,9 +158,8 @@ const PROPERTY_STATUSES: readonly string[] = [
  * content). `city` prefers `dto.city` and falls back to `state` for older rows.
  */
 export function toProperty(dto: PropertyDto): Property {
-  const images = [...(dto.images ?? [])]
-    .sort((a, b) => a.sort_order - b.sort_order)
-    .map((img) => img.url);
+  const photos = toPhotos(dto.images);
+  const images = photos.map((img) => img.url);
   const location = readPropertyLocation(dto);
   return {
     id: dto.id,
@@ -155,9 +187,15 @@ export function toProperty(dto: PropertyDto): Property {
     description: dto.description ?? "",
     amenities: dto.amenities ?? [],
     images,
+    photos,
     furnished: "unfurnished", // no backend column; not displayed anywhere
     createdAt: dto.created_at,
     savedCount: 0, // no count exposed by the backend; not displayed
+    rentedByUserId: dto.rented_by_user_id ?? null,
+    rentedAt: dto.rented_at ?? null,
+    deletedAt: dto.deleted_at ?? null,
+    publishedAt: dto.published_at,
+    rentFrequency: dto.rent_frequency || "annually",
   };
 }
 
@@ -180,6 +218,7 @@ export function toCreateInput(
     latitude: location.latitude,
     longitude: location.longitude,
     rent_amount: draft.annualRent,
+    rent_frequency: draft.rentFrequency,
     bedrooms: draft.bedrooms,
     bathrooms: draft.bathrooms,
     amenities: draft.amenities,
@@ -226,9 +265,22 @@ export function updateProperty(id: string, patch: PropertyUpdateInput): Promise<
   return api.patch<PropertyDto>(`/api/v1/properties/${encodeURIComponent(id)}`, patch);
 }
 
-/** POST /api/v1/properties/{id}/publish — draft → published. */
+/**
+ * POST /api/v1/properties/{id}/publish.
+ * From draft, unpublished, or rented (relist). Already published is a no-op.
+ */
 export function publishProperty(id: string): Promise<PropertyDto> {
   return api.post<PropertyDto>(`/api/v1/properties/${encodeURIComponent(id)}/publish`);
+}
+
+/** POST /api/v1/properties/{id}/unpublish — published → unpublished. Draft or rented is 409. */
+export function unpublishProperty(id: string): Promise<PropertyDto> {
+  return api.post<PropertyDto>(`/api/v1/properties/${encodeURIComponent(id)}/unpublish`);
+}
+
+/** DELETE /api/v1/properties/{id} — soft-delete. 409 while a paid rental is active. */
+export function deleteProperty(id: string): Promise<PropertyDeletedDto> {
+  return api.delete<PropertyDeletedDto>(`/api/v1/properties/${encodeURIComponent(id)}`);
 }
 
 /** POST /api/v1/properties/{id}/save — idempotent save. */
@@ -252,9 +304,27 @@ export function attachPropertyImage(
   );
 }
 
-/** DELETE /api/v1/properties/{id}/images/{imageId} — unlink an image. */
+/** DELETE /api/v1/properties/{id}/images/{imageId} — unlink an image. The stored object is removed too. */
 export function detachPropertyImage(propertyId: string, imageId: string): Promise<{ ok: boolean }> {
   return api.delete<{ ok: boolean }>(
     `/api/v1/properties/${encodeURIComponent(propertyId)}/images/${encodeURIComponent(imageId)}`,
+  );
+}
+
+/** POST /api/v1/properties/{id}/images/{imageId}/cover — one cover, the others cleared. */
+export function setPropertyCover(propertyId: string, imageId: string): Promise<PropertyImageDto> {
+  return api.post<PropertyImageDto>(
+    `/api/v1/properties/${encodeURIComponent(propertyId)}/images/${encodeURIComponent(imageId)}/cover`,
+  );
+}
+
+/**
+ * PUT /api/v1/properties/{id}/images/order.
+ * `imageIds` must list every current image exactly once. sort_order becomes the index.
+ */
+export function reorderPropertyImages(propertyId: string, imageIds: string[]): Promise<PropertyImageDto[]> {
+  return api.put<PropertyImageDto[]>(
+    `/api/v1/properties/${encodeURIComponent(propertyId)}/images/order`,
+    { image_ids: imageIds },
   );
 }
