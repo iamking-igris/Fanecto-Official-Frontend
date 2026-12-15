@@ -208,12 +208,12 @@ export function ListingEditor({ propertyId }: { propertyId: string }) {
     }
   }
 
-  async function addFiles(list: FileList | null) {
-    if (!property || !list || list.length === 0) return;
+  async function addFiles(files: File[]) {
+    if (!property || files.length === 0) return;
     setImageBusy("upload");
     const failures: string[] = [];
     let index = sortedPhotos(property).length;
-    for (const file of Array.from(list)) {
+    for (const file of files) {
       const uploaded = await uploadPropertyImage(file);
       if (!uploaded.ok || !uploaded.key) {
         failures.push(`${file.name}: ${uploaded.error ?? "upload failed"}`);
@@ -582,7 +582,7 @@ export function ListingEditor({ propertyId }: { propertyId: string }) {
               className="sr-only"
               disabled={imageBusy !== null}
               onChange={(event) => {
-                const files = event.target.files;
+                const files = event.target.files ? Array.from(event.target.files) : [];
                 event.target.value = "";
                 void addFiles(files);
               }}
