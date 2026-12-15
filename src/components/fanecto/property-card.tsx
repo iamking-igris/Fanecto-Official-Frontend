@@ -2,7 +2,7 @@ import { Link } from "@tanstack/react-router";
 import { Heart, MapPin } from "lucide-react";
 import { FanectoVerifiedBadge, InspectedBadge } from "@/components/fanecto/badges";
 import { Button } from "@/components/ui/button";
-import { bedsLabel, formatNaira, propertyTypeLabel } from "@/lib/fanecto/format";
+import { bedsLabel, formatNaira, listingCoverUrl, propertyTypeLabel, rentPeriodLabel } from "@/lib/fanecto/format";
 import { useFanecto } from "@/lib/fanecto/store";
 import type { Property } from "@/lib/fanecto/types";
 import { cn } from "@/lib/utils";
@@ -14,6 +14,7 @@ export function PropertyCard({ property, featured }: { property: Property; featu
     s.users.find((u) => u.id === (property.agentId ?? property.landlordId)),
   );
   const unavailable = property.status !== "published";
+  const cover = listingCoverUrl(property);
 
   return (
     <article className={cn("group relative flex flex-col", featured && "md:col-span-2")}>
@@ -22,15 +23,26 @@ export function PropertyCard({ property, featured }: { property: Property; featu
         params={{ id: property.id }}
         className="relative block overflow-hidden rounded-2xl bg-secondary"
       >
-        <img
-          src={property.images[0]}
-          alt={property.title}
-          className={cn(
-            "media h-52 w-full object-cover transition-transform duration-500 ease-[cubic-bezier(0.22,1,0.36,1)] group-hover:scale-[1.03] sm:h-64",
-            featured && "md:h-80",
-            unavailable && "opacity-70",
-          )}
-        />
+        {cover ? (
+          <img
+            src={cover}
+            alt={property.title}
+            className={cn(
+              "media h-52 w-full object-cover transition-transform duration-500 ease-[cubic-bezier(0.22,1,0.36,1)] group-hover:scale-[1.03] sm:h-64",
+              featured && "md:h-80",
+              unavailable && "opacity-70",
+            )}
+          />
+        ) : (
+          <div
+            className={cn(
+              "flex h-52 w-full items-center justify-center bg-secondary text-sm text-muted-foreground sm:h-64",
+              featured && "md:h-80",
+            )}
+          >
+            No photo yet
+          </div>
+        )}
         <div className="pointer-events-none absolute inset-x-0 bottom-0 h-24 bg-gradient-to-t from-charcoal/55 to-transparent" />
         <div className="absolute left-3 top-3 flex flex-wrap gap-1.5">
           <InspectedBadge inspected={property.inspected} />
@@ -62,7 +74,9 @@ export function PropertyCard({ property, featured }: { property: Property; featu
       <div className="flex flex-1 flex-col gap-2 px-0.5 pt-3">
         <p className="text-lg font-semibold tabular-nums tracking-tight">
           {formatNaira(property.annualRent)}
-          <span className="ml-1 text-xs font-normal text-muted-foreground">/ year</span>
+          <span className="ml-1 text-xs font-normal text-muted-foreground">
+            {rentPeriodLabel(property.rentFrequency)}
+          </span>
         </p>
         <Link
           to="/properties/$id"

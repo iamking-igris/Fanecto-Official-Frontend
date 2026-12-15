@@ -4,6 +4,9 @@ import { z } from "zod";
 import { Flag, Heart, MessageSquare, Share2 } from "lucide-react";
 import { useEffect, useMemo, useState } from "react";
 import { toast } from "sonner";
+import { isApiError } from "@/api/errors";
+import { getProperty, toProperty } from "@/api/services/properties";
+import { ErrorState } from "@/components/fanecto/empty-state";
 import { FanectoVerifiedBadge, IdentityVerifiedBadge, InspectedBadge } from "@/components/fanecto/badges";
 import { CheckoutPanel } from "@/components/fanecto/checkout-panel";
 import { PropertyMap } from "@/components/fanecto/property-map";
@@ -20,17 +23,18 @@ import {
   formatDate,
   formatNaira,
   inspectionSplit,
+  rentPeriodLabel,
   propertyTypeLabel,
   rentalFee,
   rentalTotal,
 } from "@/lib/fanecto/format";
-import { useCurrentFanectoUser, useFanecto } from "@/lib/fanecto/store";
+import { forgetProperty, rememberProperty, useCurrentFanectoUser, useFanecto } from "@/lib/fanecto/store";
 import {
   selectInspectorStats,
   sortInspectors,
   type SortMode,
 } from "@/lib/fanecto/inspector-stats";
-import { INSPECTION_DISCLAIMER } from "@/lib/fanecto/types";
+import { INSPECTION_DISCLAIMER, type Property } from "@/lib/fanecto/types";
 import { cn } from "@/lib/utils";
 
 
@@ -120,7 +124,10 @@ export const Route = createFileRoute("/properties/$id")({
 function PropertyDetailPage() {
   const { id } = Route.useParams();
   const navigate = useNavigate();
-  const property = useFanecto((s) => s.properties.find((p) => p.id === id));
+  const [fetched, setFetched] = useState<Property | null>(null);
+  const [fetchState, setFetchState] = useState<"loading" | "ready" | "missing" | "error">("loading");
+  const [fetchError, setFetchError] = useState<string | null>(null);
+  const property = fetched;
   const landlord = useFanecto((s) => s.users.find((u) => u.id === property?.landlordId));
   const agent = useFanecto((s) => s.users.find((u) => u.id === property?.agentId));
   const provider = agent ?? landlord;
@@ -173,6 +180,35 @@ function PropertyDetailPage() {
   const [inspectorId, setInspectorId] = useState<string | null>(null);
   const [reportReason, setReportReason] = useState("");
   const searchParams = Route.useSearch();
+
+  useEffect(() => {
+    let cancelled = false;
+    setFetchState("loading");
+    setFetchError(null);
+    getProperty(id)
+      .then((dto) => {
+        if (cancelled) return;
+        const row = toProperty(dto);
+        rememberProperty(row);
+        setFetched(row);
+        setFetchState("ready");
+      })
+      .catch((err: unknown) => {
+        if (cancelled) return;
+        if (isApiError(err) && err.kind === "not_found") {
+          forgetProperty(id);
+          setFetched(null);
+          setFetchState("missing");
+          return;
+        }
+        setFetchError(isApiError(err) ? err.message : "We couldn’t load this home.");
+        setFetchState("error");
+      });
+    return () => {
+      cancelled = true;
+    };
+  }, [id]);
+
   useEffect(() => {
     if (searchParams.inspect === "1") {
       setInspectOpen(true);
@@ -180,13 +216,59 @@ function PropertyDetailPage() {
     }
   }, [searchParams.inspect, searchParams.i]);
 
-  if (!property) {
+  if (fetchState === "loading") {
     return (
       <SmartShell allow={["student", "seeker", "landlord", "agent", "inspector", "admin"]}>
         <div className="mx-auto max-w-lg px-4 py-20">
-          <h1 className="font-display text-3xl">Listing not found</h1>
-          <Button className="mt-4" onClick={() => window.history.length > 1 ? window.history.back() : void navigate({ to: "/properties" })}>
-            Back
+          <p className="text-sm text-muted-foreground">Loading this home…</p>
+        </div>
+      </SmartShell>
+    );
+  }
+
+  if (fetchState === "error") {
+    return (
+      <SmartShell allow={["student", "seeker", "landlord", "agent", "inspector", "admin"]}>
+        <div className="mx-auto max-w-lg px-4 py-20">
+          <ErrorState
+            title="Couldn’t load this home"
+            body={fetchError ?? "Try again."}
+            onRetry={() => {
+              setFetchState("loading");
+              getProperty(id)
+                .then((dto) => {
+                  const row = toProperty(dto);
+                  rememberProperty(row);
+                  setFetched(row);
+                  setFetchState("ready");
+                })
+                .catch((err: unknown) => {
+                  if (isApiError(err) && err.kind === "not_found") {
+                    forgetProperty(id);
+                    setFetched(null);
+                    setFetchState("missing");
+                    return;
+                  }
+                  setFetchError(isApiError(err) ? err.message : "We couldn’t load this home.");
+                  setFetchState("error");
+                });
+            }}
+          />
+        </div>
+      </SmartShell>
+    );
+  }
+
+  if (fetchState === "missing" || !property) {
+    return (
+      <SmartShell allow={["student", "seeker", "landlord", "agent", "inspector", "admin"]}>
+        <div className="mx-auto max-w-lg px-4 py-20">
+          <h1 className="font-display text-3xl">This home isn’t available</h1>
+          <p className="mt-2 text-sm text-muted-foreground">
+            It may be a draft, unpublished, rented, or removed. Search only shows homes that are live.
+          </p>
+          <Button asChild className="mt-4">
+            <Link to="/properties">Browse homes</Link>
           </Button>
         </div>
       </SmartShell>
@@ -194,6 +276,7 @@ function PropertyDetailPage() {
   }
 
   const available = property.status === "published";
+  const gallery = property.images.filter(Boolean);
   const selectedInspector = list.find((i) => i.id === inspectorId);
 
   function requireSeeker(action: () => void) {
@@ -216,15 +299,21 @@ function PropertyDetailPage() {
 
         <div className="mt-4 lg:hidden">
           <button type="button" onClick={() => setLightbox(true)} className="block w-full overflow-hidden rounded-3xl">
-            <img
-              src={property.images[active] ?? property.images[0]}
-              alt=""
-              className="media h-64 w-full object-cover sm:h-80"
-            />
+            {gallery[active] ?? gallery[0] ? (
+              <img
+                src={gallery[active] ?? gallery[0]}
+                alt=""
+                className="media h-64 w-full object-cover sm:h-80"
+              />
+            ) : (
+              <div className="flex h-64 w-full items-center justify-center bg-secondary text-sm text-muted-foreground sm:h-80">
+                No photo yet
+              </div>
+            )}
           </button>
-          {property.images.length > 1 ? (
+          {gallery.length > 1 ? (
             <div className="mt-3 flex gap-2 overflow-x-auto pb-1">
-              {property.images.map((src, i) => (
+              {gallery.map((src, i) => (
                 <button key={src} type="button" onClick={() => setActive(i)} className="shrink-0">
                   <img
                     src={src}
@@ -240,7 +329,7 @@ function PropertyDetailPage() {
           ) : null}
         </div>
         <div className="mt-4 hidden grid-cols-4 grid-rows-2 gap-2 overflow-hidden rounded-3xl lg:grid">
-          {property.images.map((src, i) => (
+          {gallery.map((src, i) => (
             <button
               key={src}
               type="button"
@@ -276,7 +365,9 @@ function PropertyDetailPage() {
             </p>
             <p className="mt-4 text-3xl font-semibold tabular-nums">
               {formatNaira(property.annualRent)}
-              <span className="ml-2 text-sm font-normal text-muted-foreground">per year</span>
+              <span className="ml-2 text-sm font-normal text-muted-foreground">
+                {rentPeriodLabel(property.rentFrequency)}
+              </span>
             </p>
             {property.serviceCharge ? (
               <p className="text-sm text-muted-foreground">Service charge {formatNaira(property.serviceCharge)} / year</p>
@@ -361,7 +452,9 @@ function PropertyDetailPage() {
 
           <aside className="lg:sticky lg:top-24 lg:self-start">
             <Card className="p-5">
-              <p className="text-sm text-muted-foreground">Available from {formatDate(property.availableFrom)}</p>
+              {property.availableFrom ? (
+                <p className="text-sm text-muted-foreground">Available from {formatDate(property.availableFrom)}</p>
+              ) : null}
               {!available ? (
                 <p className="mt-3 text-sm">This listing is no longer available for new applications.</p>
               ) : (
@@ -581,24 +674,26 @@ function PropertyDetailPage() {
           <DialogHeader className="sr-only">
             <DialogTitle>Photo</DialogTitle>
           </DialogHeader>
-          <img
-            src={property.images[active]}
-            alt=""
-            className="max-h-[80vh] w-full rounded-xl object-contain"
-          />
-          {property.images.length > 1 ? (
+          {gallery[active] ? (
+            <img
+              src={gallery[active]}
+              alt=""
+              className="max-h-[80vh] w-full rounded-xl object-contain"
+            />
+          ) : null}
+          {gallery.length > 1 ? (
             <div className="flex justify-between gap-2 px-2 pb-2">
               <Button
                 variant="secondary"
                 size="sm"
-                onClick={() => setActive((i) => (i === 0 ? property.images.length - 1 : i - 1))}
+                onClick={() => setActive((i) => (i === 0 ? gallery.length - 1 : i - 1))}
               >
                 Previous
               </Button>
               <Button
                 variant="secondary"
                 size="sm"
-                onClick={() => setActive((i) => (i + 1) % property.images.length)}
+                onClick={() => setActive((i) => (i + 1) % gallery.length)}
               >
                 Next
               </Button>

@@ -11,7 +11,7 @@ import { Card } from "@/components/ui/card";
 import { Textarea } from "@/components/ui/textarea";
 import { formatDateTime, formatNaira } from "@/lib/fanecto/format";
 import { useCurrentFanectoUser, useFanecto } from "@/lib/fanecto/store";
-import { useMemo, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 
 export const Route = createFileRoute("/dashboard")({ component: DashboardRoute });
 
@@ -25,7 +25,11 @@ function DashboardRoute() {
 
 function StudentDashboard() {
   const user = useCurrentFanectoUser();
+  const loadProperties = useFanecto((s) => s.loadProperties);
   const properties = useFanecto((s) => s.properties.filter((p) => p.status === "published"));
+  useEffect(() => {
+    void loadProperties();
+  }, [loadProperties]);
   const saved = useFanecto((s) => s.properties.filter((p) => s.savedIds.includes(p.id)));
   const inspections = useFanecto((s) => s.inspections.filter((i) => i.seekerId === user?.id));
   const notifications = useFanecto((s) =>

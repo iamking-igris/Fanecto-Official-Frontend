@@ -35,6 +35,7 @@ export {
   kindForStatus,
   userMessageFor,
   parseFieldErrors,
+  readErrorEnvelopeMessage,
   type ApiErrorKind,
   type ApiFieldError,
   type ApiErrorInit,

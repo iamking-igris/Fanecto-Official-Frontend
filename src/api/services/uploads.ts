@@ -6,7 +6,9 @@
  *
  *   1. POST /api/v1/uploads/presign  → slot {object_key, upload_url, headers}
  *   2. PUT  bytes to upload_url      → local backend (authenticated) or R2
- *   3. link the object_key where the product needs it (e.g.
+ *      (an R2 PUT sends only Content-Type — that header is part of the signature)
+ *   3. POST /api/v1/uploads/complete { key, purpose } for property images
+ *   4. link the object_key where the product needs it (e.g.
  *      POST /properties/{id}/images), or read it back via GET /files/{key}
  *
  * The backend stores files locally until R2 credentials are configured (the
@@ -46,6 +48,27 @@ export interface UploadedFile {
   provider: string;
 }
 
+/** POST /api/v1/uploads/complete — confirm the PUT landed before the key is attached. */
+export interface CompletedUpload {
+  provider: string;
+  key: string;
+  object_key: string;
+  purpose: string;
+  public: boolean;
+  url: string | null;
+  public_url: string | null;
+  content_type?: string;
+  size_bytes?: number;
+}
+
+/** POST /api/v1/uploads/complete — the object must exist and match `purpose`. */
+export function completeUpload(input: { key: string; purpose: UploadPurpose }): Promise<CompletedUpload> {
+  return api.post<CompletedUpload>("/api/v1/uploads/complete", {
+    key: input.key,
+    purpose: input.purpose,
+  });
+}
+
 /** POST /api/v1/uploads/presign — reserve an upload slot (auth). */
 export function presignUpload(input: PresignInput): Promise<PresignSlotDto> {
   return api.post<PresignSlotDto>("/api/v1/uploads/presign", {
@@ -56,9 +79,29 @@ export function presignUpload(input: PresignInput): Promise<PresignSlotDto> {
 }
 
 /**
- * Full pipeline: presign → PUT bytes → result.
- * The bearer token is attached only for the local backend endpoint; an
- * external presigned URL gets exactly the headers the backend signed.
+ * Headers for the presigned PUT.
+ * R2 signs Content-Type only. Extra headers (checksums, X-Max-Bytes, Authorization)
+ * make R2 reject the upload, so an R2 PUT sends Content-Type and nothing else.
+ * Local storage still gets the slot headers plus the bearer token.
+ */
+export function putHeadersForSlot(
+  provider: string,
+  slotHeaders: Record<string, string> | undefined,
+  contentType: string,
+): Record<string, string> {
+  if (provider === "r2") {
+    const signed =
+      slotHeaders?.["Content-Type"] ?? slotHeaders?.["content-type"] ?? contentType;
+    return { "Content-Type": signed };
+  }
+  if (slotHeaders && Object.keys(slotHeaders).length > 0) return { ...slotHeaders };
+  return { "Content-Type": contentType };
+}
+
+/**
+ * Full pipeline: presign → PUT bytes → (property images) complete → result.
+ * The bearer token is attached only for the local backend endpoint.
+ * Property images call POST /uploads/complete before the caller attaches the key.
  */
 export async function uploadFile(
   file: File,
@@ -76,16 +119,23 @@ export async function uploadFile(
     url: slot.upload_url,
     method: "PUT",
     bytes: file,
-    headers: slot.headers,
+    headers: putHeadersForSlot(slot.provider, slot.headers, contentType),
     auth: slot.provider === "local",
   });
 
+  let publicUrl =
+    slot.public_url ?? (purpose === "property_image" || purpose === "avatar"
+      ? `${apiBaseUrl()}/api/v1/files/${slot.object_key}`
+      : null);
+
+  if (purpose === "property_image") {
+    const completed = await completeUpload({ key: slot.object_key, purpose: "property_image" });
+    publicUrl = completed.public_url ?? completed.url ?? publicUrl;
+  }
+
   return {
     object_key: slot.object_key,
-    public_url:
-      slot.public_url ?? (purpose === "property_image" || purpose === "avatar"
-        ? `${apiBaseUrl()}/api/v1/files/${slot.object_key}`
-        : null),
+    public_url: publicUrl,
     provider: slot.provider,
   };
 }

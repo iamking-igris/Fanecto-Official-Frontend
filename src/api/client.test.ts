@@ -2,7 +2,7 @@ import { afterEach, beforeEach, describe, it } from "node:test";
 import assert from "node:assert/strict";
 
 import { api, request, ApiNotConfiguredError, DEFAULT_TIMEOUT_MS } from "./client.ts";
-import { ApiError, isApiError, kindForStatus, parseFieldErrors, userMessageFor } from "./errors.ts";
+import { ApiError, isApiError, kindForStatus, parseFieldErrors, readErrorEnvelopeMessage, userMessageFor } from "./errors.ts";
 import {
   clearAccessToken,
   getAccessToken,
@@ -242,6 +242,41 @@ describe("api error handling", () => {
         assert.equal(e.fieldErrors[0]?.message, "Must be at least 1000");
         return true;
       },
+    );
+  });
+
+  it("shows the backend conflict message from the error envelope", async () => {
+    useFetch(async () =>
+      jsonResponse(
+        {
+          error: {
+            code: "conflict",
+            message: "Cannot delete this listing while it has an active paid rental",
+            details: { property_id: "p-1", status: "rented" },
+          },
+        },
+        409,
+      ),
+    );
+    await assert.rejects(
+      async () => await api.delete("/properties/p-1"),
+      (e: unknown) =>
+        isApiError(e) &&
+        e.kind === "conflict" &&
+        e.status === 409 &&
+        e.message === "Cannot delete this listing while it has an active paid rental",
+    );
+  });
+
+  it("reads a short envelope message and ignores dumps", () => {
+    assert.equal(
+      readErrorEnvelopeMessage(JSON.stringify({ error: { code: "conflict", message: "Already rented" } })),
+      "Already rented",
+    );
+    assert.equal(readErrorEnvelopeMessage(JSON.stringify({ detail: "nope" })), null);
+    assert.equal(
+      readErrorEnvelopeMessage(JSON.stringify({ error: { message: "Traceback (most recent call last)" } })),
+      null,
     );
   });
 

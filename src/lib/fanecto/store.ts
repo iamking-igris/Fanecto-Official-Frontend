@@ -544,8 +544,26 @@ export const useFanecto = createWithEqualityFn<FanectoState & FanectoActions>()(
       // `loaders[key].error` copy for the page to render.
       loadProperties: (opts) =>
         runLoader(set, get, "properties", opts, async () => {
+          // Public catalog is published-only. Drop published rows the server
+          // no longer returns (unpublished, rented, deleted) so search and the
+          // home grid cannot keep a stale live card.
           const rows = (await svcProperties.listProperties()).map(svcProperties.toProperty);
-          set((s) => ({ properties: mergeServerRows(s.properties, rows) }));
+          const ids = new Set(rows.map((row) => row.id));
+          const userId = get().sessionUserId;
+          set((s) => ({
+            properties: mergeServerRows(
+              s.properties.filter((property) => {
+                if (property.status !== "published" || ids.has(property.id)) return true;
+                // A caller's own live listing may sit outside this public page.
+                // Everyone else's published rows that the server omitted are gone
+                // (unpublished, rented, or deleted).
+                return Boolean(
+                  userId && (property.landlordId === userId || property.agentId === userId),
+                );
+              }),
+              rows,
+            ),
+          }));
         }),
       loadSaved: (opts) =>
         runLoader(set, get, "saved", opts, async () => {
@@ -559,7 +577,19 @@ export const useFanecto = createWithEqualityFn<FanectoState & FanectoActions>()(
       loadMyProperties: (opts) =>
         runLoader(set, get, "myProperties", opts, async () => {
           const rows = (await svcProperties.listMyProperties()).map(svcProperties.toProperty);
-          set((s) => ({ properties: mergeServerRows(s.properties, rows) }));
+          const userId = get().sessionUserId;
+          set((s) => {
+            if (!userId) return { properties: mergeServerRows(s.properties, rows) };
+            // Replace this caller's listings so a soft-delete disappears.
+            // Other people's published rows stay for search.
+            const kept = s.properties.filter(
+              (property) => property.landlordId !== userId && property.agentId !== userId,
+            );
+            const keptIds = new Set(rows.map((row) => row.id));
+            return {
+              properties: [...rows, ...kept.filter((property) => !keptIds.has(property.id))],
+            };
+          });
         }),
       loadInspections: (opts) =>
         runLoader(set, get, "inspections", opts, async () => {
@@ -1651,19 +1681,21 @@ export const useFanecto = createWithEqualityFn<FanectoState & FanectoActions>()(
         const prop = s.properties.find((p) => p.id === id);
         if (!prop) return { ok: false, error: "Listing not found." };
         if (prop.status === status) return { ok: true };
-        // The backend exposes draft → published only (no pause/unpublish/
-        // archive endpoints). Anything else is an honest gap, not a local flip.
-        if (status !== "published") {
-          return {
-            ok: false,
-            error:
-              "This listing status is not supported by the backend yet (only draft → publish exists).",
-          };
-        }
         try {
-          const dto = await svcProperties.publishProperty(id);
+          const dto =
+            status === "published"
+              ? await svcProperties.publishProperty(id)
+              : status === "unpublished"
+                ? await svcProperties.unpublishProperty(id)
+                : null;
+          if (!dto) {
+            return {
+              ok: false,
+              error: "That status change isn’t available. Publish, unpublish, or relist from your listings.",
+            };
+          }
           const row = svcProperties.toProperty(dto);
-          set((st) => ({ properties: mergeServerRows(st.properties, [row]) }));
+          set((st) => ({ properties: [row, ...st.properties.filter((p) => p.id !== row.id)] }));
           return { ok: true };
         } catch (err) {
           return { ok: false, error: apiErrorText(err, "Updating the listing failed.") };
@@ -1725,6 +1757,23 @@ export const useFanecto = createWithEqualityFn<FanectoState & FanectoActions>()(
           // provider and is authoritative for the result. `provider` is "mock"
           // when no real payment provider is configured.
           const res = await svcPayments.payRentRequest(id);
+          // A captured rent payment takes the home off the public market.
+          if (res.status === "captured" || res.status === "paid" || res.status === "successful") {
+            const rentedAt = new Date().toISOString();
+            set((st) => ({
+              properties: st.properties.map((property) =>
+                property.id === req.propertyId
+                  ? {
+                      ...property,
+                      status: "rented",
+                      rentedAt: property.rentedAt ?? rentedAt,
+                      rentedByUserId: property.rentedByUserId ?? user.id,
+                    }
+                  : property,
+              ),
+            }));
+            void get().loadProperties({ force: true });
+          }
           void get()
             .loadRentRequests({ force: true })
             .then(() => get().loadPayments({ force: true }));
@@ -2079,4 +2128,18 @@ export const useFanecto = createWithEqualityFn<FanectoState & FanectoActions>()(
 
 export function useCurrentFanectoUser() {
   return useFanecto((s) => s.users.find((u) => u.id === s.sessionUserId) ?? null);
+}
+
+/** Put one server listing into the store, replacing any row with the same id. */
+export function rememberProperty(row: Property) {
+  useFanecto.setState((s) => ({
+    properties: [row, ...s.properties.filter((property) => property.id !== row.id)],
+  }));
+}
+
+/** Drop a listing the server no longer returns (404, or a completed delete). */
+export function forgetProperty(id: string) {
+  useFanecto.setState((s) => ({
+    properties: s.properties.filter((property) => property.id !== id),
+  }));
 }

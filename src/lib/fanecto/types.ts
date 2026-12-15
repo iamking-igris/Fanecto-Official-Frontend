@@ -29,10 +29,20 @@ export type PropertyStatus =
   | "draft"
   | "pending"
   | "published"
+  | "unpublished"
   | "reserved"
   | "rented"
   | "unavailable"
-  | "archived";
+  | "archived"
+  | "deleted";
+
+/** A photo already attached to a listing. Order is `sortOrder`, cover is a flag. */
+export interface PropertyPhoto {
+  id: string;
+  url: string;
+  isCover: boolean;
+  sortOrder: number;
+}
 
 export type InspectionStatus =
   | "requested"
@@ -207,7 +217,18 @@ export interface Property {
   agentId?: string;
   description: string;
   amenities: string[];
+  /** Gallery URLs in `sort_order`. The cover may not be first — use `photos`. */
   images: string[];
+  /** Server image rows, including ids for cover, delete, and reorder. */
+  photos?: PropertyPhoto[];
+  /** Set only while `status` is `rented`. */
+  rentedByUserId?: string | null;
+  rentedAt?: string | null;
+  /** Null on every listing a normal GET returns. Delete is the call that sets it. */
+  deletedAt?: string | null;
+  publishedAt?: string | null;
+  /** Backend `rent_frequency`, e.g. annually, quarterly, monthly. */
+  rentFrequency?: string;
   videoUrl?: string;
   furnished: "furnished" | "semi-furnished" | "unfurnished";
   createdAt: string;
