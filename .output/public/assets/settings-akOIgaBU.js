@@ -1,1 +1,0 @@
-import{u as e}from"./utils-BiHmVkQD.js";import{ht as t}from"./index-O9-T_t6U.js";import{t as n}from"./role-gate-OEAmiuI4.js";var r=e();function i(){return(0,r.jsx)(n,{allow:[`student`,`seeker`,`landlord`,`agent`,`inspector`,`admin`],children:(0,r.jsx)(`div`,{className:`mx-auto max-w-2xl pb-10`,children:(0,r.jsx)(t,{})})})}export{i as component};

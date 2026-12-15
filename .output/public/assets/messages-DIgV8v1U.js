@@ -1,1 +1,0 @@
-import{u as e}from"./utils-BiHmVkQD.js";import{t}from"./inbox-B2pagMYb.js";import{y as n}from"./index-O9-T_t6U.js";import{t as r}from"./role-gate-OEAmiuI4.js";var i=e();function a(){let{c:e}=n.useSearch();return(0,i.jsx)(r,{allow:[`landlord`],children:(0,i.jsx)(t,{initialId:e})})}export{a as component};
