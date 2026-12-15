@@ -293,6 +293,7 @@ function PropertyDetailPage() {
               latitude={property.latitude}
               longitude={property.longitude}
               address={property.addressHint}
+              formattedAddress={property.formattedAddress}
               area={property.area}
               city={property.city}
             />

@@ -86,7 +86,7 @@ export const ENDPOINTS: readonly ApiEndpoint[] = [
   },
 
   // --- Properties & listings ----------------------------------------------
-  { operation: "properties.list", method: "GET", domain: "properties", status: "agreed", note: "?state&area&status&limit (+mine= after gap-fill)" },
+  { operation: "properties.list", method: "GET", domain: "properties", status: "agreed", note: "?state&area&status&limit (+mine=). Geo: min_lat&max_lat&min_lng&max_lng (all four) or lat&lng&radius_km (all three). distance_km is read-only on near searches." },
   { operation: "properties.get", method: "GET", domain: "properties", status: "agreed" },
   { operation: "properties.create", method: "POST", domain: "properties", status: "agreed" },
   {

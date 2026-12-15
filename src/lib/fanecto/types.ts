@@ -181,6 +181,15 @@ export interface Property {
   latitude?: number;
   longitude?: number;
   /**
+   * Google's canonical address. Separate from `addressHint`, which is the
+   * text the landlord typed or accepted. Editing the input does not clear this.
+   */
+  formattedAddress?: string;
+  /** Place id of the suggestion the landlord picked. Cleared when the pin moves. */
+  googlePlaceId?: string;
+  /** Read-only kilometres from a lat/lng/radius_km search. Absent otherwise. */
+  distanceKm?: number;
+  /**
    * The landlord pressed "Use this pin" for the current coordinates. Wizard
    * state only — the backend has no column for it, and the wizard refuses to
    * continue or publish until it is true.
