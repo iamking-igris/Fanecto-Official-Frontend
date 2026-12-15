@@ -61,6 +61,13 @@ export function InspectionQuoteCard({
   const respondInspectionQuote = useFanecto((s) => s.respondInspectionQuote);
   const payInspectionQuote = useFanecto((s) => s.payInspectionQuote);
   const withdrawQuote = useFanecto((s) => s.withdrawQuote);
+  const latest = useFanecto((s) => {
+    if (!quote) return false;
+    const list = s.inspectionQuotes
+      .filter((q) => q.inspectionId === quote.inspectionId)
+      .sort((a, b) => (b.version ?? 1) - (a.version ?? 1));
+    return list[0]?.id === quote.id;
+  });
   const [splitOpen, setSplitOpen] = useState(Boolean(user?.role === "inspector"));
   const [busy, setBusy] = useState(false);
   // No genuine payment integration yet — pay controls stay disabled (D10).
@@ -76,12 +83,6 @@ export function InspectionQuoteCard({
 
   const isStudent = user?.id === quote.studentId;
   const isInspector = user?.id === quote.inspectorId;
-  const latest = useFanecto((s) => {
-    const list = s.inspectionQuotes
-      .filter((q) => q.inspectionId === quote.inspectionId)
-      .sort((a, b) => (b.version ?? 1) - (a.version ?? 1));
-    return list[0]?.id === quote.id;
-  });
   const muted =
     quote.status === "superseded" || quote.status === "cancelled" || quote.status === "declined";
   const pill = pillFor(quote, inspection?.propertyAuthorizationStatus);

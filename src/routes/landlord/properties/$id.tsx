@@ -61,6 +61,14 @@ function View() {
   const [dueDate, setDueDate] = useState("2026-12-20");
   const [notes, setNotes] = useState("");
 
+  const inquiryTargets = useMemo(() => {
+    const ids = new Set<string>();
+    conversations.forEach((c) => c.participantIds.forEach((pid) => {
+      if (pid !== user?.id) ids.add(pid);
+    }));
+    return users.filter((u) => ids.has(u.id));
+  }, [conversations, users, user?.id]);
+
   if (!property || property.landlordId !== user?.id) {
     return (
       <div className="space-y-4">
@@ -75,14 +83,6 @@ function View() {
   const total = property.totalUnits ?? 1;
   const available = property.availableUnits ?? total;
   const occupied = total - available;
-
-  const inquiryTargets = useMemo(() => {
-    const ids = new Set<string>();
-    conversations.forEach((c) => c.participantIds.forEach((pid) => {
-      if (pid !== user?.id) ids.add(pid);
-    }));
-    return users.filter((u) => ids.has(u.id));
-  }, [conversations, users, user?.id]);
 
   const liveFee = Math.round((Number(rent) || property.annualRent) * 0.05);
   const liveTotal = (Number(rent) || property.annualRent) + liveFee;

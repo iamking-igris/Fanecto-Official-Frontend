@@ -108,16 +108,14 @@ function Form() {
       <div className="mx-auto max-w-lg space-y-4">
         <h1 className="font-display text-2xl font-medium">Preview</h1>
         <Card className="overflow-hidden p-0">
-          {(images[0] || true) && (
-            <img
-              src={
-                images[0] ??
-                "https://images.unsplash.com/photo-1522771739844-6a9f6d5f14af?auto=format&fit=crop&w=1200&q=80"
-              }
-              alt=""
-              className="aspect-[16/10] w-full object-cover"
-            />
-          )}
+          <img
+            src={
+              images[0] ??
+              "https://images.unsplash.com/photo-1522771739844-6a9f6d5f14af?auto=format&fit=crop&w=1200&q=80"
+            }
+            alt=""
+            className="aspect-[16/10] w-full object-cover"
+          />
           <div className="space-y-2 p-4">
             <p className="text-xs text-muted-foreground">{location}</p>
             <p className="font-medium">{title || "Untitled"}</p>

@@ -94,8 +94,13 @@ function PersonProfile() {
           type="button"
           className="text-sm text-muted-foreground hover:text-foreground"
           onClick={() => {
-            if (from) void navigate({ to: from });
-            else window.history.length > 1 ? window.history.back() : void navigate({ to: "/messages" });
+            if (from) {
+              void navigate({ to: from });
+            } else if (window.history.length > 1) {
+              window.history.back();
+            } else {
+              void navigate({ to: "/messages" });
+            }
           }}
         >
           ← Back
