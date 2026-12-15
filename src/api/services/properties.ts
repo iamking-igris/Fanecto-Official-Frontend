@@ -6,17 +6,22 @@
  * setAvailability are NOT — see notes there) and
  * `docs/integration/INTEGRATION_AUDIT.md`.
  *
- * Mapping notes (backend has no columns for these frontend-only fields):
- *  - `city` is rendered from `state` — the backend stores state + area only.
- *  - `availableFrom`, `serviceCharge`, `totalUnits`, `availableUnits`,
- *    `videoUrl`, `furnished`, `toilets`, `savedCount` are NOT persisted
- *    server-side; the mapper fills neutral defaults and never invents values.
- *  - `inspected` / `lastInspectedAt` come from the backend's computed fields
- *    (an inspection with a ready report).
+ * Location columns (nullable until Fanecto-Backend PR #1 is deployed):
+ *  - `city` is its own column. Older rows omit it; the mapper falls back to `state`.
+ *  - `formatted_address` is Google's canonical string, separate from `address_line`.
+ *  - `google_place_id` is the selected suggestion. Cleared when the pin is moved.
+ *  - `latitude` / `longitude` are sent together or not at all.
+ *  - `distance_km` is read-only and only set on a lat/lng/radius_km list.
+ *
+ * Still not persisted: `availableFrom`, `serviceCharge`, `totalUnits`,
+ * `availableUnits`, `videoUrl`, `furnished`, `toilets`, `savedCount`,
+ * `locationConfirmed`. The mapper fills neutral defaults and never invents them.
+ * `inspected` / `lastInspectedAt` come from the backend's computed fields.
  */
 
 import { api } from "../client.ts";
 import type { Property, PropertyStatus, PropertyType } from "@/lib/fanecto/types";
+import { propertyListGeoParams, propertyLocationPayload, readPropertyLocation } from "./property-location.ts";
 
 // --- Backend DTOs (verified against app/api/v1/endpoints/properties.py) ----
 
@@ -35,11 +40,22 @@ export interface PropertyDto {
   property_type: string;
   status: string;
   state: string;
+  /** Absent on rows created before the location columns shipped. */
+  city?: string | null;
   area: string;
   rent_amount: number;
   rent_frequency: string;
-  latitude: number | null;
-  longitude: number | null;
+  /** Numbers from the API. Numeric strings are tolerated. Absent until the column ships. */
+  latitude?: number | string | null;
+  longitude?: number | string | null;
+  formatted_address?: string | null;
+  google_place_id?: string | null;
+  /** Read-only. A number only when the list used lat + lng + radius_km. */
+  distance_km?: number | null;
+  /** CamelCase copies, tolerated if a gateway rewrites the payload. */
+  formattedAddress?: string | null;
+  googlePlaceId?: string | null;
+  distanceKm?: number | null;
   verification_status: string;
   description: string | null;
   address_line: string | null;
@@ -58,8 +74,11 @@ export interface PropertyCreateInput {
   description?: string;
   property_type: string;
   state: string;
+  city?: string;
   area: string;
   address_line?: string;
+  formatted_address?: string;
+  google_place_id?: string;
   latitude?: number;
   longitude?: number;
   rent_amount: number;
@@ -77,6 +96,15 @@ export interface PropertyListOptions {
   /** Backend default is "published"; pass "draft" to see one's own drafts. */
   status?: string;
   limit?: number;
+  /** Bounding box. All four or none. */
+  min_lat?: number;
+  max_lat?: number;
+  min_lng?: number;
+  max_lng?: number;
+  /** Near search. All three or none. `distance_km` is set on the results. */
+  lat?: number;
+  lng?: number;
+  radius_km?: number;
 }
 
 // --- Mapping ---------------------------------------------------------------
@@ -94,12 +122,13 @@ const PROPERTY_STATUSES: readonly string[] = [
 /**
  * Backend `PropertyPublic` → frontend `Property`.
  * Fields the backend does not carry default to neutral values (never invented
- * content); `city` is rendered from `state` (no city column exists).
+ * content). `city` prefers `dto.city` and falls back to `state` for older rows.
  */
 export function toProperty(dto: PropertyDto): Property {
   const images = [...(dto.images ?? [])]
     .sort((a, b) => a.sort_order - b.sort_order)
     .map((img) => img.url);
+  const location = readPropertyLocation(dto);
   return {
     id: dto.id,
     title: dto.title,
@@ -107,12 +136,15 @@ export function toProperty(dto: PropertyDto): Property {
     bedrooms: dto.bedrooms ?? 0,
     bathrooms: dto.bathrooms ?? 0,
     toilets: 0, // no backend column; not displayed anywhere
-    city: dto.state, // no backend column — state is the region label
-    area: dto.area,
-    state: dto.state,
-    addressHint: dto.address_line ?? "",
-    latitude: dto.latitude ?? undefined,
-    longitude: dto.longitude ?? undefined,
+    city: location.city,
+    area: location.area,
+    state: location.state,
+    addressHint: location.addressHint,
+    latitude: location.latitude,
+    longitude: location.longitude,
+    formattedAddress: location.formattedAddress,
+    googlePlaceId: location.googlePlaceId,
+    distanceKm: location.distanceKm,
     annualRent: dto.rent_amount,
     availableFrom: "", // no backend column — detail page hides the line
     status: (PROPERTY_STATUSES.includes(dto.status) ? dto.status : "draft") as PropertyStatus,
@@ -134,15 +166,19 @@ export function toCreateInput(
   draft: Omit<Property, "id" | "createdAt" | "savedCount" | "status" | "inspected"> &
     Partial<Pick<Property, "status">>,
 ): PropertyCreateInput {
+  const location = propertyLocationPayload(draft);
   return {
     title: draft.title,
     description: draft.description,
     property_type: draft.type,
     state: draft.state,
+    city: location.city,
     area: draft.area,
-    address_line: draft.addressHint || undefined,
-    latitude: draft.latitude,
-    longitude: draft.longitude,
+    address_line: location.address_line,
+    formatted_address: location.formatted_address,
+    google_place_id: location.google_place_id,
+    latitude: location.latitude,
+    longitude: location.longitude,
     rent_amount: draft.annualRent,
     bedrooms: draft.bedrooms,
     bathrooms: draft.bathrooms,
@@ -160,6 +196,7 @@ export function listProperties(options: PropertyListOptions = {}): Promise<Prope
       area: options.area,
       status: options.status,
       limit: options.limit,
+      ...propertyListGeoParams(options),
     },
   });
 }
