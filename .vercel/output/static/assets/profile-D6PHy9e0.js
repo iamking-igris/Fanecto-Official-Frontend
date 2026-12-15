@@ -1,1 +1,0 @@
-import{u as e}from"./utils-Seg5Y1zE.js";import{t}from"./role-gate-Dxnjka0_.js";import{t as n}from"./profile-panel-DKg8pSfN.js";var r=e();function i(){return(0,r.jsx)(t,{allow:[`student`,`seeker`],children:(0,r.jsx)(n,{})})}export{i as component};

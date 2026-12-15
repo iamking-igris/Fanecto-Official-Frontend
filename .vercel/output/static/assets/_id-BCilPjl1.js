@@ -1,1 +1,0 @@
-import{u as e}from"./utils-Seg5Y1zE.js";import{p as t}from"./index-DdLJ6c4r.js";import{t as n}from"./agreement-view-DgRIpm4d.js";import{t as r}from"./role-gate-Dxnjka0_.js";var i=e(),a=function(){let{id:e}=t.useParams();return(0,i.jsx)(r,{allow:[`agent`],children:(0,i.jsx)(n,{id:e,role:`agent`})})};export{a as component};
