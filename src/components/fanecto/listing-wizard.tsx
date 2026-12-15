@@ -11,7 +11,7 @@ import { Progress } from "@/components/ui/progress";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { Textarea } from "@/components/ui/textarea";
 import { AMENITIES, PROPERTY_TYPES } from "@/lib/fanecto/constants";
-import { hasValidCoordinates, locationValidationMessage } from "@/lib/fanecto/location";
+import { hasValidCoordinates, locationValidationMessage, type PinUpdate } from "@/lib/fanecto/location";
 import { useCurrentFanectoUser, useFanecto } from "@/lib/fanecto/store";
 import type { Property, PropertyType } from "@/lib/fanecto/types";
 
@@ -40,6 +40,10 @@ export function ListingWizard({ mode }: { mode: "landlord" | "agent" }) {
   const [addressHint, setAddressHint] = useState("");
   const [latitude, setLatitude] = useState<number | undefined>(undefined);
   const [longitude, setLongitude] = useState<number | undefined>(undefined);
+  /** Google's canonical address. Not cleared when the landlord edits the input. */
+  const [formattedAddress, setFormattedAddress] = useState<string | undefined>(undefined);
+  /** Selected suggestion. Cleared when the pin is dragged, clicked, or replaced. */
+  const [googlePlaceId, setGooglePlaceId] = useState<string | undefined>(undefined);
   /** The landlord pressed "Use this pin" for the current coordinates. */
   const [pinConfirmed, setPinConfirmed] = useState(false);
   /** Blocking message set when Continue / Publish is attempted too early. */
@@ -93,6 +97,8 @@ export function ListingWizard({ mode }: { mode: "landlord" | "agent" }) {
     addressHint: addressText || area,
     latitude: pinReady ? latitude : undefined,
     longitude: pinReady ? longitude : undefined,
+    formattedAddress,
+    googlePlaceId,
     locationConfirmed: pinReady && pinConfirmed,
     annualRent: Number(annualRent) || 0,
     serviceCharge: Number(estateCharge) || undefined,
@@ -135,7 +141,11 @@ export function ListingWizard({ mode }: { mode: "landlord" | "agent" }) {
     if (failures.length) setUploadError(failures.join(" "));
   }
 
-  /** Editing the address invalidates the confirmed pin until it is re-searched. */
+  /**
+   * Editing the typed address invalidates the confirmed pin.
+   * Google's formatted address and the selected place id stay: the pin has
+   * not moved, and a later edit must not erase the canonical string.
+   */
   function handleAddressChange(value: string) {
     setAddressHint(value);
     setPinConfirmed(false);
@@ -143,9 +153,13 @@ export function ListingWizard({ mode }: { mode: "landlord" | "agent" }) {
   }
 
   /** Every pin move (drag or map tap) clears confirmation — never silent. */
-  function handlePinChange(coords: { latitude: number; longitude: number }) {
+  function handlePinChange(coords: PinUpdate) {
     setLatitude(coords.latitude);
     setLongitude(coords.longitude);
+    if (coords.formattedAddress === null) setFormattedAddress(undefined);
+    else if (coords.formattedAddress) setFormattedAddress(coords.formattedAddress);
+    if (coords.googlePlaceId === null) setGooglePlaceId(undefined);
+    else if (coords.googlePlaceId) setGooglePlaceId(coords.googlePlaceId);
     setPinConfirmed(false);
     setLocationError(null);
   }
@@ -225,8 +239,6 @@ export function ListingWizard({ mode }: { mode: "landlord" | "agent" }) {
               onPinChange={handlePinChange}
               onConfirm={handlePinConfirm}
               error={locationError}
-              city={city}
-              area={area}
               onLocationFieldsChange={(fields) => {
                 if (fields.city) setCity(fields.city);
                 if (fields.area) setArea(fields.area);

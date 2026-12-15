@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useRef, useState } from "react";
-import { AlertTriangle, Check, MapPin, Minus, Move, Pencil, Plus, Search } from "lucide-react";
+import { createPortal } from "react-dom";
+import { AlertTriangle, Check, LocateFixed, MapPin, Minus, Move, Pencil, Plus, Search } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
@@ -7,17 +8,28 @@ import { cn } from "@/lib/utils";
 import {
   ADDRESS_NOT_FOUND,
   FALLBACK_CENTER,
+  MIN_SUGGESTION_CHARS,
+  OUTSIDE_NIGERIA_HERE,
+  OUTSIDE_NIGERIA_PIN,
+  OVERVIEW_ZOOM,
+  STREET_LEVEL_ZOOM,
   GeocodeError,
+  RequestGate,
   createGoogleMap,
   geocodeAddress,
   getAddressSuggestions,
   getPlaceDetails,
   googleMapsApiKey,
+  googlePlaceIdAfter,
   hasValidCoordinates,
   isNigeriaCoordinate,
+  pinAfterManualMove,
+  readCurrentPosition,
   reverseGeocode,
+  subscribeGoogleMapsFailure,
   type AddressSuggestion,
   type GoogleMapHandle,
+  type PinUpdate,
 } from "@/lib/fanecto/location";
 import "leaflet/dist/leaflet.css";
 
@@ -52,15 +64,13 @@ export interface LocationPickerProps {
   longitude?: number;
   /** True once the landlord pressed "Use this pin" for the current pin. */
   confirmed: boolean;
-  /** Fired by every pin move (drag or map tap) — the caller must clear `confirmed`. */
-  onPinChange: (coords: { latitude: number; longitude: number }) => void;
+  /** Fired by every pin move. `googlePlaceId: null` clears the selected suggestion. */
+  onPinChange: (coords: PinUpdate) => void;
   /** Fired by "Use this pin". */
   onConfirm: () => void;
   /** Blocking validation message from the wizard, shown beside the actions. */
   error?: string | null;
-  /** Existing browse-filter fields, editable after Google suggestions fill them. */
-  city: string;
-  area: string;
+  /** City and area filled from the selected place. The wizard owns the inputs. */
   onLocationFieldsChange: (fields: { city?: string; area?: string }) => void;
 }
 
@@ -81,8 +91,6 @@ export function LocationPicker({
   onPinChange,
   onConfirm,
   error,
-  city,
-  area,
   onLocationFieldsChange,
 }: LocationPickerProps) {
   const addressRef = useRef<HTMLInputElement>(null);
@@ -114,8 +122,33 @@ export function LocationPicker({
   const [suggestionsOpen, setSuggestionsOpen] = useState(false);
   const [suggestionsLoading, setSuggestionsLoading] = useState(false);
   const googleMapRef = useRef<GoogleMapHandle | null>(null);
+  const suggestionGate = useRef(new RequestGate());
+  const resolveGate = useRef(new RequestGate());
+  /** Address written by a suggestion, geocode, or reverse geocode — don't search it again. */
+  const programmaticAddress = useRef<string | null>(null);
+  const addressChangeRef = useRef(onAddressChange);
+  addressChangeRef.current = onAddressChange;
+  const fieldsChangeRef = useRef(onLocationFieldsChange);
+  fieldsChangeRef.current = onLocationFieldsChange;
+  const [locating, setLocating] = useState(false);
+  const [suggestionBox, setSuggestionBox] = useState<{ top: number; left: number; width: number } | null>(null);
 
   useEffect(() => () => abortRef.current?.abort(), []);
+
+  useEffect(() => subscribeGoogleMapsFailure((message) => setSearchError(message)), []);
+
+  const publishAddress = useCallback((value: string) => {
+    programmaticAddress.current = value;
+    addressChangeRef.current(value);
+  }, []);
+
+  const snapPinBack = useCallback(() => {
+    const previousLatitude = latRef.current;
+    const previousLongitude = lngRef.current;
+    if (!hasValidCoordinates(previousLatitude, previousLongitude)) return;
+    googleMapRef.current?.setPin(previousLatitude, previousLongitude as number);
+    markerRef.current?.setLatLng([previousLatitude, previousLongitude as number]);
+  }, []);
 
   // Any address edit invalidates the in-flight search and the suggested label;
   // the wizard clears confirmation on the same edit so text and pin reagree.
@@ -134,17 +167,39 @@ export function LocationPicker({
 
   const handlePinMoved = useCallback((nextLatitude: number, nextLongitude: number) => {
     if (!isNigeriaCoordinate(nextLatitude, nextLongitude)) {
-      setSearchError("That result looks outside Nigeria. Please refine the address.");
+      setSearchError(OUTSIDE_NIGERIA_PIN);
+      snapPinBack();
       return;
     }
+    const seq = resolveGate.current.next();
+    suggestionGate.current.next();
     setSearchError(null);
     setMoveHint(false);
-    setPlaceLabel(null);
-    pinChangeRef.current({ latitude: nextLatitude, longitude: nextLongitude });
+    const dragged = { latitude: nextLatitude, longitude: nextLongitude };
+    // Clear the suggestion id immediately. Reverse geocoding must not put it back.
+    pinChangeRef.current(pinAfterManualMove(dragged, null));
     void reverseGeocode(nextLatitude, nextLongitude)
-      .then((label) => setPlaceLabel(label))
-      .catch(() => undefined);
-  }, []);
+      .then((result) => {
+        if (!resolveGate.current.isCurrent(seq)) return;
+        pinChangeRef.current(pinAfterManualMove(dragged, result));
+        if (result?.formattedAddress) {
+          setPlaceLabel(result.formattedAddress);
+          publishAddress(result.formattedAddress);
+        } else {
+          setPlaceLabel(null);
+        }
+        if (result?.city || result?.area) {
+          fieldsChangeRef.current({
+            ...(result.city ? { city: result.city } : {}),
+            ...(result.area ? { area: result.area } : {}),
+          });
+        }
+      })
+      .catch((caught) => {
+        if (!resolveGate.current.isCurrent(seq)) return;
+        if (caught instanceof GeocodeError) setSearchError(caught.message);
+      });
+  }, [publishAddress, snapPinBack]);
 
   /** Adds the tile layer (fresh load) with its failure banner wiring. */
   const mountTiles = useCallback((map: LeafletMap, L: LeafletNS) => {
@@ -198,7 +253,7 @@ export function LocationPicker({
       const fly = flyRef.current;
       if (fly && animate) {
         flyRef.current = null;
-        map.flyTo([fly.latitude, fly.longitude], Math.max(map.getZoom(), 16), { duration: 0.6 });
+        map.flyTo([fly.latitude, fly.longitude], Math.max(map.getZoom(), STREET_LEVEL_ZOOM), { duration: 0.6 });
       }
     },
     [handlePinMoved],
@@ -227,6 +282,7 @@ export function LocationPicker({
             center.latitude,
             center.longitude,
             handlePinMoved,
+            { zoom: hasStart ? STREET_LEVEL_ZOOM : OVERVIEW_ZOOM, draggable: true, gestureHandling: "greedy" },
           );
           if (!disposed && googleHandle) {
             googleMapRef.current = googleHandle;
@@ -247,7 +303,7 @@ export function LocationPicker({
 
       const map = L.map(containerRef.current, {
         center: [center.latitude, center.longitude],
-        zoom: hasStart ? 16 : 5,
+        zoom: hasStart ? STREET_LEVEL_ZOOM : OVERVIEW_ZOOM,
         zoomControl: false,
         scrollWheelZoom: false,
         attributionControl: true,
@@ -261,7 +317,6 @@ export function LocationPicker({
 
       // Show the pin if the address already resolved, otherwise wait for a tap.
       attachMarker(false);
-      flyRef.current = null; // the map opens centred on the current pin
       setMapReady(true);
       requestAnimationFrame(() => {
         if (!disposed) map.invalidateSize();
@@ -281,11 +336,24 @@ export function LocationPicker({
     };
   }, [mapVisible, attachMarker, handlePinMoved, mountTiles]);
 
-  // Keep the pin in step with the address search result.
+  // Keep the pin in step with the address search result. A pending focus
+  // (suggestion, search, or current location) recentres at street level
+  // without changing zoom after a drag.
   useEffect(() => {
     if (!hasPin || !mapReady) return;
+    const focus = flyRef.current;
+    const shouldFocus = Boolean(
+      focus &&
+        Math.abs(focus.latitude - (latitude as number)) < 1e-8 &&
+        Math.abs(focus.longitude - (longitude as number)) < 1e-8,
+    );
     if (googleMapRef.current) {
-      googleMapRef.current.setPin(latitude as number, longitude as number);
+      if (shouldFocus) {
+        flyRef.current = null;
+        googleMapRef.current.focusPin(latitude as number, longitude as number);
+      } else {
+        googleMapRef.current.setPin(latitude as number, longitude as number);
+      }
       return;
     }
     attachMarker(true);
@@ -307,16 +375,28 @@ export function LocationPicker({
     setSearching(true);
     setSearchError(null);
     try {
-      const result = await geocodeAddress(query, city, area, controller.signal);
+      const seq = resolveGate.current.next();
+      suggestionGate.current.next();
+      const result = await geocodeAddress(query, controller.signal);
+      if (!resolveGate.current.isCurrent(seq)) return;
+      const canonical = result.formattedAddress || result.label;
       flyRef.current = { latitude: result.latitude, longitude: result.longitude };
       setMapVisible(true);
       setMoveHint(false);
-      setPlaceLabel(result.label);
-      onLocationFieldsChange({
-        ...(result.city ? { city: result.city } : {}),
-        ...(result.area ? { area: result.area } : {}),
+      setPlaceLabel(canonical);
+      publishAddress(canonical);
+      if (result.city || result.area) {
+        fieldsChangeRef.current({
+          ...(result.city ? { city: result.city } : {}),
+          ...(result.area ? { area: result.area } : {}),
+        });
+      }
+      pinChangeRef.current({
+        latitude: result.latitude,
+        longitude: result.longitude,
+        formattedAddress: canonical,
+        googlePlaceId: googlePlaceIdAfter("manual"),
       });
-      pinChangeRef.current({ latitude: result.latitude, longitude: result.longitude });
     } catch (caught) {
       if (controller.signal.aborted) return;
       setSearchError(caught instanceof GeocodeError ? caught.message : ADDRESS_NOT_FOUND);
@@ -325,63 +405,133 @@ export function LocationPicker({
       setMapVisible(true);
       setPlaceLabel(null);
     } finally {
-      if (abortRef.current === controller) abortRef.current = null;
-      setSearching(false);
+      if (abortRef.current === controller) {
+        abortRef.current = null;
+        setSearching(false);
+      }
     }
-  }, [address, area, city, onLocationFieldsChange]);
+  }, [address, publishAddress]);
 
   useEffect(() => {
-    if (!googleMapsApiKey() || address.trim().length < 3) {
+    if (programmaticAddress.current !== null && programmaticAddress.current === address) {
+      programmaticAddress.current = null;
       setSuggestions([]);
       setSuggestionsOpen(false);
+      setSuggestionsLoading(false);
+      return;
+    }
+    programmaticAddress.current = null;
+    const seq = suggestionGate.current.next();
+    if (!googleMapsApiKey() || address.trim().length < MIN_SUGGESTION_CHARS) {
+      setSuggestions([]);
+      setSuggestionsOpen(false);
+      setSuggestionsLoading(false);
       return;
     }
 
     const timer = window.setTimeout(() => {
       setSuggestionsLoading(true);
-      void getAddressSuggestions(address, city, area)
+      void getAddressSuggestions(address)
         .then((items) => {
+          if (!suggestionGate.current.isCurrent(seq)) return;
           setSuggestions(items);
           setSuggestionsOpen(items.length > 0);
         })
         .catch((caught) => {
+          if (!suggestionGate.current.isCurrent(seq)) return;
           setSuggestions([]);
           setSuggestionsOpen(false);
           if (caught instanceof GeocodeError) setSearchError(caught.message);
         })
-        .finally(() => setSuggestionsLoading(false));
-    }, 280);
+        .finally(() => {
+          if (suggestionGate.current.isCurrent(seq)) setSuggestionsLoading(false);
+        });
+    }, 300);
 
     return () => window.clearTimeout(timer);
-  }, [address, area, city]);
+  }, [address]);
 
   const selectSuggestion = useCallback(async (suggestion: AddressSuggestion) => {
+    const seq = suggestionGate.current.next();
+    resolveGate.current.next();
+    abortRef.current?.abort();
+    abortRef.current = null;
     setSuggestionsOpen(false);
     setSuggestionsLoading(true);
     setSearchError(null);
     try {
       const place = await getPlaceDetails(suggestion.placeId);
-      if (!place) {
-        setSearchError(ADDRESS_NOT_FOUND);
-        return;
+      if (!suggestionGate.current.isCurrent(seq)) return;
+      const canonical = place.formattedAddress || place.label;
+      const placeId = googlePlaceIdAfter("suggestion", suggestion.placeId);
+      publishAddress(canonical);
+      if (place.city || place.area) {
+        fieldsChangeRef.current({
+          ...(place.city ? { city: place.city } : {}),
+          ...(place.area ? { area: place.area } : {}),
+        });
       }
-      const selectedAddress = place.formattedAddress || place.label;
-      handleAddressChange(selectedAddress);
-      onLocationFieldsChange({
-        ...(place.city ? { city: place.city } : {}),
-        ...(place.area ? { area: place.area } : {}),
-      });
-      setPlaceLabel(place.formattedAddress || place.label);
+      setPlaceLabel(canonical);
       setMoveHint(false);
       setMapVisible(true);
       flyRef.current = { latitude: place.latitude, longitude: place.longitude };
-      pinChangeRef.current({ latitude: place.latitude, longitude: place.longitude });
+      pinChangeRef.current({
+        latitude: place.latitude,
+        longitude: place.longitude,
+        formattedAddress: canonical,
+        googlePlaceId: placeId,
+      });
     } catch (caught) {
+      if (!suggestionGate.current.isCurrent(seq)) return;
       setSearchError(caught instanceof GeocodeError ? caught.message : ADDRESS_NOT_FOUND);
     } finally {
-      setSuggestionsLoading(false);
+      if (suggestionGate.current.isCurrent(seq)) setSuggestionsLoading(false);
     }
-  }, [handleAddressChange, onLocationFieldsChange]);
+  }, [publishAddress]);
+
+  const locateMe = useCallback(async () => {
+    setLocating(true);
+    setSearchError(null);
+    try {
+      const position = await readCurrentPosition();
+      if (!isNigeriaCoordinate(position.latitude, position.longitude)) {
+        setSearchError(OUTSIDE_NIGERIA_HERE);
+        return;
+      }
+      flyRef.current = { latitude: position.latitude, longitude: position.longitude };
+      setMapVisible(true);
+      handlePinMoved(position.latitude, position.longitude);
+    } catch (caught) {
+      setSearchError(caught instanceof GeocodeError ? caught.message : OUTSIDE_NIGERIA_HERE);
+    } finally {
+      setLocating(false);
+    }
+  }, [handlePinMoved]);
+
+  useEffect(() => {
+    if (!suggestionsOpen) return;
+    const place = () => {
+      const rect = addressRef.current?.getBoundingClientRect();
+      if (!rect) return;
+      setSuggestionBox({ top: rect.bottom + 4, left: rect.left, width: rect.width });
+    };
+    place();
+    window.addEventListener("scroll", place, true);
+    window.addEventListener("resize", place);
+    const onPointer = (event: MouseEvent) => {
+      const target = event.target;
+      if (!(target instanceof Node)) return;
+      if (addressRef.current?.contains(target)) return;
+      if (target instanceof Element && target.closest("[data-address-suggestions]")) return;
+      setSuggestionsOpen(false);
+    };
+    document.addEventListener("mousedown", onPointer);
+    return () => {
+      window.removeEventListener("scroll", place, true);
+      window.removeEventListener("resize", place);
+      document.removeEventListener("mousedown", onPointer);
+    };
+  }, [suggestionsOpen, suggestions.length]);
 
   const startMove = () => {
     setMoveHint(true);
@@ -414,7 +564,7 @@ export function LocationPicker({
       <div>
         <Label htmlFor="listing-full-address">Full address</Label>
         <div className="mt-1.5 flex gap-2">
-          <div className="relative min-w-0 flex-1">
+          <div className={cn("relative min-w-0 flex-1", suggestionsOpen && "z-30")}>
             <Input
               id="listing-full-address"
               ref={addressRef}
@@ -422,33 +572,59 @@ export function LocationPicker({
               onChange={(event) => handleAddressChange(event.target.value)}
               onFocus={() => suggestions.length > 0 && setSuggestionsOpen(true)}
               onKeyDown={(event) => {
+                if (event.key === "Escape") {
+                  setSuggestionsOpen(false);
+                  return;
+                }
                 if (event.key === "Enter") {
                   event.preventDefault();
                   if (suggestionsOpen && suggestions[0]) void selectSuggestion(suggestions[0]);
                   else void runSearch();
                 }
               }}
-              placeholder="Unity Estates, Obawole, Lagos"
-              autoComplete="street-address"
+              placeholder="12 Allen Avenue, Ikeja"
+              autoComplete="off"
+              autoCorrect="off"
+              spellCheck={false}
               enterKeyHint="search"
+              role="combobox"
+              aria-autocomplete="list"
+              aria-expanded={suggestionsOpen}
+              aria-controls="listing-address-suggestions"
               aria-describedby="listing-full-address-help"
             />
-            {suggestionsOpen ? (
-              <div className="absolute left-0 right-0 top-[calc(100%+4px)] z-[1200] max-h-64 overflow-y-auto rounded-xl border border-border bg-card p-1 shadow-[var(--shadow-lift)]">
-                {suggestions.map((suggestion) => (
-                  <button
-                    type="button"
-                    key={suggestion.placeId}
-                    className="flex w-full items-start gap-2 rounded-lg px-3 py-2.5 text-left text-sm hover:bg-secondary"
-                    onMouseDown={(event) => event.preventDefault()}
-                    onClick={() => void selectSuggestion(suggestion)}
+            {suggestionsOpen && suggestionBox && typeof document !== "undefined"
+              ? createPortal(
+                  <div
+                    id="listing-address-suggestions"
+                    data-address-suggestions=""
+                    role="listbox"
+                    style={{
+                      position: "fixed",
+                      top: suggestionBox.top,
+                      left: suggestionBox.left,
+                      width: suggestionBox.width,
+                      zIndex: 10000,
+                    }}
+                    className="max-h-64 overflow-y-auto rounded-xl border border-border bg-card p-1 shadow-[var(--shadow-lift)]"
                   >
-                    <MapPin className="mt-0.5 size-4 shrink-0 text-primary" />
-                    <span className="min-w-0 break-words">{suggestion.description}</span>
-                  </button>
-                ))}
-              </div>
-            ) : null}
+                    {suggestions.map((suggestion) => (
+                      <button
+                        type="button"
+                        key={suggestion.placeId}
+                        role="option"
+                        className="flex w-full items-start gap-2 rounded-lg px-3 py-2.5 text-left text-sm hover:bg-secondary"
+                        onMouseDown={(event) => event.preventDefault()}
+                        onClick={() => void selectSuggestion(suggestion)}
+                      >
+                        <MapPin className="mt-0.5 size-4 shrink-0 text-primary" />
+                        <span className="min-w-0 break-words">{suggestion.description}</span>
+                      </button>
+                    ))}
+                  </div>,
+                  document.body,
+                )
+              : null}
           </div>
           <Button
             type="button"
@@ -465,9 +641,20 @@ export function LocationPicker({
           </Button>
         </div>
         <p id="listing-full-address-help" className="mt-1.5 text-xs text-muted-foreground">
-          Include a landmark if it helps, e.g. “Near campus gate”. Press Enter or tap the button to
-          drop a pin.
+          Suggestions are limited to Nigeria. Pick one to drop the pin, or press Enter to search.
+          Include a landmark if it helps, e.g. “Near campus gate”.
         </p>
+        <Button
+          type="button"
+          variant="outline"
+          size="sm"
+          className="mt-2"
+          onClick={() => void locateMe()}
+          disabled={locating}
+        >
+          <LocateFixed />
+          {locating ? "Finding you…" : "Use my current location"}
+        </Button>
       </div>
 
       {searchError ? (
@@ -670,7 +857,7 @@ export function LocationPicker({
 
       {!googleMapsApiKey() ? (
         <div
-          role="status"
+          role="alert"
           className="flex items-start gap-2 rounded-xl border border-amber-300 bg-amber-50 px-3 py-2.5 text-sm text-amber-950"
         >
           <AlertTriangle className="mt-0.5 size-4 shrink-0" />
