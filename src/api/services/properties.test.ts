@@ -1,8 +1,9 @@
 import { describe, it } from "node:test";
 import assert from "node:assert/strict";
 
-import { toProperty, type PropertyDto } from "./properties.ts";
+import { toCreateInput, toProperty, type PropertyDto } from "./properties.ts";
 import { putHeadersForSlot } from "./uploads.ts";
+import type { Property } from "../../lib/fanecto/types.ts";
 
 function dto(over: Partial<PropertyDto> = {}): PropertyDto {
   return {
@@ -60,6 +61,98 @@ describe("property mapping", () => {
 
   it("accepts unpublished without dropping the row to draft", () => {
     assert.equal(toProperty(dto({ status: "unpublished", rented_at: null, rented_by_user_id: null })).status, "unpublished");
+  });
+
+  it("maps listing detail fields and leaves unit counts unset when omitted", () => {
+    const bare = toProperty(dto());
+    assert.equal(bare.totalUnits, undefined);
+    assert.equal(bare.availableUnits, undefined);
+    assert.equal(bare.serviceCharge, undefined);
+    assert.equal(bare.videoUrl, undefined);
+    assert.equal(bare.toilets, 0);
+    assert.equal(bare.availableFrom, "");
+    assert.equal(bare.furnished, "unfurnished");
+
+    const row = toProperty(
+      dto({
+        total_units: "4",
+        available_units: 9,
+        toilets: 2,
+        service_charge: 50000,
+        available_from: "2026-12-01T00:00:00Z",
+        furnished: "semi-furnished",
+        video_url: " https://example.com/tour.mp4 ",
+      }),
+    );
+    assert.equal(row.totalUnits, 4);
+    assert.equal(row.availableUnits, 4);
+    assert.equal(row.toilets, 2);
+    assert.equal(row.serviceCharge, 50000);
+    assert.equal(row.availableFrom, "2026-12-01");
+    assert.equal(row.furnished, "semi-furnished");
+    assert.equal(row.videoUrl, "https://example.com/tour.mp4");
+  });
+
+  it("reads camelCase listing details when snake_case is absent", () => {
+    const row = toProperty(
+      dto({
+        totalUnits: 3,
+        availableUnits: 1,
+        serviceCharge: 0,
+        availableFrom: "2026-11-02",
+        videoUrl: "https://example.com/v",
+      }),
+    );
+    assert.equal(row.totalUnits, 3);
+    assert.equal(row.availableUnits, 1);
+    assert.equal(row.serviceCharge, 0);
+    assert.equal(row.availableFrom, "2026-11-02");
+    assert.equal(row.videoUrl, "https://example.com/v");
+  });
+
+  it("writes snake_case listing details on create and omits blanks", () => {
+    const draft: Omit<Property, "id" | "createdAt" | "savedCount" | "status" | "inspected"> = {
+      title: "Block of flats",
+      type: "flat",
+      bedrooms: 2,
+      bathrooms: 1,
+      toilets: 2,
+      city: "Lagos",
+      area: "Yaba",
+      state: "Lagos",
+      addressHint: "12 Hughes Avenue",
+      annualRent: 800000,
+      serviceCharge: 40000,
+      totalUnits: 6,
+      availableUnits: 3,
+      availableFrom: "2026-12-01",
+      landlordId: "user-1",
+      description: "Quiet street",
+      amenities: ["wifi"],
+      images: [],
+      furnished: "furnished",
+      videoUrl: "https://example.com/tour.mp4",
+      rentFrequency: "annually",
+    };
+    const input = toCreateInput(draft);
+    assert.equal(input.total_units, 6);
+    assert.equal(input.available_units, 3);
+    assert.equal(input.toilets, 2);
+    assert.equal(input.service_charge, 40000);
+    assert.equal(input.available_from, "2026-12-01");
+    assert.equal(input.furnished, "furnished");
+    assert.equal(input.video_url, "https://example.com/tour.mp4");
+
+    const blank = toCreateInput({
+      ...draft,
+      serviceCharge: undefined,
+      availableFrom: "",
+      videoUrl: undefined,
+    });
+    assert.equal(blank.service_charge, undefined);
+    assert.equal(blank.available_from, undefined);
+    assert.equal(blank.video_url, undefined);
+    assert.equal(blank.total_units, 6);
   });
 });
 

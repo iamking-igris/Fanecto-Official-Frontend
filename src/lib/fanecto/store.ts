@@ -1289,27 +1289,19 @@ export const useFanecto = createWithEqualityFn<FanectoState & FanectoActions>()(
         }).length;
       },
       startRentalConversation: async (propertyId) => {
-        const s = get();
-        const user = s.currentUser();
-        const property = s.properties.find((p) => p.id === propertyId);
-        if (!user || !property) return { ok: false, error: "Not found." };
-        const other = property.agentId ?? property.landlordId;
-        // Reuse an existing server conversation for this property if present.
-        const existing = s.conversations.find(
-          (c) =>
-            c.context === "rental" &&
-            c.propertyId === propertyId &&
-            c.participantIds.includes(user.id) &&
-            c.participantIds.includes(other),
-        );
-        if (existing) return { ok: true, conversationId: existing.id };
-        // The backend has no conversation-create endpoint; rental chats open
-        // implicitly after an inspection is paid or a payment request is sent.
-        return {
-          ok: false,
-          error:
-            "No conversation yet. Rental chats open automatically after an inspection is paid or a payment request is sent.",
-        };
+        const user = get().currentUser();
+        if (!user) return { ok: false, error: "Sign in to message the landlord." };
+        try {
+          // Inspection is optional. POST { property_id } opens the rental chat
+          // (or returns the one that already exists for this viewer).
+          const dto = await svcMessaging.createConversation({ property_id: propertyId });
+          const row = svcMessaging.toConversation(dto);
+          set((st) => ({ conversations: mergeServerRows(st.conversations, [row]) }));
+          void get().loadMessages(row.id, { force: true });
+          return { ok: true, conversationId: row.id };
+        } catch (err) {
+          return { ok: false, error: apiErrorText(err, "Could not open a conversation.") };
+        }
       },
       startInspectionInquiry: async (propertyId, inspectorId) => {
         const s = get();
@@ -1623,16 +1615,6 @@ export const useFanecto = createWithEqualityFn<FanectoState & FanectoActions>()(
           return { ok: false, error: "Your account cannot publish listings right now." };
         }
 
-        // Fields the wizard collects that the backend's Property row has no
-        // column for. Reported back so the UI can say so instead of dropping
-        // them silently.
-        const unsupported: string[] = [];
-        if ((input.serviceCharge ?? 0) > 0) unsupported.push("estate / service charge");
-        if ((input.totalUnits ?? 1) > 1 || (input.availableUnits ?? 1) < (input.totalUnits ?? 1)) {
-          unsupported.push("unit counts");
-        }
-        if (input.videoUrl) unsupported.push("video URL");
-
         try {
           // Backend flow: POST creates a draft row, POST /publish flips it to
           // published, then each presigned photo is linked by object_key
@@ -1671,7 +1653,7 @@ export const useFanecto = createWithEqualityFn<FanectoState & FanectoActions>()(
             properties: mergeServerRows(st.properties, [row]),
             listingDraft: null,
           }));
-          return { ok: true, id: row.id, attachedImages: attached, imageErrors, unsupported };
+          return { ok: true, id: row.id, attachedImages: attached, imageErrors };
         } catch (err) {
           return { ok: false, error: apiErrorText(err, "Publishing failed.") };
         }
@@ -1701,14 +1683,28 @@ export const useFanecto = createWithEqualityFn<FanectoState & FanectoActions>()(
           return { ok: false, error: apiErrorText(err, "Updating the listing failed.") };
         }
       },
-      // The backend has no property-availability endpoint (properties.setAvailability
-      // is not_agreed). Availability changes are not persisted server-side yet.
-      updateAvailability: async (_propertyId, _availableUnits, _reason) => {
-        return {
-          ok: false,
-          error:
-            "Updating available units is not supported by the backend yet.",
-        };
+      // Availability is `available_units` on PATCH /properties/{id}. There is
+      // no separate set-availability endpoint. `reason` has no backend column.
+      updateAvailability: async (propertyId, availableUnits, _reason) => {
+        const prop = get().properties.find((p) => p.id === propertyId);
+        if (!prop) return { ok: false, error: "Listing not found." };
+        const total = prop.totalUnits ?? 1;
+        const next = Math.round(availableUnits);
+        if (!Number.isFinite(next) || next < 0 || next > total) {
+          return {
+            ok: false,
+            error: "Available rooms / units must be between 0 and the total.",
+          };
+        }
+        try {
+          const row = svcProperties.toProperty(
+            await svcProperties.updateProperty(propertyId, { available_units: next }),
+          );
+          set((st) => ({ properties: mergeServerRows(st.properties, [row]) }));
+          return { ok: true };
+        } catch (err) {
+          return { ok: false, error: apiErrorText(err, "Could not update availability.") };
+        }
       },
 
       createPaymentRequest: async (input) => {

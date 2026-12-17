@@ -1,13 +1,15 @@
 /**
  * Messaging service — the ONLY module that talks to `/api/v1/messages/*`.
  *
- * Contract: `src/api/contracts.ts` (conversations.list, messages.history,
- * messages.send are `agreed`; conversations.create/markRead and
+ * Contract: `src/api/contracts.ts` (conversations.list, conversations.create,
+ * messages.history, messages.send are `agreed`; conversations.markRead and
  * messages.unreadCount are NOT — see notes there).
  *
- * Chat gating is server-enforced: inspection chat unlocks after quote payment,
- * roommate chat after the connection is accepted. The backend returns 403 when
- * the gate is not met — surface that, never bypass it.
+ * Rental chats open with `POST /api/v1/messages/conversations` and
+ * `{ property_id }`. Inspection is optional and is not required first.
+ * Inspection chat still unlocks after quote payment, and roommate chat after
+ * the connection is accepted. The backend returns 403 when those gates are
+ * not met — surface that, never bypass it.
  */
 
 import { api } from "../client.ts";
@@ -83,6 +85,20 @@ export function toMessage(dto: MessageDto): ChatMessage {
 }
 
 // --- Operations ------------------------------------------------------------
+
+export interface ConversationCreateInput {
+  property_id: string;
+}
+
+/**
+ * POST /api/v1/messages/conversations — open or reuse a rental chat.
+ * Body is exactly `{ property_id }`. Response is `ConversationDto`.
+ */
+export function createConversation(input: ConversationCreateInput): Promise<ConversationDto> {
+  return api.post<ConversationDto>("/api/v1/messages/conversations", {
+    property_id: input.property_id,
+  });
+}
 
 /** GET /api/v1/messages/conversations — the caller's conversations (auth). */
 export function listConversations(): Promise<ConversationDto[]> {

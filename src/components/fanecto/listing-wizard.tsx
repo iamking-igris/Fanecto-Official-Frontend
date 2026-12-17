@@ -104,7 +104,7 @@ export function ListingWizard({ mode }: { mode: "landlord" | "agent" }) {
     serviceCharge: Number(estateCharge) || undefined,
     totalUnits: total,
     availableUnits: available,
-    availableFrom: "2026-11-01",
+    availableFrom: "",
     landlordId: mode === "landlord" ? user?.id ?? "" : landlordId,
     agentId: mode === "agent" ? user?.id : undefined,
     description: description || "Details to be confirmed at inspection.",
@@ -386,7 +386,7 @@ export function ListingWizard({ mode }: { mode: "landlord" | "agent" }) {
               <Label>Video URL (optional, max 1)</Label>
               <Input className="mt-1.5" value={videoUrl} onChange={(e) => setVideoUrl(e.target.value)} placeholder="Optional short tour video URL" />
               <p className="mt-1 text-xs text-muted-foreground">
-                The backend has no video field yet — this URL is not saved with the listing.
+                Optional. A short tour link is saved with the listing.
               </p>
             </div>
           </div>
@@ -404,18 +404,6 @@ export function ListingWizard({ mode }: { mode: "landlord" | "agent" }) {
             </p>
             <p>Units: {available} available of {total} total ({occupied} occupied)</p>
             <p>{images.length} photos{videoUrl ? " · 1 video" : ""}</p>
-            {(payload.serviceCharge ?? 0) > 0 || total > 1 || available < total || videoUrl ? (
-              <p className="text-xs text-muted-foreground">
-                The backend has no field for yet (won&apos;t be saved):{" "}
-                {[
-                  (payload.serviceCharge ?? 0) > 0 ? "estate / service charge" : "",
-                  total > 1 || available < total ? "unit counts" : "",
-                  videoUrl ? "video URL" : "",
-                ]
-                  .filter(Boolean)
-                  .join(", ")}
-              </p>
-            ) : null}
             <p className="text-muted-foreground">
               Publishing does not mean Fanecto verified legal ownership. Inspection is a separate flow. Fanecto&apos;s 5% platform fee appears only at rental checkout.
             </p>
@@ -463,9 +451,6 @@ export function ListingWizard({ mode }: { mode: "landlord" | "agent" }) {
                   toast.error(`Listing published, but ${res.imageErrors.length} photo(s) failed to attach: ${res.imageErrors[0]}`);
                 } else {
                   toast.success(`Listing published to the marketplace${res.attachedImages ? ` with ${res.attachedImages} photo(s)` : ""}.`);
-                }
-                if (res.unsupported?.length) {
-                  toast.message(`Not saved (the backend has no field for): ${res.unsupported.join(", ")}.`);
                 }
                 void navigate({ to: mode === "agent" ? "/agent/properties" : "/landlord/properties" });
               }
