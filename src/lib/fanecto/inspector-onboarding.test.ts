@@ -43,9 +43,13 @@ describe("fee range", () => {
 });
 
 describe("onboarding", () => {
-  it("new inspector incomplete profile", () => {
-    assert.equal(isProfileComplete(base), false);
+  it("checks names without requiring unsupported bio or pricing", () => {
+    assert.equal(isProfileComplete(base), true);
+    assert.equal(isProfileComplete({ ...base, lastName: " " }), false);
+    assert.ok(!deriveOnboardingSteps(base).some((s) => s.id === "fee_range"));
     const steps = deriveOnboardingSteps(base);
-    assert.ok(steps.some((s) => s.id === "identity" && s.status === "not_started"));
+    assert.ok(
+      steps.some((s) => s.id === "identity" && s.status === "not_started"),
+    );
   });
 });

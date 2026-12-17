@@ -1,6 +1,9 @@
-import { Link, useRouterState } from "@tanstack/react-router";
+import { DashboardTour, ReplayTour } from "./dashboard-tour";
+import { Link, useRouterState, useNavigate } from "@tanstack/react-router";
 import {
   Banknote,
+  Bell,
+  LogOut,
   ClipboardCheck,
   FileText,
   Handshake,
@@ -24,6 +27,7 @@ import { Button } from "@/components/ui/button";
 import {
   Sheet,
   SheetContent,
+  SheetTrigger,
   SheetHeader,
   SheetTitle,
 } from "@/components/ui/sheet";
@@ -90,7 +94,11 @@ const NAV: Record<Role, NavItem[]> = {
     { to: "/inspector/inspections", label: "Jobs", icon: ClipboardCheck },
     { to: "/inspector/messages", label: "Messages", icon: MessageSquare },
     { to: "/inspector/earnings", label: "Pay", icon: Banknote },
-    { to: "/inspector/availability", label: "Availability", icon: ClipboardCheck },
+    {
+      to: "/inspector/availability",
+      label: "Availability",
+      icon: ClipboardCheck,
+    },
     { to: "/inspector/payouts", label: "Payouts", icon: Banknote },
     { to: "/settings", label: "Settings", icon: Settings },
     { to: "/inspector/profile", label: "Profile", icon: UserRound },
@@ -169,6 +177,8 @@ export function AppShell({
   const items = NAV[role];
   const primary = MOBILE_PRIMARY[role];
   const dark = role === "admin";
+  const navigate = useNavigate();
+  const [accountOpen, setAccountOpen] = useState(false);
   const [moreOpen, setMoreOpen] = useState(false);
 
   const moreItems = useMemo(() => {
@@ -176,7 +186,9 @@ export function AppShell({
     return items.filter((item) => !primaryTos.has(item.to));
   }, [items, primary]);
 
-  const moreActive = moreItems.some((item) => isActivePath(pathname, item.to, ROLE_HOME[role]));
+  const moreActive = moreItems.some((item) =>
+    isActivePath(pathname, item.to, ROLE_HOME[role]),
+  );
 
   const conversations = useFanecto((s) => s.conversations);
   const messages = useFanecto((s) => s.messages);
@@ -184,7 +196,8 @@ export function AppShell({
     if (!user) return false;
     return conversations.some(
       (conv) =>
-        conv.participantIds.includes(user.id) && isConversationUnread(conv, user.id, messages),
+        conv.participantIds.includes(user.id) &&
+        isConversationUnread(conv, user.id, messages),
     );
   }, [user, conversations, messages]);
 
@@ -192,11 +205,16 @@ export function AppShell({
 
   return (
     <div className={cn("min-h-dvh bg-background", dark && "bg-ops")}>
+      {user && pathname.replace(/\/$/, "") === ROLE_HOME[role] && (
+        <DashboardTour key={user.id + role} user={user} items={items} />
+      )}
       <div className="flex min-h-dvh">
         <aside
           className={cn(
             "sticky top-0 hidden h-dvh w-60 shrink-0 flex-col border-r lg:flex",
-            dark ? "border-ops-foreground/10 bg-ops text-ops-foreground" : "border-border bg-card",
+            dark
+              ? "border-ops-foreground/10 bg-ops text-ops-foreground"
+              : "border-border bg-card",
           )}
         >
           <div className="flex h-16 items-center px-4">
@@ -209,6 +227,7 @@ export function AppShell({
               return (
                 <Link
                   key={item.to}
+                  data-tour={item.to}
                   to={item.to}
                   className={cn(
                     "flex items-center gap-3 rounded-xl px-3 py-2.5 text-sm font-medium transition-colors",
@@ -238,7 +257,9 @@ export function AppShell({
           <div
             className={cn(
               "border-t px-4 py-3 text-xs",
-              dark ? "border-ops-foreground/10 text-ops-foreground/60" : "border-border text-muted-foreground",
+              dark
+                ? "border-ops-foreground/10 text-ops-foreground/60"
+                : "border-border text-muted-foreground",
             )}
           >
             {ROLE_LABEL[role]}
@@ -260,10 +281,77 @@ export function AppShell({
             <div className="ml-auto flex items-center gap-2">
               <NotificationCenter dark={dark} />
               {user ? (
-                <Avatar className="size-8">
-                  <AvatarImage src={user.avatar} alt="" />
-                  <AvatarFallback>{initials(user.displayName)}</AvatarFallback>
-                </Avatar>
+                <Sheet open={accountOpen} onOpenChange={setAccountOpen}>
+                  <SheetTrigger asChild>
+                    <button
+                      data-tour="account"
+                      aria-label="Account menu"
+                      className="grid size-11 place-items-center rounded-full hover:bg-secondary focus-visible:ring-2 focus-visible:ring-primary"
+                    >
+                      <Avatar className="size-9 text-foreground">
+                        <AvatarImage src={user.avatar} alt="" />
+                        <AvatarFallback>
+                          {initials(user.displayName)}
+                        </AvatarFallback>
+                      </Avatar>
+                    </button>
+                  </SheetTrigger>
+                  <SheetContent
+                    side="bottom"
+                    aria-describedby={undefined}
+                    className="flex flex-col gap-1 overflow-y-auto p-3 pb-6 text-foreground sm:bottom-auto sm:left-auto sm:top-16 sm:right-4 sm:max-h-[calc(100dvh-5rem)] sm:w-80 sm:rounded-2xl sm:pb-3"
+                  >
+                    <SheetTitle className="truncate px-3 pt-2 pr-8">
+                      {user.displayName}
+                    </SheetTitle>
+                    <p className="mb-2 truncate border-b px-3 pb-3 text-xs text-muted-foreground">
+                      {ROLE_LABEL[role]} · {user.email}
+                    </p>
+                    {(
+                      [
+                        [
+                          items.find((i) => i.label === "Profile")?.to ??
+                            "/profile",
+                          "View profile",
+                          UserRound,
+                        ],
+                        ["/settings/account", "Manage account", Users],
+                        ["/settings", "Settings", Settings],
+                        ["/settings/notifications", "Notifications", Bell],
+                        ["/settings/security", "Security", Shield],
+                        [
+                          role === "student" || role === "seeker"
+                            ? "/support"
+                            : "/help",
+                          "Help & support",
+                          LifeBuoy,
+                        ],
+                      ] as const
+                    ).map(([to, label, Icon]) => (
+                      <Link
+                        key={to}
+                        to={to as never}
+                        onClick={() => setAccountOpen(false)}
+                        className="flex items-center gap-3 rounded-lg px-3 py-3 text-sm font-medium hover:bg-secondary"
+                      >
+                        <Icon className="size-4" />
+                        {label}
+                      </Link>
+                    ))}
+                    <ReplayTour onStart={() => setAccountOpen(false)} />
+                    <Button
+                      variant="ghost"
+                      className="justify-start gap-3 text-destructive"
+                      onClick={() => {
+                        signOut();
+                        void navigate({ to: "/login" });
+                      }}
+                    >
+                      <LogOut className="size-4" />
+                      Log out
+                    </Button>
+                  </SheetContent>
+                </Sheet>
               ) : null}
             </div>
           </header>
@@ -275,7 +363,8 @@ export function AppShell({
           >
             {user && user.accountStatus !== "active" ? (
               <div className="mb-4 rounded-xl border border-destructive/30 bg-destructive/10 px-4 py-3 text-sm">
-                This account is {user.accountStatus}. Eligible actions are limited.
+                This account is {user.accountStatus}. Eligible actions are
+                limited.
               </div>
             ) : null}
             {children}
@@ -288,7 +377,9 @@ export function AppShell({
         className={cn(
           "fixed inset-x-0 bottom-0 z-40 grid grid-cols-5 border-t lg:hidden",
           "pb-[max(0.35rem,env(safe-area-inset-bottom))]",
-          dark ? "border-ops-foreground/10 bg-ops text-ops-foreground" : "border-border bg-card",
+          dark
+            ? "border-ops-foreground/10 bg-ops text-ops-foreground"
+            : "border-border bg-card",
         )}
       >
         {primary.map((item) => {
@@ -297,14 +388,24 @@ export function AppShell({
           return (
             <Link
               key={item.to}
+              data-tour={item.to}
               to={item.to}
               className={cn(
                 "flex min-h-14 flex-col items-center justify-center gap-1 text-[10px] font-medium transition-colors duration-150",
-                active ? "text-primary" : dark ? "text-ops-foreground/60" : "text-muted-foreground",
+                active
+                  ? "text-primary"
+                  : dark
+                    ? "text-ops-foreground/60"
+                    : "text-muted-foreground",
               )}
             >
               <span className="relative inline-flex size-6 items-center justify-center">
-                <Icon className={cn("size-4 transition-transform duration-150", active && "scale-110")} />
+                <Icon
+                  className={cn(
+                    "size-4 transition-transform duration-150",
+                    active && "scale-110",
+                  )}
+                />
                 {isMessagesNav(item.to) && hasUnreadMessages ? (
                   <span
                     className="absolute right-0 top-0 size-2 rounded-full bg-primary ring-2 ring-card"
@@ -318,6 +419,7 @@ export function AppShell({
         })}
         <button
           type="button"
+          data-tour="more"
           onClick={() => setMoreOpen(true)}
           className={cn(
             "flex min-h-14 flex-col items-center justify-center gap-1 text-[10px] font-medium transition-colors duration-150",
@@ -328,17 +430,27 @@ export function AppShell({
                 : "text-muted-foreground",
           )}
         >
-          <Menu className={cn("size-4 transition-transform duration-150", (moreActive || moreOpen) && "scale-110")} />
+          <Menu
+            className={cn(
+              "size-4 transition-transform duration-150",
+              (moreActive || moreOpen) && "scale-110",
+            )}
+          />
           More
         </button>
       </nav>
 
       <Sheet open={moreOpen} onOpenChange={setMoreOpen}>
-        <SheetContent side="bottom" className="max-h-[85dvh] rounded-t-3xl pb-[max(1rem,env(safe-area-inset-bottom))]">
+        <SheetContent
+          side="bottom"
+          className="max-h-[85dvh] overflow-y-auto [overflow-wrap:anywhere] rounded-t-3xl pb-[max(1rem,env(safe-area-inset-bottom))]"
+        >
           <SheetHeader className="text-left">
             <SheetTitle>More</SheetTitle>
             <p className="text-sm text-muted-foreground">
-              {user ? `${user.displayName} · ${ROLE_LABEL[role]}` : ROLE_LABEL[role]}
+              {user
+                ? `${user.displayName} · ${ROLE_LABEL[role]}`
+                : ROLE_LABEL[role]}
             </p>
           </SheetHeader>
           <div className="mt-4 grid gap-1">
@@ -352,7 +464,9 @@ export function AppShell({
                   onClick={() => setMoreOpen(false)}
                   className={cn(
                     "flex min-h-12 items-center gap-3 rounded-xl px-3 py-3 text-sm font-medium transition-colors",
-                    active ? "bg-secondary text-foreground" : "text-foreground hover:bg-secondary/70",
+                    active
+                      ? "bg-secondary text-foreground"
+                      : "text-foreground hover:bg-secondary/70",
                   )}
                 >
                   <span className="relative inline-flex size-5 shrink-0 items-center justify-center">
@@ -383,6 +497,7 @@ export function AppShell({
               onClick={() => {
                 setMoreOpen(false);
                 signOut();
+                void navigate({ to: "/login" });
               }}
             >
               Sign out

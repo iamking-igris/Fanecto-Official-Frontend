@@ -1,3 +1,4 @@
+import { ReplayTour } from "@/components/layout/dashboard-tour";
 import { createFileRoute } from "@tanstack/react-router";
 import { PageHeader } from "@/components/fanecto/page-header";
 import { RoleGate } from "@/components/layout/role-gate";
@@ -30,6 +31,7 @@ function View() {
         title="Settings"
         description="Fees are locked product rules. This console does not let operations rewrite them."
       />
+      <ReplayTour />
       <ul className="space-y-2">
         {LOCKED.map((row) => (
           <li key={row.label} className="surface-ops px-4 py-3">

@@ -1,14 +1,11 @@
-
 import type { User } from "./types";
-import { resolveAvailability, hasUsableSchedule } from "./inspector-availability.ts";
+import {
+  resolveAvailability,
+  hasUsableSchedule,
+} from "./inspector-availability.ts";
 
 export type OnboardingStepId =
-  | "identity"
-  | "profile"
-  | "fee_range"
-  | "availability"
-  | "payout"
-  | "tour";
+  "identity" | "profile" | "fee_range" | "availability" | "payout" | "tour";
 
 export type StepStatus =
   | "not_started"
@@ -20,8 +17,8 @@ export type StepStatus =
   | "action_required";
 
 export function isProfileComplete(user: User): boolean {
-  const bio = (user.bio ?? "").trim();
-  return Boolean(user.firstName?.trim() && user.lastName?.trim() && bio.length >= 20);
+  // The dashboard checklist only counts fields supported by ProfileUpdate.
+  return Boolean(user.firstName?.trim() && user.lastName?.trim());
 }
 
 export function hasFeeRange(user: User): boolean {
@@ -41,29 +38,47 @@ export function validateFeeRange(
   const maxEmpty = !maxStr.trim();
   if (minEmpty && maxEmpty) return { ok: true };
   if (minEmpty || maxEmpty) {
-    return { ok: false, error: "Enter both minimum and maximum, or leave both blank." };
+    return {
+      ok: false,
+      error: "Enter both minimum and maximum, or leave both blank.",
+    };
   }
   const min = Number(minStr.replace(/,/g, ""));
   const max = Number(maxStr.replace(/,/g, ""));
-  if (!Number.isFinite(min) || !Number.isFinite(max) || !Number.isInteger(min) || !Number.isInteger(max)) {
+  if (
+    !Number.isFinite(min) ||
+    !Number.isFinite(max) ||
+    !Number.isInteger(min) ||
+    !Number.isInteger(max)
+  ) {
     return { ok: false, error: "Fees must be whole naira amounts." };
   }
-  if (min <= 0 || max <= 0) return { ok: false, error: "Fees must be greater than zero." };
-  if (max < min) return { ok: false, error: "Maximum must be greater than or equal to minimum." };
+  if (min <= 0 || max <= 0)
+    return { ok: false, error: "Fees must be greater than zero." };
+  if (max < min)
+    return {
+      ok: false,
+      error: "Maximum must be greater than or equal to minimum.",
+    };
   return { ok: true, min, max };
 }
 
 export function formatFeeRange(user: User): string | null {
   if (!hasFeeRange(user)) return null;
   const fmt = (n: number) =>
-    new Intl.NumberFormat("en-NG", { style: "currency", currency: "NGN", maximumFractionDigits: 0 }).format(n);
+    new Intl.NumberFormat("en-NG", {
+      style: "currency",
+      currency: "NGN",
+      maximumFractionDigits: 0,
+    }).format(n);
   return `${fmt(user.feeRangeMin!)}–${fmt(user.feeRangeMax!)}`;
 }
 
 export function identityStatus(user: User): StepStatus {
   if (user.verificationStatus === "verified") return "approved";
   if (user.verificationStatus === "rejected") return "action_required";
-  if (user.verificationStatus === "pending" || user.identitySubmittedAt) return "submitted";
+  if (user.verificationStatus === "pending" || user.identitySubmittedAt)
+    return "submitted";
   return "not_started";
 }
 
@@ -74,7 +89,11 @@ export function availabilityConfigured(user: User): boolean {
 
 export function availabilityOpen(user: User): boolean {
   const cfg = resolveAvailability(user);
-  return cfg.status === "open" && hasUsableSchedule(cfg.week) && cfg.serviceAreas.length > 0;
+  return (
+    cfg.status === "open" &&
+    hasUsableSchedule(cfg.week) &&
+    cfg.serviceAreas.length > 0
+  );
 }
 
 /** Legacy helper used by dashboard — maps to derived steps. */
@@ -85,7 +104,9 @@ export function hasPayoutAccount(
   return payoutAccounts.some(
     (a) =>
       a.userId === user.id &&
-      (a.status === "verified" || a.status === "ready_for_review" || a.status === "awaiting_confirmation"),
+      (a.status === "verified" ||
+        a.status === "ready_for_review" ||
+        a.status === "awaiting_confirmation"),
   );
 }
 
@@ -101,7 +122,7 @@ export function deriveOnboardingSteps(
 }[] {
   const idStatus = identityStatus(user);
   const profileDone = isProfileComplete(user);
-  const feeDone = hasFeeRange(user);
+
   const availDone = availabilityConfigured(user);
   const payoutDone = hasPayoutAccount(user, payoutAccounts);
   const tourDone = Boolean(user.tourCompleted);
@@ -120,13 +141,6 @@ export function deriveOnboardingSteps(
       status: profileDone ? "complete" : "not_started",
       required: true,
       href: "/inspector/profile",
-    },
-    {
-      id: "fee_range",
-      label: "Optional public fee range",
-      status: feeDone ? "complete" : "optional",
-      required: false,
-      href: "/inspector/profile#pricing",
     },
     {
       id: "availability",
@@ -173,14 +187,21 @@ export function getInspectorOnboarding(
   const steps = deriveOnboardingSteps(user, payoutAccounts);
   const required = steps.filter((s) => s.required);
   const done = required.filter(
-    (s) => s.status === "complete" || s.status === "submitted" || s.status === "approved",
+    (s) =>
+      s.status === "complete" ||
+      s.status === "submitted" ||
+      s.status === "approved",
   );
   const complete = requiredOnboardingComplete(user, payoutAccounts);
   return {
     steps,
     complete,
-    progress: required.length ? Math.round((done.length / required.length) * 100) : 100,
-    showCard: !user.onboardingCardDismissed && !user.onboardingGuideDismissed && !complete,
+    progress: required.length
+      ? Math.round((done.length / required.length) * 100)
+      : 100,
+    showCard:
+      !user.onboardingCardDismissed &&
+      !user.onboardingGuideDismissed &&
+      !complete,
   };
 }
-

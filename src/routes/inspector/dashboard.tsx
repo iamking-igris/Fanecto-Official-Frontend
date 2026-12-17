@@ -1,5 +1,5 @@
 import { createFileRoute, Link } from "@tanstack/react-router";
-import { useEffect, useMemo, useState } from "react";
+import { useMemo } from "react";
 import {
   Banknote,
   CalendarClock,
@@ -10,14 +10,16 @@ import {
   ShieldCheck,
   Wallet,
 } from "lucide-react";
-import { InspectorTour } from "@/components/fanecto/inspector-tour";
-import { PageHeader } from "@/components/fanecto/page-header";
+import { ReplayTour } from "@/components/layout/dashboard-tour";
 import { InspectionPill } from "@/components/fanecto/status-pill";
 import { RoleGate } from "@/components/layout/role-gate";
 import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
-import { formatDateTime, formatNaira, inspectionSplit } from "@/lib/fanecto/format";
-import { selectInspectorEarnings, sumInspectorShare } from "@/lib/fanecto/inspection-earnings";
+import { formatDateTime, formatNaira } from "@/lib/fanecto/format";
+import {
+  selectInspectorEarnings,
+  sumInspectorShare,
+} from "@/lib/fanecto/inspection-earnings";
 import {
   availabilityOpen,
   getInspectorOnboarding,
@@ -39,36 +41,39 @@ function View() {
   const user = useCurrentFanectoUser();
   const properties = useFanecto((s) => s.properties);
   const users = useFanecto((s) => s.users);
-  const inspections = useFanecto((s) => s.inspections.filter((i) => i.inspectorId === user?.id));
+  const inspections = useFanecto((s) =>
+    s.inspections.filter((i) => i.inspectorId === user?.id),
+  );
   const quotes = useFanecto((s) => s.inspectionQuotes);
   const payoutAccounts = useFanecto((s) => s.payoutAccounts);
   const dismissGuide = useFanecto((s) => s.dismissOnboardingGuide);
-  const [tourOpen, setTourOpen] = useState(false);
-
-  useEffect(() => {
-    if (typeof window === "undefined") return;
-    const q = new URLSearchParams(window.location.search);
-    if (q.get("tour") === "1") setTourOpen(true);
-  }, []);
-
   const newInquiries = inspections.filter((i) => {
     if (i.status !== "requested") return false;
     return !quotes.some(
-      (q) => q.inspectionId === i.id && q.status !== "superseded" && q.status !== "cancelled",
+      (q) =>
+        q.inspectionId === i.id &&
+        q.status !== "superseded" &&
+        q.status !== "cancelled",
     );
   });
-  const legacyNew = inspections.filter((i) => ["awaiting_confirmation", "paid"].includes(i.status));
+  const legacyNew = inspections.filter((i) =>
+    ["awaiting_confirmation", "paid"].includes(i.status),
+  );
   const newRequests = [...newInquiries, ...legacyNew];
 
   const quoteAwaiting = inspections.filter((i) =>
-    quotes.some((q) => q.inspectionId === i.id && q.status === "awaiting_student"),
+    quotes.some(
+      (q) => q.inspectionId === i.id && q.status === "awaiting_student",
+    ),
   );
   const awaitingPayment = inspections.filter(
     (i) =>
       i.status === "payment_pending" ||
       quotes.some((q) => q.inspectionId === i.id && q.status === "accepted"),
   );
-  const awaitingAuth = inspections.filter((i) => i.status === "awaiting_property_authorization");
+  const awaitingAuth = inspections.filter(
+    (i) => i.status === "awaiting_property_authorization",
+  );
   const upcoming = inspections.filter((i) =>
     ["confirmed", "scheduled", "in_progress"].includes(i.status),
   );
@@ -98,7 +103,9 @@ function View() {
     };
   });
 
-  const onboarding = user ? getInspectorOnboarding(user, payoutAccounts, true) : null;
+  const onboarding = user
+    ? getInspectorOnboarding(user, payoutAccounts, true)
+    : null;
   const avail = user ? resolveAvailability(user) : null;
   const openAvail = user ? availabilityOpen(user) : false;
   const idStatus = user ? identityStatus(user) : "not_started";
@@ -107,14 +114,25 @@ function View() {
   const nextAction = useMemo(() => {
     if (!user || !onboarding) return null;
     const next = onboarding.steps.find(
-      (s) => s.required && s.status !== "complete" && s.status !== "approved" && s.status !== "submitted",
+      (s) =>
+        s.required &&
+        s.status !== "complete" &&
+        s.status !== "approved" &&
+        s.status !== "submitted",
     );
     if (next) return { label: next.label, href: next.href };
     if (idStatus === "submitted") {
       return { label: "Identity under review", href: "/settings/verification" };
     }
-    if (openAvail) return { label: "View inspection requests", href: "/inspector/inspections" };
-    return { label: "Open availability when ready", href: "/inspector/availability" };
+    if (openAvail)
+      return {
+        label: "View inspection requests",
+        href: "/inspector/inspections",
+      };
+    return {
+      label: "Open availability when ready",
+      href: "/inspector/availability",
+    };
   }, [user, onboarding, idStatus, openAvail]);
 
   if (!user) return null;
@@ -123,8 +141,6 @@ function View() {
 
   return (
     <div className="space-y-8 pb-12">
-      <InspectorTour open={tourOpen} onClose={() => setTourOpen(false)} />
-
       {/* Hero */}
       <section className="overflow-hidden rounded-2xl border border-border bg-card shadow-[var(--shadow-border)]">
         <div className="flex flex-col gap-5 p-5 sm:flex-row sm:items-center sm:justify-between sm:p-6">
@@ -142,8 +158,9 @@ function View() {
                 Hello, {user.firstName}.
               </h1>
               <p className="mt-1 max-w-xl text-sm text-muted-foreground">
-                Manage inspection requests, send formal quotes, submit reports, and track when your 80% share becomes
-                eligible — after the report, not before.
+                Manage inspection requests, send formal quotes, submit reports,
+                and track when your 80% share becomes eligible — after the
+                report, not before.
               </p>
               <div className="mt-3 flex flex-wrap gap-2">
                 <StatusChip
@@ -155,16 +172,30 @@ function View() {
                         ? "Identity under review"
                         : "Identity not started"
                   }
-                  tone={idStatus === "approved" ? "good" : idStatus === "submitted" ? "warn" : "muted"}
+                  tone={
+                    idStatus === "approved"
+                      ? "good"
+                      : idStatus === "submitted"
+                        ? "warn"
+                        : "muted"
+                  }
                 />
                 <StatusChip
                   icon={<CalendarClock className="size-3.5" />}
-                  label={openAvail ? "Open for requests" : avail?.status === "paused" ? "Availability paused" : "Availability not open"}
+                  label={
+                    openAvail
+                      ? "Open for requests"
+                      : avail?.status === "paused"
+                        ? "Availability paused"
+                        : "Availability not open"
+                  }
                   tone={openAvail ? "good" : "muted"}
                 />
                 <StatusChip
                   icon={<Wallet className="size-3.5" />}
-                  label={hasPayout ? "Payout account on file" : "No payout account"}
+                  label={
+                    hasPayout ? "Payout account on file" : "No payout account"
+                  }
                   tone={hasPayout ? "good" : "warn"}
                 />
               </div>
@@ -182,16 +213,25 @@ function View() {
       {!user.welcomeSeen ? (
         <Card className="space-y-4 border-primary/25 p-5">
           <div>
-            <p className="text-xs font-semibold uppercase tracking-[0.12em] text-primary">Welcome</p>
-            <h2 className="mt-1 font-display text-2xl font-medium">Welcome to Fanecto</h2>
+            <p className="text-xs font-semibold uppercase tracking-[0.12em] text-primary">
+              Welcome
+            </p>
+            <h2 className="mt-1 font-display text-2xl font-medium">
+              Welcome to Fanecto
+            </h2>
             <p className="mt-2 text-sm text-muted-foreground">
-              Complete identity, profile, availability and payout setup so you can receive inspection work with
-              confidence.
+              Complete identity, profile, availability and payout setup so you
+              can receive inspection work with confidence.
             </p>
           </div>
           <div className="flex flex-wrap gap-2">
-            <Button onClick={() => useFanecto.getState().markWelcomeSeen()}>Start setup</Button>
-            <Button variant="outline" onClick={() => useFanecto.getState().markWelcomeSeen()}>
+            <Button onClick={() => useFanecto.getState().markWelcomeSeen()}>
+              Start setup
+            </Button>
+            <Button
+              variant="outline"
+              onClick={() => useFanecto.getState().markWelcomeSeen()}
+            >
               Continue to dashboard
             </Button>
           </div>
@@ -203,14 +243,21 @@ function View() {
         <section className="rounded-2xl border border-primary/20 bg-gradient-to-br from-card to-primary/[0.04] p-5 sm:p-6">
           <div className="flex flex-wrap items-start justify-between gap-3">
             <div>
-              <p className="text-xs font-semibold uppercase tracking-[0.12em] text-primary">Setup</p>
-              <h2 className="mt-1 font-display text-xl font-medium sm:text-2xl">Get ready for inspections</h2>
+              <p className="text-xs font-semibold uppercase tracking-[0.12em] text-primary">
+                Setup
+              </p>
+              <h2 className="mt-1 font-display text-xl font-medium sm:text-2xl">
+                Get ready for inspections
+              </h2>
               <p className="mt-1 text-sm text-muted-foreground">
-                Progress uses saved data only — visiting a page does not complete a step.
+                Progress uses saved data only — visiting a page does not
+                complete a step.
               </p>
             </div>
             <div className="text-right">
-              <p className="font-display text-3xl tabular-nums text-primary">{onboarding.progress}%</p>
+              <p className="font-display text-3xl tabular-nums text-primary">
+                {onboarding.progress}%
+              </p>
               <p className="text-xs text-muted-foreground">required setup</p>
             </div>
           </div>
@@ -221,30 +268,37 @@ function View() {
             />
           </div>
           <ul className="mt-5 grid gap-2 sm:grid-cols-2">
-            {onboarding.steps.map((s) => (
-              <li
-                key={s.id}
-                className="flex items-center justify-between gap-2 rounded-xl border border-border/80 bg-card/80 px-3 py-2.5"
-              >
-                <div className="min-w-0">
-                  <p className="truncate text-sm font-medium">{s.label}</p>
-                  <p className="text-[11px] capitalize text-muted-foreground">
-                    {s.status.replace(/_/g, " ")}
-                    {!s.required ? " · optional" : ""}
-                  </p>
-                </div>
-                <Button asChild size="sm" variant="outline" className="shrink-0">
-                  <Link to={s.href as never}>
-                    {s.status === "complete" || s.status === "approved" ? "View" : "Continue"}
-                  </Link>
-                </Button>
-              </li>
-            ))}
+            {onboarding.steps
+              .filter((s) => s.id !== "tour")
+              .map((s) => (
+                <li
+                  key={s.id}
+                  className="flex items-center justify-between gap-2 rounded-xl border border-border/80 bg-card/80 px-3 py-2.5"
+                >
+                  <div className="min-w-0">
+                    <p className="text-sm font-medium">{s.label}</p>
+                    <p className="text-[11px] capitalize text-muted-foreground">
+                      {s.status.replace(/_/g, " ")}
+                      {!s.required ? " · optional" : ""}
+                    </p>
+                  </div>
+                  <Button
+                    asChild
+                    size="sm"
+                    variant="outline"
+                    className="shrink-0"
+                  >
+                    <Link to={s.href as never}>
+                      {s.status === "complete" || s.status === "approved"
+                        ? "View"
+                        : "Continue"}
+                    </Link>
+                  </Button>
+                </li>
+              ))}
           </ul>
           <div className="mt-4 flex flex-wrap gap-2">
-            <Button size="sm" onClick={() => setTourOpen(true)}>
-              Start product tour
-            </Button>
+            <ReplayTour />
             <Button size="sm" variant="ghost" onClick={() => dismissGuide()}>
               Dismiss for now
             </Button>
@@ -257,20 +311,42 @@ function View() {
             Your inspector profile is set up
             {idStatus === "submitted" ? " · identity still under review" : ""}
           </p>
-          <Button size="sm" variant="outline" onClick={() => setTourOpen(true)}>
-            Restart tour
-          </Button>
+          <ReplayTour />
         </div>
       ) : null}
 
       {/* Stats — compact for empty new accounts */}
       <div className="grid grid-cols-2 gap-2 sm:grid-cols-3 lg:grid-cols-6">
-        <MiniStat label="New inquiries" value={newRequests.length} href="/inspector/inspections" />
-        <MiniStat label="Quotes out" value={quoteAwaiting.length} href="/inspector/inspections" />
-        <MiniStat label="Awaiting pay" value={awaitingPayment.length} href="/inspector/inspections" />
-        <MiniStat label="Awaiting access" value={awaitingAuth.length} href="/inspector/inspections" />
-        <MiniStat label="Upcoming" value={upcoming.length} href="/inspector/inspections" />
-        <MiniStat label="Reports due" value={reportsDue.length} href="/inspector/inspections" />
+        <MiniStat
+          label="New inquiries"
+          value={newRequests.length}
+          href="/inspector/inspections"
+        />
+        <MiniStat
+          label="Quotes out"
+          value={quoteAwaiting.length}
+          href="/inspector/inspections"
+        />
+        <MiniStat
+          label="Awaiting pay"
+          value={awaitingPayment.length}
+          href="/inspector/inspections"
+        />
+        <MiniStat
+          label="Awaiting access"
+          value={awaitingAuth.length}
+          href="/inspector/inspections"
+        />
+        <MiniStat
+          label="Upcoming"
+          value={upcoming.length}
+          href="/inspector/inspections"
+        />
+        <MiniStat
+          label="Reports due"
+          value={reportsDue.length}
+          href="/inspector/inspections"
+        />
       </div>
 
       <div className="grid gap-6 lg:grid-cols-5">
@@ -280,7 +356,10 @@ function View() {
             title="New inquiries"
             empty="No new inquiries. When a student starts an inspection conversation, it shows up here."
             action={
-              <Link to="/inspector/inspections" className="text-sm font-medium text-primary">
+              <Link
+                to="/inspector/inspections"
+                className="text-sm font-medium text-primary"
+              >
                 All jobs
               </Link>
             }
@@ -311,7 +390,11 @@ function View() {
                 <WorkRow
                   key={i.id}
                   title={p?.title ?? "Property"}
-                  meta={i.scheduledAt ? formatDateTime(i.scheduledAt) : "Schedule pending"}
+                  meta={
+                    i.scheduledAt
+                      ? formatDateTime(i.scheduledAt)
+                      : "Schedule pending"
+                  }
                   status={<InspectionPill status={i.status} />}
                   href={`/inspector/inspections/${i.id}`}
                   image={p?.images?.[0]}
@@ -348,20 +431,29 @@ function View() {
               <h2 className="font-display text-lg font-medium">Earnings</h2>
             </div>
             <p className="mt-1 text-xs text-muted-foreground">
-              Eligible only after report submission. Payouts are not implemented by the backend yet.
+              Eligible only after report submission. Payouts are not implemented
+              by the backend yet.
             </p>
             <dl className="mt-4 space-y-3">
               <div className="flex justify-between text-sm">
-                <dt className="text-muted-foreground">Pending (awaiting report)</dt>
-                <dd className="tabular-nums font-medium">{formatNaira(money.pending)}</dd>
+                <dt className="text-muted-foreground">
+                  Pending (awaiting report)
+                </dt>
+                <dd className="tabular-nums font-medium">
+                  {formatNaira(money.pending)}
+                </dd>
               </div>
               <div className="flex justify-between text-sm">
                 <dt className="text-muted-foreground">Eligible</dt>
-                <dd className="tabular-nums font-medium text-primary">{formatNaira(money.eligible)}</dd>
+                <dd className="tabular-nums font-medium text-primary">
+                  {formatNaira(money.eligible)}
+                </dd>
               </div>
               <div className="flex justify-between text-sm">
                 <dt className="text-muted-foreground">Paid out</dt>
-                <dd className="tabular-nums font-medium">{formatNaira(money.paid)}</dd>
+                <dd className="tabular-nums font-medium">
+                  {formatNaira(money.paid)}
+                </dd>
               </div>
             </dl>
             <div className="mt-4 flex flex-wrap gap-2">
@@ -380,9 +472,21 @@ function View() {
             <h2 className="font-display text-lg font-medium">Shortcuts</h2>
             <ul className="mt-3 space-y-1">
               {[
-                { to: "/inspector/inspections", label: "Inspections", icon: ClipboardList },
-                { to: "/inspector/messages", label: "Messages", icon: MessageSquare },
-                { to: "/inspector/availability", label: "Availability", icon: MapPin },
+                {
+                  to: "/inspector/inspections",
+                  label: "Inspections",
+                  icon: ClipboardList,
+                },
+                {
+                  to: "/inspector/messages",
+                  label: "Messages",
+                  icon: MessageSquare,
+                },
+                {
+                  to: "/inspector/availability",
+                  label: "Availability",
+                  icon: MapPin,
+                },
                 { to: "/inspector/payouts", label: "Payouts", icon: Wallet },
               ].map((item) => (
                 <li key={item.to}>
@@ -427,7 +531,15 @@ function StatusChip({
   );
 }
 
-function MiniStat({ label, value, href }: { label: string; value: number; href: string }) {
+function MiniStat({
+  label,
+  value,
+  href,
+}: {
+  label: string;
+  value: number;
+  href: string;
+}) {
   return (
     <Link
       to={href as never}
@@ -451,11 +563,15 @@ function WorkSection({
   children: React.ReactNode;
 }) {
   const items = Array.isArray(children) ? children.filter(Boolean) : [children];
-  const has = items.some(Boolean) && (Array.isArray(children) ? children.length > 0 : Boolean(children));
+  const has =
+    items.some(Boolean) &&
+    (Array.isArray(children) ? children.length > 0 : Boolean(children));
   return (
     <section>
       <div className="mb-3 flex items-end justify-between gap-3">
-        <h2 className="font-display text-xl font-medium tracking-tight">{title}</h2>
+        <h2 className="font-display text-xl font-medium tracking-tight">
+          {title}
+        </h2>
         {action}
       </div>
       {!has || (Array.isArray(children) && children.length === 0) ? (
@@ -489,7 +605,11 @@ function WorkRow({
         className="flex gap-3 rounded-2xl border border-border bg-card p-3 transition-colors hover:border-primary/25"
       >
         {image ? (
-          <img src={image} alt="" className="size-14 shrink-0 rounded-xl object-cover" />
+          <img
+            src={image}
+            alt=""
+            className="size-14 shrink-0 rounded-xl object-cover"
+          />
         ) : (
           <div className="size-14 shrink-0 rounded-xl bg-secondary" />
         )}
