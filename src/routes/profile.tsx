@@ -6,7 +6,7 @@ export const Route = createFileRoute("/profile")({ component: ProfileRoute });
 
 function ProfileRoute() {
   return (
-    <RoleGate allow={["student", "seeker"]}>
+    <RoleGate allow={["student", "seeker", "admin"]}>
       <ProfilePanel />
     </RoleGate>
   );

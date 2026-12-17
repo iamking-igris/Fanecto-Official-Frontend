@@ -1,8 +1,8 @@
-import { createFileRoute, Link, useNavigate, useSearch } from "@tanstack/react-router";
+import { createFileRoute, Link, useNavigate } from "@tanstack/react-router";
 import { useState } from "react";
 import { z } from "zod";
 import { toast } from "sonner";
-import { Logo } from "@/components/fanecto/logo";
+import { AuthLayout } from "@/components/fanecto/auth-layout";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
@@ -13,7 +13,9 @@ import { useFanecto } from "@/lib/fanecto/store";
 import type { Role } from "@/lib/fanecto/types";
 
 const searchSchema = z.object({
-  role: z.enum(["student", "seeker", "landlord", "agent", "inspector"]).optional(),
+  role: z
+    .enum(["student", "seeker", "landlord", "agent", "inspector"])
+    .optional(),
 });
 
 export const Route = createFileRoute("/register")({
@@ -22,11 +24,11 @@ export const Route = createFileRoute("/register")({
 });
 
 const roles: { value: Role; label: string; hint: string }[] = [
-  { value: "student", label: "Student", hint: "Find housing near campus, inspect, pay rent, find roommates" },
-  { value: "seeker", label: "Apartment seeker", hint: "Find homes outside student housing" },
-  { value: "landlord", label: "Landlord", hint: "List units, manage availability, receive settlements" },
-  { value: "agent", label: "Agent", hint: "List authorised properties, manage leads & agreements" },
-  { value: "inspector", label: "Inspector", hint: "Accept inspection jobs and submit reports" },
+  { value: "student", label: "Student", hint: "Find a campus home" },
+  { value: "seeker", label: "Apartment seeker", hint: "Find a rental" },
+  { value: "landlord", label: "Landlord", hint: "Manage your properties" },
+  { value: "agent", label: "Agent", hint: "Manage client listings" },
+  { value: "inspector", label: "Inspector", hint: "Inspect homes" },
 ];
 
 /**
@@ -71,9 +73,13 @@ function RegisterPage() {
       await navigate({ to: ROLE_HOME[user.role] });
     } catch (err) {
       if (isApiError(err)) {
-        if (err.kind === "conflict") setFormError("An account with this email already exists.");
+        if (err.kind === "conflict")
+          setFormError("An account with this email already exists.");
         else if (err.kind === "validation")
-          setFormError(err.fieldErrors[0]?.message ?? "Please check the highlighted fields and try again.");
+          setFormError(
+            err.fieldErrors[0]?.message ??
+              "Please check the highlighted fields and try again.",
+          );
         else if (err.kind === "not_configured")
           setFormError("Registration isn’t connected to the backend yet.");
         else setFormError(err.message);
@@ -86,34 +92,45 @@ function RegisterPage() {
   }
 
   return (
-    <div className="mx-auto flex min-h-dvh max-w-md flex-col justify-center px-6 py-12">
-      <Logo />
-      <h1 className="mt-8 font-display text-3xl tracking-tight">Create an account</h1>
+    <AuthLayout>
+      <h1 className="mt-8 font-display text-3xl tracking-tight">
+        Create an account
+      </h1>
       <p className="mt-2 text-sm text-muted-foreground">
-        Join Fanecto as a student, landlord, agent or inspector.
+        Choose how you’ll use Fanecto.
       </p>
       <form className="mt-6 space-y-4" onSubmit={onSubmit}>
         <div>
-          <Label>I am a…</Label>
-          <div className="mt-2 space-y-2">
+          <span id="roles" className="text-sm font-medium">
+            Account type
+          </span>
+          <div
+            role="radiogroup"
+            aria-labelledby="roles"
+            className="mt-2 grid gap-2 min-[440px]:grid-cols-2"
+          >
             {roles.map((r) => (
               <label
                 key={r.value}
-                className={`flex gap-3 rounded-xl border px-3 py-2.5 text-sm ${
-                  role === r.value ? "border-primary bg-primary/5" : "border-border"
+                className={`flex items-start gap-2 rounded-xl border px-3 py-2.5 text-sm ${
+                  role === r.value
+                    ? "border-primary bg-primary/5"
+                    : "border-border"
                 } ${registrationReady ? "cursor-pointer" : "opacity-90"}`}
               >
                 <input
                   type="radio"
                   name="role"
-                  className="mt-1"
+                  className="mt-1 accent-primary"
                   checked={role === r.value}
                   onChange={() => setRole(r.value)}
                   disabled={!registrationReady || submitting}
                 />
                 <span>
                   <span className="font-medium">{r.label}</span>
-                  <span className="block text-xs text-muted-foreground">{r.hint}</span>
+                  <span className="block text-xs text-muted-foreground">
+                    {r.hint}
+                  </span>
                 </span>
               </label>
             ))}
@@ -124,6 +141,8 @@ function RegisterPage() {
             <Label htmlFor="fn">First name</Label>
             <Input
               id="fn"
+              maxLength={100}
+              autoComplete="given-name"
               className="mt-1.5"
               value={firstName}
               onChange={(e) => setFirstName(e.target.value)}
@@ -135,6 +154,8 @@ function RegisterPage() {
             <Label htmlFor="ln">Last name</Label>
             <Input
               id="ln"
+              maxLength={100}
+              autoComplete="family-name"
               className="mt-1.5"
               value={lastName}
               onChange={(e) => setLastName(e.target.value)}
@@ -174,6 +195,8 @@ function RegisterPage() {
           <div className="relative mt-1.5">
             <Input
               id="pw"
+              className="pr-16"
+              maxLength={128}
               type={showPw ? "text" : "password"}
               value={password}
               onChange={(e) => setPassword(e.target.value)}
@@ -184,13 +207,15 @@ function RegisterPage() {
             />
             <button
               type="button"
-              className="absolute right-2 top-1/2 -translate-y-1/2 text-xs text-muted-foreground"
+              className="absolute inset-y-0 right-0 px-3 text-sm font-medium text-primary"
               onClick={() => setShowPw((v) => !v)}
             >
               {showPw ? "Hide" : "Show"}
             </button>
           </div>
-          <p className="mt-1 text-xs text-muted-foreground">At least 6 characters.</p>
+          <p className="mt-1 text-xs text-muted-foreground">
+            At least 6 characters.
+          </p>
         </div>
         {formError ? (
           <p
@@ -200,7 +225,11 @@ function RegisterPage() {
             {formError}
           </p>
         ) : null}
-        <Button type="submit" className="w-full" disabled={!registrationReady || submitting}>
+        <Button
+          type="submit"
+          className="w-full"
+          disabled={!registrationReady || submitting}
+        >
           {submitting ? "Creating account…" : "Create account"}
         </Button>
         {registrationReady ? null : (
@@ -208,9 +237,11 @@ function RegisterPage() {
             className="rounded-lg border border-dashed border-border bg-card/60 px-4 py-3 text-sm text-muted-foreground"
             role="status"
           >
-            <span className="font-medium text-foreground">Registration pending backend connection.</span>{" "}
-            Accounts are created by the backend, so this form stays disabled until the registration
-            contract is agreed and implemented.
+            <span className="font-medium text-foreground">
+              Registration pending backend connection.
+            </span>{" "}
+            Accounts are created by the backend, so this form stays disabled
+            until the registration contract is agreed and implemented.
           </p>
         )}
       </form>
@@ -220,18 +251,6 @@ function RegisterPage() {
           Sign in
         </Link>
       </p>
-      {import.meta.env.DEV ? (
-        <p className="mt-4 text-center text-xs text-muted-foreground">
-          <Link
-            to="/register"
-            search={{ role: "inspector" }}
-            className="underline"
-            onClick={() => setRole("inspector")}
-          >
-            Preview fresh inspector onboarding
-          </Link>
-        </p>
-      ) : null}
-    </div>
+    </AuthLayout>
   );
 }
