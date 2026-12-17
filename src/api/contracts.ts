@@ -52,7 +52,13 @@ export const ENDPOINTS: readonly ApiEndpoint[] = [
   { operation: "auth.session", method: "GET", domain: "auth", status: "agreed", note: "GET /auth/me" },
   { operation: "auth.password.forgot", method: "POST", domain: "auth", status: "not_agreed" },
   { operation: "auth.password.reset", method: "POST", domain: "auth", status: "not_agreed" },
-  { operation: "auth.password.change", method: "POST", domain: "auth", status: "not_agreed" },
+  {
+    operation: "auth.password.change",
+    method: "POST",
+    domain: "auth",
+    status: "agreed",
+    note: "POST /auth/password/change {current_password, new_password} → {ok:true}; wrong current password is 400",
+  },
   { operation: "auth.account.delete", method: "POST", domain: "auth", status: "not_agreed" },
   { operation: "auth.email.verify", method: "POST", domain: "auth", status: "not_agreed" },
   {
@@ -75,14 +81,14 @@ export const ENDPOINTS: readonly ApiEndpoint[] = [
     method: "PATCH",
     domain: "auth",
     status: "agreed",
-    note: "PATCH /auth/me (ProfileUpdate, exclude_unset; role/privileged fields are absent from the model)",
+    note: "PATCH /auth/me — names, phone, display_name, avatar_object_key, bio, school, campus, area, city, inspector_fee_min/max (null clears). Role and email stay server-owned.",
   },
   {
     operation: "me.verifyIdentity",
     method: "POST",
     domain: "auth",
     status: "agreed",
-    note: "POST /auth/me/identity-verification (409 when already verified)",
+    note: "POST /auth/me/identity-verification {document_label, document_object_key} after an id_document upload (409 when already verified)",
   },
 
   // --- Properties & listings ----------------------------------------------
@@ -211,16 +217,46 @@ export const ENDPOINTS: readonly ApiEndpoint[] = [
   // --- Messaging -----------------------------------------------------------
   { operation: "conversations.list", method: "GET", domain: "messaging", status: "agreed" },
   { operation: "conversations.create", method: "POST", domain: "messaging", status: "agreed", note: "POST /messages/conversations { property_id } opens a rental chat. Inspection payment is not required." },
-  { operation: "conversations.markRead", method: "POST", domain: "messaging", status: "not_agreed", note: "last_read_at unused server-side" },
+  {
+    operation: "conversations.markRead",
+    method: "POST",
+    domain: "messaging",
+    status: "agreed",
+    note: "POST /messages/conversations/{id}/read → {conversation_id, last_read_at}",
+  },
   { operation: "messages.send", method: "POST", domain: "messaging", status: "agreed", note: "gated: inspection chat after payment, roommate chat after paid+accepted" },
   { operation: "messages.history", method: "GET", domain: "messaging", status: "agreed" },
-  { operation: "messages.unreadCount", method: "GET", domain: "messaging", status: "not_agreed" },
+  {
+    operation: "messages.unreadCount",
+    method: "GET",
+    domain: "messaging",
+    status: "agreed",
+    note: "unread_count is on ConversationOut from GET /messages/conversations — no separate count route",
+  },
 
   // --- Roommate matching ---------------------------------------------------
-  { operation: "roommates.list", method: "GET", domain: "roommates", status: "agreed", note: "public active-only list" },
+  {
+    operation: "roommates.list",
+    method: "GET",
+    domain: "roommates",
+    status: "agreed",
+    note: "GET /roommates/listings is public and active-only; ?mine=true returns the caller's listings in every status",
+  },
   { operation: "roommates.create", method: "POST", domain: "roommates", status: "agreed" },
-  { operation: "roommates.update", method: "PATCH", domain: "roommates", status: "not_agreed" },
-  { operation: "roommates.setStatus", method: "PATCH", domain: "roommates", status: "not_agreed" },
+  {
+    operation: "roommates.update",
+    method: "PATCH",
+    domain: "roommates",
+    status: "agreed",
+    note: "PATCH /roommates/listings/{id} — owner; any content field",
+  },
+  {
+    operation: "roommates.setStatus",
+    method: "PATCH",
+    domain: "roommates",
+    status: "agreed",
+    note: "same PATCH; status is active | paused | closed",
+  },
   { operation: "roommates.connect", method: "POST", domain: "roommates", status: "agreed", note: "POST /roommates/listings/{id}/connect — requests connection" },
   {
     operation: "roommates.connections.list",
@@ -283,7 +319,13 @@ export const ENDPOINTS: readonly ApiEndpoint[] = [
   },
   { operation: "admin.reports.resolve", method: "POST", domain: "admin", status: "not_agreed" },
   { operation: "admin.reviews.hide", method: "POST", domain: "admin", status: "not_agreed" },
-  { operation: "admin.auditLogs", method: "GET", domain: "admin", status: "not_agreed", note: "audit table is write-only server-side" },
+  {
+    operation: "admin.auditLogs",
+    method: "GET",
+    domain: "admin",
+    status: "agreed",
+    note: "GET /admin/audit-logs?limit=100",
+  },
   { operation: "admin.payouts.advance", method: "POST", domain: "admin", status: "not_agreed" },
   { operation: "admin.inspector.activate", method: "POST", domain: "admin", status: "agreed", note: "POST /admin/inspectors/{id}/activate" },
 
@@ -309,6 +351,7 @@ export const ENDPOINTS: readonly ApiEndpoint[] = [
   },
   { operation: "uploads.profileImage", method: "POST", domain: "files", status: "agreed", note: "presign purpose=avatar (public)" },
   { operation: "uploads.identityDocument", method: "POST", domain: "files", status: "agreed", note: "presign purpose=id_document (auth+ownership to read)" },
+  { operation: "uploads.roommatePhoto", method: "POST", domain: "files", status: "agreed", note: "presign purpose=roommate_photo (public); URLs go on the listing images array" },
   { operation: "uploads.inspectionPhoto", method: "POST", domain: "files", status: "agreed", note: "presign purpose=inspection_photo (auth+ownership to read)" },
 ];
 

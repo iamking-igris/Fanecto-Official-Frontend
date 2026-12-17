@@ -15,7 +15,7 @@ import { InspectionPill } from "@/components/fanecto/status-pill";
 import { RoleGate } from "@/components/layout/role-gate";
 import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
-import { formatDateTime, formatNaira } from "@/lib/fanecto/format";
+import { formatDateTime, formatNaira, formatPlace } from "@/lib/fanecto/format";
 import {
   selectInspectorEarnings,
   sumInspectorShare,
@@ -371,7 +371,7 @@ function View() {
                 <WorkRow
                   key={i.id}
                   title={p?.title ?? "Property"}
-                  meta={`${p?.area ?? ""}${p?.city ? `, ${p.city}` : ""} · ${client?.displayName ?? "Client"}`}
+                  meta={`${formatPlace(p?.area, p?.city) ? `${formatPlace(p?.area, p?.city)} · ` : ""}${client?.displayName ?? "Client"}`}
                   status={<InspectionPill status={i.status} />}
                   href={`/inspector/inspections/${i.id}`}
                   image={p?.images?.[0]}

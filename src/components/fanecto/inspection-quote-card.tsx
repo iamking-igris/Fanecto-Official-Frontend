@@ -4,7 +4,7 @@ import { Link } from "@tanstack/react-router";
 import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
 import { PaymentPendingNotice, isPaymentIntegrationReady } from "@/components/fanecto/payment-pending";
-import { formatDateTime, formatNaira } from "@/lib/fanecto/format";
+import { formatDateTime, formatNaira, formatPlace } from "@/lib/fanecto/format";
 import { useCurrentFanectoUser, useFanecto } from "@/lib/fanecto/store";
 import type { InspectionQuote } from "@/lib/fanecto/types";
 import { cn } from "@/lib/utils";
@@ -149,7 +149,7 @@ export function InspectionQuoteCard({
           <div className="min-w-0">
             <p className="truncate text-sm font-medium">{property.title}</p>
             <p className="truncate text-xs text-muted-foreground">
-              {property.area}, {property.city}
+              {formatPlace(property.area, property.city) || "Not set"}
             </p>
           </div>
         </Link>

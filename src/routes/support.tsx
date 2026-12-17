@@ -49,7 +49,7 @@ const ARTICLES = [
     id: "a-report",
     category: "Payments",
     title: "Reporting a payment issue",
-    body: "Use this Help page or Payments to describe the problem and include a transaction reference if you have one. Your request stays on this device only — nothing is emailed to a support team yet.",
+    body: "Use this Help page or Payments to describe the problem and include a transaction reference if you have one. Your request is sent to the Fanecto support team.",
   },
 ] as const;
 

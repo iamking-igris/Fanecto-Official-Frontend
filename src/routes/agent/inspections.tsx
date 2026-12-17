@@ -14,7 +14,7 @@ import {
   DialogHeader,
   DialogTitle,
 } from "@/components/ui/dialog";
-import { formatDateTime, formatNaira } from "@/lib/fanecto/format";
+import { formatDateTime, formatNaira, formatPlace } from "@/lib/fanecto/format";
 import { useCurrentFanectoUser, useFanecto } from "@/lib/fanecto/store";
 
 export const Route = createFileRoute("/agent/inspections")({
@@ -76,7 +76,7 @@ function View() {
                       </p>
                       <p className="mt-1 font-medium">{p?.title}</p>
                       <p className="text-sm text-muted-foreground">
-                        {p?.area}, {p?.city}
+                        {formatPlace(p?.area, p?.city) || "Not set"}
                       </p>
                     </div>
                     <InspectionPill status={i.status} />

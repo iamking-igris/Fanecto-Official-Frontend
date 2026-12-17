@@ -6,7 +6,7 @@ import { PageHeader } from "@/components/fanecto/page-header";
 import { PropertyPill } from "@/components/fanecto/status-pill";
 import { RoleGate } from "@/components/layout/role-gate";
 import { Button } from "@/components/ui/button";
-import { formatDate, formatNaira, listingCoverUrl, rentPeriodLabel } from "@/lib/fanecto/format";
+import { formatDate, formatNaira, formatPlace, listingCoverUrl, rentPeriodLabel } from "@/lib/fanecto/format";
 import { useCurrentFanectoUser, useFanecto } from "@/lib/fanecto/store";
 import type { Property, PropertyStatus } from "@/lib/fanecto/types";
 import { cn } from "@/lib/utils";
@@ -114,7 +114,7 @@ function View() {
 
 function ListingRow({ property }: { property: Property }) {
   const cover = listingCoverUrl(property);
-  const place = [property.area, property.city || property.state].filter(Boolean).join(", ");
+  const place = formatPlace(property.area, property.city || property.state) || "Not set";
   return (
     <li className="surface space-y-3 p-4">
       <div className="flex gap-3">

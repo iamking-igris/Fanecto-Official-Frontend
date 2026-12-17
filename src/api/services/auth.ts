@@ -31,6 +31,16 @@ export interface UserPublicDto {
   phone?: string | null;
   avatar_url?: string | null;
   inspector_activated?: boolean;
+  bio?: string | null;
+  school?: string | null;
+  campus?: string | null;
+  area?: string | null;
+  city?: string | null;
+  inspector_fee_min?: number | null;
+  inspector_fee_max?: number | null;
+  created_at?: string | null;
+  identity_document_label?: string | null;
+  identity_document_on_file?: boolean;
 }
 
 export interface TokenResponseDto {
@@ -83,15 +93,28 @@ const KNOWN_VERIFICATION_STATUSES = new Set([
   "expired",
 ]);
 
+function textOrEmpty(value: string | null | undefined): string {
+  return typeof value === "string" ? value : "";
+}
+
+/** Whole-naira fee, or undefined when the server sent null / omitted it. */
+function optionalFee(value: number | null | undefined): number | undefined {
+  if (typeof value !== "number" || !Number.isFinite(value)) return undefined;
+  return Math.round(value);
+}
+
 /**
  * Backend `UserPublic` → frontend `User`.
  *
- * Fields the backend does not carry (city, area, bio, school…) default to
- * empty strings — the UI treats those as "not provided". Nothing is invented.
+ * Absent profile strings stay empty — the UI treats those as "not provided".
+ * Nothing is invented.
  */
 export function toFanectoUser(dto: UserPublicDto): User {
   const fallbackFirst = dto.display_name?.split(" ")[0] ?? "";
   const fallbackLast = dto.display_name?.split(" ").slice(1).join(" ") ?? "";
+  const feeMin = optionalFee(dto.inspector_fee_min);
+  const feeMax = optionalFee(dto.inspector_fee_max);
+  const documentLabel = textOrEmpty(dto.identity_document_label).trim();
   return {
     id: dto.id,
     role: (KNOWN_ROLES.includes(dto.role) ? dto.role : "seeker") as Role,
@@ -101,9 +124,11 @@ export function toFanectoUser(dto: UserPublicDto): User {
     email: dto.email,
     phone: dto.phone ?? "",
     avatar: dto.avatar_url ?? "",
-    city: "",
-    area: "",
-    bio: "",
+    city: textOrEmpty(dto.city),
+    area: textOrEmpty(dto.area),
+    bio: textOrEmpty(dto.bio),
+    school: textOrEmpty(dto.school),
+    campus: textOrEmpty(dto.campus),
     accountStatus: KNOWN_ACCOUNT_STATUSES.has(dto.account_status)
       ? (dto.account_status as User["accountStatus"])
       : "active",
@@ -111,7 +136,11 @@ export function toFanectoUser(dto: UserPublicDto): User {
       ? (dto.verification_status as User["verificationStatus"])
       : "unverified",
     fanectoVerified: dto.fanecto_verified,
-    joinedAt: "",
+    joinedAt: textOrEmpty(dto.created_at),
+    feeRangeMin: feeMin,
+    feeRangeMax: feeMax,
+    identityDocumentLabel: documentLabel || undefined,
+    identityDocumentOnFile: dto.identity_document_on_file === true,
   };
 }
 
@@ -167,37 +196,75 @@ export interface ProfileUpdateInput {
   phone?: string;
   displayName?: string;
   avatarObjectKey?: string;
+  /** Null clears the stored value. */
+  bio?: string | null;
+  school?: string | null;
+  campus?: string | null;
+  area?: string | null;
+  city?: string | null;
+  feeRangeMin?: number | null;
+  feeRangeMax?: number | null;
 }
 
-/**
- * PATCH /api/v1/auth/me — self-service profile edit (agreed `me.update`).
- * The backend's ProfileUpdate accepts only first/last name, phone,
- * display_name and avatar_object_key; role, email, account_status,
- * verification_status and fanecto_verified are absent from the model and can
- * never be set here. Only the keys the caller passes are transmitted.
- */
-export async function updateMe(input: ProfileUpdateInput): Promise<User> {
-  const body: Record<string, string> = {};
+/** JSON body for PATCH /api/v1/auth/me. Only keys the caller set are included. */
+export function profileUpdateBody(input: ProfileUpdateInput): Record<string, string | number | null> {
+  const body: Record<string, string | number | null> = {};
   if (input.firstName !== undefined) body.first_name = input.firstName;
   if (input.lastName !== undefined) body.last_name = input.lastName;
   if (input.phone !== undefined) body.phone = input.phone;
   if (input.displayName !== undefined) body.display_name = input.displayName;
   if (input.avatarObjectKey !== undefined) body.avatar_object_key = input.avatarObjectKey;
-  const dto = await api.patch<UserPublicDto>("/api/v1/auth/me", body);
+  if (input.bio !== undefined) body.bio = input.bio;
+  if (input.school !== undefined) body.school = input.school;
+  if (input.campus !== undefined) body.campus = input.campus;
+  if (input.area !== undefined) body.area = input.area;
+  if (input.city !== undefined) body.city = input.city;
+  if (input.feeRangeMin !== undefined) body.inspector_fee_min = input.feeRangeMin;
+  if (input.feeRangeMax !== undefined) body.inspector_fee_max = input.feeRangeMax;
+  return body;
+}
+
+/**
+ * PATCH /api/v1/auth/me — self-service profile edit (agreed `me.update`).
+ * Role, email, account_status, verification_status and fanecto_verified are
+ * absent from the model and can never be set here. Null clears a nullable
+ * profile field. Only the keys the caller passes are transmitted.
+ */
+export async function updateMe(input: ProfileUpdateInput): Promise<User> {
+  const dto = await api.patch<UserPublicDto>("/api/v1/auth/me", profileUpdateBody(input));
   return toFanectoUser(dto);
 }
 
 /**
  * POST /api/v1/auth/me/identity-verification — submits for review
- * (agreed `me.verifyIdentity`). The backend sets verification_status to
+ * (agreed `me.verifyIdentity`). `document_object_key` comes from an
+ * `id_document` presign/PUT. The backend sets verification_status to
  * "pending" and returns 409 when already verified; the returned user is the
  * server's new state, never constructed client-side.
  */
-export async function submitIdentityVerification(documentLabel?: string): Promise<User> {
+export async function submitIdentityVerification(input: {
+  documentLabel?: string | null;
+  documentObjectKey?: string | null;
+} = {}): Promise<User> {
   const dto = await api.post<UserPublicDto>("/api/v1/auth/me/identity-verification", {
-    document_label: documentLabel ?? null,
+    document_label: input.documentLabel ?? null,
+    ...(input.documentObjectKey ? { document_object_key: input.documentObjectKey } : {}),
   });
   return toFanectoUser(dto);
+}
+
+/**
+ * POST /api/v1/auth/password/change — `{current_password, new_password}`.
+ * Wrong current password is a 400 from the server.
+ */
+export function changePassword(input: {
+  currentPassword: string;
+  newPassword: string;
+}): Promise<{ ok: true }> {
+  return api.post<{ ok: true }>("/api/v1/auth/password/change", {
+    current_password: input.currentPassword,
+    new_password: input.newPassword,
+  });
 }
 
 /**

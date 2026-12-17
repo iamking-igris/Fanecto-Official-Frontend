@@ -34,7 +34,7 @@ import {
   DialogTitle,
 } from "@/components/ui/dialog";
 import { AMENITIES, PROPERTY_TYPES } from "@/lib/fanecto/constants";
-import { formatDate, formatNaira, rentPeriodLabel } from "@/lib/fanecto/format";
+import { formatDate, formatNaira, formatPlace, rentPeriodLabel } from "@/lib/fanecto/format";
 import { hasValidCoordinates, type PinUpdate } from "@/lib/fanecto/location";
 import { rememberProperty, useCurrentFanectoUser, useFanecto } from "@/lib/fanecto/store";
 import type { Property, PropertyPhoto, PropertyType } from "@/lib/fanecto/types";
@@ -438,7 +438,7 @@ export function ListingEditor({ propertyId }: { propertyId: string }) {
       <PageHeader
         kicker="Listing"
         title={property.title}
-        description={`${property.area}${property.city ? `, ${property.city}` : ""} · ${formatNaira(property.annualRent)} ${rentPeriodLabel(property.rentFrequency)}`}
+        description={`${formatPlace(property.area, property.city) ? `${formatPlace(property.area, property.city)} · ` : ""}${formatNaira(property.annualRent)} ${rentPeriodLabel(property.rentFrequency)}`}
         actions={
           <div className="flex flex-wrap items-center gap-2">
             <PropertyPill status={property.status} />

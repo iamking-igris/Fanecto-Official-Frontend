@@ -37,7 +37,7 @@ import {
   SheetHeader,
   SheetTitle,
 } from "@/components/ui/sheet";
-import { formatDateTime, formatNaira, relativeTime } from "@/lib/fanecto/format";
+import { formatDateTime, formatNaira, formatPlace, relativeTime } from "@/lib/fanecto/format";
 import { canAccessRoommateChat } from "@/lib/fanecto/roommate-logic";
 import { useCurrentFanectoUser, useFanecto } from "@/lib/fanecto/store";
 import type { ChatAttachment } from "@/lib/fanecto/types";
@@ -1255,7 +1255,7 @@ function DetailsBody({
           <div className="space-y-1 p-3">
             <p className="text-sm font-medium leading-snug">{property.title}</p>
             <p className="text-xs text-muted-foreground">
-              {property.area}, {property.city}
+              {formatPlace(property.area, property.city) || "Not set"}
             </p>
             <p className="text-sm tabular-nums">{formatNaira(property.annualRent)}/yr</p>
             <Button asChild size="sm" variant="outline" className="mt-2 w-full">

@@ -27,7 +27,8 @@ export type UploadPurpose =
   | "avatar"
   | "inspection_photo"
   | "chat_attachment"
-  | "id_document";
+  | "id_document"
+  | "roommate_photo";
 
 /** Public walkthrough videos. 100 MiB, matching the backend cap. */
 export const PROPERTY_VIDEO_MAX_BYTES = 100 * 1024 * 1024;
@@ -154,7 +155,12 @@ export function assertPropertyVideo(file: VideoFileLike): string {
 
 /** Purposes whose bytes are world-readable once the upload completes. */
 export function isPublicUploadPurpose(purpose: UploadPurpose): boolean {
-  return purpose === "property_image" || purpose === "avatar" || purpose === "property_video";
+  return (
+    purpose === "property_image" ||
+    purpose === "avatar" ||
+    purpose === "property_video" ||
+    purpose === "roommate_photo"
+  );
 }
 
 /** Property images and walkthrough videos must be confirmed before their URL is stored. */

@@ -1,5 +1,6 @@
 import { createFileRoute, Link } from "@tanstack/react-router";
-import { EmptyState } from "@/components/fanecto/empty-state";
+import { useEffect } from "react";
+import { EmptyState, ErrorState } from "@/components/fanecto/empty-state";
 import { PageHeader } from "@/components/fanecto/page-header";
 import { PropertyCard } from "@/components/fanecto/property-card";
 import { RoleGate } from "@/components/layout/role-gate";
@@ -17,18 +18,27 @@ function SavedRoute() {
 }
 
 function SavedPage() {
+  const loadSaved = useFanecto((s) => s.loadSaved);
+  const loader = useFanecto((s) => s.loaders.saved);
   const saved = useFanecto((s) => s.properties.filter((p) => s.savedIds.includes(p.id)));
+  useEffect(() => {
+    void loadSaved();
+  }, [loadSaved]);
   return (
     <div className="space-y-6">
       <PageHeader
         kicker="Shortlist"
         title="Saved homes"
-        description="Hearts are saved on this device for now. Open a listing when you are ready to inspect."
+        description="Homes you heart are kept on your Fanecto account. Open a listing when you are ready to inspect."
       />
-      {saved.length === 0 ? (
+      {loader.loading && saved.length === 0 ? (
+        <p className="text-sm text-muted-foreground">Loading saved homes…</p>
+      ) : loader.error && saved.length === 0 ? (
+        <ErrorState body={loader.error} onRetry={() => void loadSaved({ force: true })} />
+      ) : saved.length === 0 ? (
         <EmptyState
           title="Nothing saved yet."
-          body="Tap the heart on a listing to keep it here. Saved homes stay on this device until the backend is connected."
+          body="Tap the heart on a listing to keep it here. Saved homes stay on your account."
           action={
             <Button asChild>
               <Link to="/properties">Browse homes</Link>

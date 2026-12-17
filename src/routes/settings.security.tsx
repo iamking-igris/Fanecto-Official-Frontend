@@ -1,10 +1,16 @@
 import { createFileRoute, useNavigate } from "@tanstack/react-router";
+import { useState } from "react";
+import { toast } from "sonner";
+import { changePassword } from "@/api/services/auth";
+import { isApiError, parseFieldErrors } from "@/api/errors";
 import { PageHeader } from "@/components/fanecto/page-header";
 import {
   SettingsBack,
   SettingsSection,
 } from "@/components/fanecto/settings-ui";
 import { Button } from "@/components/ui/button";
+import { Input } from "@/components/ui/input";
+import { Label } from "@/components/ui/label";
 import { useFanecto } from "@/lib/fanecto/store";
 
 export const Route = createFileRoute("/settings/security")({
@@ -14,10 +20,90 @@ function SecuritySettings() {
   const signOut = useFanecto((s) => s.signOut);
   const reset = useFanecto((s) => s.resetDemo);
   const navigate = useNavigate();
+  const [currentPassword, setCurrentPassword] = useState("");
+  const [nextPassword, setNextPassword] = useState("");
+  const [confirmPassword, setConfirmPassword] = useState("");
+  const [saving, setSaving] = useState(false);
+
+  async function onChangePassword(e: React.FormEvent) {
+    e.preventDefault();
+    if (nextPassword.length < 6) {
+      toast.error("New password must be at least 6 characters");
+      return;
+    }
+    if (nextPassword !== confirmPassword) {
+      toast.error("New passwords do not match");
+      return;
+    }
+    setSaving(true);
+    try {
+      await changePassword({ currentPassword, newPassword: nextPassword });
+      setCurrentPassword("");
+      setNextPassword("");
+      setConfirmPassword("");
+      toast.success("Password updated");
+    } catch (err) {
+      const detail = isApiError(err) ? parseFieldErrors(err.raw)[0]?.message : undefined;
+      if (isApiError(err) && err.status === 400) {
+        toast.error(detail || "Current password is incorrect.");
+      } else {
+        toast.error(detail || (isApiError(err) ? err.message : "Could not change your password."));
+      }
+    } finally {
+      setSaving(false);
+    }
+  }
+
   return (
     <div className="space-y-5">
       <SettingsBack />
-      <PageHeader title="Security" />
+      <PageHeader title="Security" description="Update your password. Account deletion isn’t available yet." />
+      <SettingsSection title="Password" description="Use your current password to set a new one.">
+        <form className="space-y-3 p-4" onSubmit={(e) => void onChangePassword(e)}>
+          <div>
+            <Label htmlFor="current-password">Current password</Label>
+            <Input
+              id="current-password"
+              type="password"
+              autoComplete="current-password"
+              required
+              className="mt-1.5"
+              value={currentPassword}
+              disabled={saving}
+              onChange={(e) => setCurrentPassword(e.target.value)}
+            />
+          </div>
+          <div>
+            <Label htmlFor="new-password">New password</Label>
+            <Input
+              id="new-password"
+              type="password"
+              autoComplete="new-password"
+              required
+              minLength={6}
+              className="mt-1.5"
+              value={nextPassword}
+              disabled={saving}
+              onChange={(e) => setNextPassword(e.target.value)}
+            />
+          </div>
+          <div>
+            <Label htmlFor="confirm-password">Confirm new password</Label>
+            <Input
+              id="confirm-password"
+              type="password"
+              autoComplete="new-password"
+              required
+              minLength={6}
+              className="mt-1.5"
+              value={confirmPassword}
+              disabled={saving}
+              onChange={(e) => setConfirmPassword(e.target.value)}
+            />
+          </div>
+          <Button disabled={saving}>{saving ? "Updating…" : "Update password"}</Button>
+        </form>
+      </SettingsSection>
       <SettingsSection
         title="Current session"
         description="Log out when you finish using a shared device."
@@ -45,9 +131,6 @@ function SecuritySettings() {
           </Button>
         </div>
       </SettingsSection>
-      <p className="text-sm text-muted-foreground">
-        Password changes and account deletion are currently unavailable.
-      </p>
     </div>
   );
 }

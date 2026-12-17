@@ -16,7 +16,7 @@ import {
   DialogHeader,
   DialogTitle,
 } from "@/components/ui/dialog";
-import { formatDateTime, formatNaira, inspectionSplit } from "@/lib/fanecto/format";
+import { formatDateTime, formatNaira, formatPlace, inspectionSplit } from "@/lib/fanecto/format";
 import { useFanecto } from "@/lib/fanecto/store";
 import { INSPECTION_DISCLAIMER, type InspectionReport } from "@/lib/fanecto/types";
 import { cn } from "@/lib/utils";
@@ -251,7 +251,7 @@ function View({ id }: { id: string }) {
           </p>
           <h1 className="font-display text-2xl font-medium">{property.title}</h1>
           <p className="text-sm text-muted-foreground">
-            {property.area}, {property.city}
+            {formatPlace(property.area, property.city) || "Not set"}
           </p>
         </div>
         <InspectionPill status={inspection.status} />

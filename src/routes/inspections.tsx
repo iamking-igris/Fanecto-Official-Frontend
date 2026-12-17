@@ -18,7 +18,7 @@ import {
 } from "@/components/ui/dialog";
 import { Card } from "@/components/ui/card";
 import { Textarea } from "@/components/ui/textarea";
-import { formatDateTime, formatNaira, inspectionSplit } from "@/lib/fanecto/format";
+import { formatDateTime, formatNaira, formatPlace, inspectionSplit } from "@/lib/fanecto/format";
 import { useCurrentFanectoUser, useFanecto } from "@/lib/fanecto/store";
 import { INSPECTION_DISCLAIMER } from "@/lib/fanecto/types";
 import { cn } from "@/lib/utils";
@@ -236,7 +236,7 @@ function InspectionDetail({
           </p>
           <h2 className="font-display text-xl font-medium">{property.title}</h2>
           <p className="text-sm text-muted-foreground">
-            {property.area}, {property.city}
+            {formatPlace(property.area, property.city) || "Not set"}
           </p>
         </div>
         <InspectionPill status={inspection.status} />
@@ -623,7 +623,7 @@ function ReportView({
           </p>
           <h1 className="font-display text-2xl font-medium">{property.title}</h1>
           <p className="text-sm text-muted-foreground">
-            {property.area}, {property.city}
+            {formatPlace(property.area, property.city) || "Not set"}
           </p>
         </div>
         <InspectionPill status={inspection.status} />
