@@ -288,7 +288,7 @@ export function Inbox({ initialId }: { initialId?: string }) {
     return (
       <EmptyState
         title="No conversations yet"
-        body="Open a property and start an inquiry, or connect on a roommate post after paying the connection fee."
+        body="Start a rental chat from any property listing, anytime — even before you book an inspection. Roommate chats still open after a connection is accepted."
       />
     );
   }

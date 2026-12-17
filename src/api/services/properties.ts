@@ -2,8 +2,9 @@
  * Properties service — the ONLY module that talks to `/api/v1/properties/*`.
  *
  * Contract: `src/api/contracts.ts` (properties.* — list/get/create/update/
- * draft/publish/mine/toggleSave/unsave/saved are `agreed`; setStatus and
- * setAvailability are NOT — see notes there) and
+ * draft/publish/mine/toggleSave/unsave/saved are `agreed`; setStatus is not
+ * a PATCH field, and there is no separate setAvailability endpoint — unit
+ * counts travel on create and PATCH. See notes there) and
  * `docs/integration/INTEGRATION_AUDIT.md`.
  *
  * Location columns (nullable until Fanecto-Backend PR #1 is deployed):
@@ -13,9 +14,12 @@
  *  - `latitude` / `longitude` are sent together or not at all.
  *  - `distance_km` is read-only and only set on a lat/lng/radius_km list.
  *
- * Still not persisted: `availableFrom`, `serviceCharge`, `totalUnits`,
- * `availableUnits`, `videoUrl`, `furnished`, `toilets`, `savedCount`,
- * `locationConfirmed`. The mapper fills neutral defaults and never invents them.
+ * Listing detail columns (absent on rows created before they shipped):
+ *  - `total_units` / `available_units` — room or unit counts.
+ *  - `toilets`, `service_charge`, `available_from`, `furnished`, `video_url`.
+ *
+ * Still not persisted: `savedCount`, `locationConfirmed`. The mapper fills
+ * neutral defaults for required frontend fields and never invents unit counts.
  * `inspected` / `lastInspectedAt` come from the backend's computed fields.
  */
 
@@ -61,6 +65,20 @@ export interface PropertyDto {
   address_line: string | null;
   bedrooms: number | null;
   bathrooms: number | null;
+  /** Absent until the column ships. Numbers or numeric strings are tolerated. */
+  toilets?: number | string | null;
+  total_units?: number | string | null;
+  available_units?: number | string | null;
+  service_charge?: number | string | null;
+  available_from?: string | null;
+  furnished?: string | null;
+  video_url?: string | null;
+  /** CamelCase copies, tolerated if a gateway rewrites the payload. */
+  totalUnits?: number | string | null;
+  availableUnits?: number | string | null;
+  serviceCharge?: number | string | null;
+  availableFrom?: string | null;
+  videoUrl?: string | null;
   amenities: string[] | null;
   images: PropertyImageDto[];
   inspected: boolean;
@@ -90,17 +108,37 @@ export interface PropertyCreateInput {
   rent_frequency?: string;
   bedrooms?: number;
   bathrooms?: number;
+  toilets?: number;
+  total_units?: number;
+  available_units?: number;
+  service_charge?: number;
+  available_from?: string;
+  furnished?: string;
+  video_url?: string;
   amenities?: string[];
 }
 
 export type PropertyUpdateInput = Partial<
-  Omit<PropertyCreateInput, "google_place_id" | "formatted_address" | "address_line" | "city">
+  Omit<
+    PropertyCreateInput,
+    | "google_place_id"
+    | "formatted_address"
+    | "address_line"
+    | "city"
+    | "video_url"
+    | "available_from"
+    | "service_charge"
+  >
 > & {
   city?: string | null;
   address_line?: string | null;
   formatted_address?: string | null;
   /** Null clears a place id after the pin moves. Omitted leaves the stored value. */
   google_place_id?: string | null;
+  /** Null clears an optional detail. Omitted leaves the stored value. */
+  video_url?: string | null;
+  available_from?: string | null;
+  service_charge?: number | null;
 };
 
 export interface PropertyDeletedDto {
@@ -152,22 +190,57 @@ export function toPhotos(images: PropertyImageDto[] | null | undefined): Propert
     }));
 }
 
+const FURNISHED_VALUES = ["furnished", "semi-furnished", "unfurnished"] as const;
+
+function readCount(
+  primary: number | string | null | undefined,
+  fallback?: number | string | null,
+): number | undefined {
+  const raw = primary ?? fallback;
+  if (raw === null || raw === undefined || raw === "") return undefined;
+  const n = typeof raw === "number" ? raw : Number(raw);
+  if (!Number.isFinite(n)) return undefined;
+  return Math.round(n);
+}
+
+/** `YYYY-MM-DD` from a date or datetime. Anything else is blank. */
+function readDate(value: string | null | undefined): string {
+  if (!value) return "";
+  const match = /^(\d{4}-\d{2}-\d{2})/.exec(value);
+  return match ? match[1] : "";
+}
+
+function readFurnished(value: string | null | undefined): Property["furnished"] {
+  return (FURNISHED_VALUES as readonly string[]).includes(value ?? "")
+    ? (value as Property["furnished"])
+    : "unfurnished";
+}
+
 /**
  * Backend `PropertyPublic` → frontend `Property`.
  * Fields the backend does not carry default to neutral values (never invented
- * content). `city` prefers `dto.city` and falls back to `state` for older rows.
+ * content). Unit counts stay unset until `total_units` / `available_units`
+ * are present. `city` prefers `dto.city` and falls back to `state` for older rows.
  */
 export function toProperty(dto: PropertyDto): Property {
   const photos = toPhotos(dto.images);
   const images = photos.map((img) => img.url);
   const location = readPropertyLocation(dto);
+  const totalUnits = readCount(dto.total_units, dto.totalUnits);
+  let availableUnits = readCount(dto.available_units, dto.availableUnits);
+  if (availableUnits !== undefined) {
+    availableUnits = Math.max(0, availableUnits);
+    if (totalUnits !== undefined) availableUnits = Math.min(Math.max(totalUnits, 0), availableUnits);
+  }
+  const serviceCharge = readCount(dto.service_charge, dto.serviceCharge);
+  const video = (dto.video_url ?? dto.videoUrl ?? "").trim();
   return {
     id: dto.id,
     title: dto.title,
     type: dto.property_type as PropertyType,
     bedrooms: dto.bedrooms ?? 0,
     bathrooms: dto.bathrooms ?? 0,
-    toilets: 0, // no backend column; not displayed anywhere
+    toilets: readCount(dto.toilets) ?? 0,
     city: location.city,
     area: location.area,
     state: location.state,
@@ -178,7 +251,10 @@ export function toProperty(dto: PropertyDto): Property {
     googlePlaceId: location.googlePlaceId,
     distanceKm: location.distanceKm,
     annualRent: dto.rent_amount,
-    availableFrom: "", // no backend column — detail page hides the line
+    serviceCharge,
+    totalUnits,
+    availableUnits,
+    availableFrom: readDate(dto.available_from ?? dto.availableFrom),
     status: (PROPERTY_STATUSES.includes(dto.status) ? dto.status : "draft") as PropertyStatus,
     inspected: dto.inspected,
     lastInspectedAt: dto.last_inspected_at ?? undefined,
@@ -188,7 +264,8 @@ export function toProperty(dto: PropertyDto): Property {
     amenities: dto.amenities ?? [],
     images,
     photos,
-    furnished: "unfurnished", // no backend column; not displayed anywhere
+    videoUrl: video || undefined,
+    furnished: readFurnished(dto.furnished),
     createdAt: dto.created_at,
     savedCount: 0, // no count exposed by the backend; not displayed
     rentedByUserId: dto.rented_by_user_id ?? null,
@@ -221,6 +298,13 @@ export function toCreateInput(
     rent_frequency: draft.rentFrequency,
     bedrooms: draft.bedrooms,
     bathrooms: draft.bathrooms,
+    toilets: draft.toilets,
+    total_units: draft.totalUnits,
+    available_units: draft.availableUnits,
+    service_charge: draft.serviceCharge,
+    available_from: draft.availableFrom || undefined,
+    furnished: draft.furnished,
+    video_url: draft.videoUrl || undefined,
     amenities: draft.amenities,
   };
 }

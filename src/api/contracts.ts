@@ -136,7 +136,7 @@ export const ENDPOINTS: readonly ApiEndpoint[] = [
     method: "PATCH",
     domain: "properties",
     status: "not_agreed",
-    note: "Property has no availability field server-side",
+    note: "No separate endpoint. available_units is a content field on POST/PATCH /properties",
   },
   { operation: "properties.mine", method: "GET", domain: "properties", status: "agreed", note: "GET /properties?mine=true (auth; owner or agent)" },
   { operation: "properties.toggleSave", method: "POST", domain: "properties", status: "agreed", note: "POST /properties/{id}/save (idempotent add)" },
@@ -210,7 +210,7 @@ export const ENDPOINTS: readonly ApiEndpoint[] = [
 
   // --- Messaging -----------------------------------------------------------
   { operation: "conversations.list", method: "GET", domain: "messaging", status: "agreed" },
-  { operation: "conversations.create", method: "POST", domain: "messaging", status: "not_agreed", note: "conversations are created implicitly by inspection pay / roommate accept" },
+  { operation: "conversations.create", method: "POST", domain: "messaging", status: "agreed", note: "POST /messages/conversations { property_id } opens a rental chat. Inspection payment is not required." },
   { operation: "conversations.markRead", method: "POST", domain: "messaging", status: "not_agreed", note: "last_read_at unused server-side" },
   { operation: "messages.send", method: "POST", domain: "messaging", status: "agreed", note: "gated: inspection chat after payment, roommate chat after paid+accepted" },
   { operation: "messages.history", method: "GET", domain: "messaging", status: "agreed" },

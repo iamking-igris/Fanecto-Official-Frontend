@@ -27,6 +27,7 @@ import {
   propertyTypeLabel,
   rentalFee,
   rentalTotal,
+  unitsAvailabilityLabel,
 } from "@/lib/fanecto/format";
 import { forgetProperty, rememberProperty, useCurrentFanectoUser, useFanecto } from "@/lib/fanecto/store";
 import {
@@ -179,6 +180,7 @@ function PropertyDetailPage() {
   const [reportOpen, setReportOpen] = useState(false);
   const [inspectorId, setInspectorId] = useState<string | null>(null);
   const [reportReason, setReportReason] = useState("");
+  const [messaging, setMessaging] = useState(false);
   const searchParams = Route.useSearch();
 
   useEffect(() => {
@@ -275,9 +277,12 @@ function PropertyDetailPage() {
     );
   }
 
-  const available = property.status === "published";
-  const gallery = property.images.filter(Boolean);
+  const listing = property;
+  const available = listing.status === "published";
+  const gallery = listing.images.filter(Boolean);
   const selectedInspector = list.find((i) => i.id === inspectorId);
+  const unitsLabel = unitsAvailabilityLabel(listing);
+  const isListingLandlord = Boolean(user && user.id === listing.landlordId);
 
   function requireSeeker(action: () => void) {
     if (!user) {
@@ -290,6 +295,35 @@ function PropertyDetailPage() {
       return;
     }
     action();
+  }
+
+  async function messageLandlord() {
+    if (!user) {
+      toast.message("Sign in to message the landlord.");
+      void navigate({ to: "/login" });
+      return;
+    }
+    setMessaging(true);
+    try {
+      const r = await startRentalConversation(listing.id);
+      if (!r.ok || !r.conversationId) {
+        toast.error(r.error ?? "Could not open a conversation.");
+        return;
+      }
+      toast.message("Chat opened. You can message the landlord before booking an inspection.");
+      const conversationId = r.conversationId;
+      if (user.role === "landlord") {
+        void navigate({ to: "/landlord/messages", search: { c: conversationId } });
+      } else if (user.role === "agent") {
+        void navigate({ to: "/agent/messages", search: { c: conversationId } });
+      } else if (user.role === "inspector") {
+        void navigate({ to: "/inspector/messages", search: { c: conversationId } });
+      } else {
+        void navigate({ to: "/messages", search: { c: conversationId } });
+      }
+    } finally {
+      setMessaging(false);
+    }
   }
 
   return (
@@ -362,7 +396,26 @@ function PropertyDetailPage() {
             <p className="mt-2 text-muted-foreground">
               {property.area}, {property.city} · {propertyTypeLabel(property.type)} · {bedsLabel(property.bedrooms)} ·{" "}
               {property.bathrooms} bath
+              {property.toilets > 0
+                ? ` · ${property.toilets} ${property.toilets === 1 ? "toilet" : "toilets"}`
+                : ""}
+              {property.furnished === "furnished"
+                ? " · Furnished"
+                : property.furnished === "semi-furnished"
+                  ? " · Semi-furnished"
+                  : ""}
             </p>
+            {unitsLabel ? <p className="mt-1 text-sm text-muted-foreground">{unitsLabel}</p> : null}
+            {property.videoUrl ? (
+              <a
+                href={property.videoUrl}
+                target="_blank"
+                rel="noreferrer"
+                className="mt-2 inline-block text-sm font-medium text-primary underline-offset-4 hover:underline"
+              >
+                Watch tour video
+              </a>
+            ) : null}
             <p className="mt-4 text-3xl font-semibold tabular-nums">
               {formatNaira(property.annualRent)}
               <span className="ml-2 text-sm font-normal text-muted-foreground">
@@ -452,8 +505,11 @@ function PropertyDetailPage() {
 
           <aside className="lg:sticky lg:top-24 lg:self-start">
             <Card className="p-5">
+              {unitsLabel ? <p className="text-sm font-medium">{unitsLabel}</p> : null}
               {property.availableFrom ? (
-                <p className="text-sm text-muted-foreground">Available from {formatDate(property.availableFrom)}</p>
+                <p className={cn("text-sm text-muted-foreground", unitsLabel && "mt-1")}>
+                  Available from {formatDate(property.availableFrom)}
+                </p>
               ) : null}
               {!available ? (
                 <p className="mt-3 text-sm">This listing is no longer available for new applications.</p>
@@ -468,22 +524,12 @@ function PropertyDetailPage() {
                   >
                     Book an inspection
                   </Button>
-                  <Button
-                    variant="outline"
-                    onClick={() =>
-                      requireSeeker(async () => {
-                        const r = await startRentalConversation(property.id);
-                        if (!r.ok || !r.conversationId) {
-                          toast.error(r.error ?? "Could not open a conversation.");
-                          return;
-                        }
-                        toast.message("Conversation opened. Rental chats warn if you try to move payment off Fanecto.");
-                        void navigate({ to: "/messages", search: { c: r.conversationId } });
-                      })
-                    }
-                  >
-                    <MessageSquare className="size-4" /> Message
-                  </Button>
+                  {isListingLandlord ? null : (
+                    <Button variant="outline" disabled={messaging} onClick={() => void messageLandlord()}>
+                      <MessageSquare className="size-4" />
+                      {messaging ? "Opening chat…" : "Message landlord"}
+                    </Button>
+                  )}
                   <Button variant="charcoal" onClick={() => requireSeeker(() => setPayOpen(true))}>
                     Pay rent through Fanecto
                   </Button>

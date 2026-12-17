@@ -38,6 +38,12 @@ import { hasValidCoordinates, type PinUpdate } from "@/lib/fanecto/location";
 import { rememberProperty, useCurrentFanectoUser, useFanecto } from "@/lib/fanecto/store";
 import type { Property, PropertyPhoto, PropertyType } from "@/lib/fanecto/types";
 
+const FURNISHED_OPTIONS = [
+  { value: "unfurnished", label: "Unfurnished" },
+  { value: "semi-furnished", label: "Semi-furnished" },
+  { value: "furnished", label: "Furnished" },
+] as const;
+
 const FREQUENCIES = [
   { value: "annually", label: "Yearly" },
   { value: "quarterly", label: "Quarterly" },
@@ -61,6 +67,13 @@ interface Draft {
   rentFrequency: string;
   bedrooms: string;
   bathrooms: string;
+  toilets: string;
+  totalUnits: string;
+  availableUnits: string;
+  serviceCharge: string;
+  availableFrom: string;
+  furnished: Property["furnished"];
+  videoUrl: string;
   amenities: string[];
 }
 
@@ -82,8 +95,23 @@ function draftFrom(property: Property): Draft {
     rentFrequency: property.rentFrequency || "annually",
     bedrooms: String(property.bedrooms ?? 0),
     bathrooms: String(property.bathrooms ?? 0),
+    toilets: String(property.toilets ?? 0),
+    totalUnits: String(property.totalUnits ?? 1),
+    availableUnits: String(property.availableUnits ?? property.totalUnits ?? 1),
+    serviceCharge: property.serviceCharge != null ? String(property.serviceCharge) : "",
+    availableFrom: property.availableFrom ? property.availableFrom.slice(0, 10) : "",
+    furnished: property.furnished || "unfurnished",
+    videoUrl: property.videoUrl ?? "",
     amenities: [...property.amenities],
   };
+}
+
+/** Non-negative integer, or null when the field is blank or not a whole number. */
+function wholeNumber(value: string): number | null {
+  const trimmed = value.trim();
+  if (!/^\d+$/.test(trimmed)) return null;
+  const n = Number(trimmed);
+  return Number.isSafeInteger(n) ? n : null;
 }
 
 function messageOf(err: unknown, fallback: string) {
@@ -166,6 +194,37 @@ export function ListingEditor({ propertyId }: { propertyId: string }) {
       toast.error("Enter a rent amount greater than zero.");
       return;
     }
+    const totalUnits = wholeNumber(form.totalUnits);
+    const availableUnits = wholeNumber(form.availableUnits);
+    if (totalUnits === null || totalUnits < 1) {
+      toast.error("Total rooms / units must be at least 1.");
+      return;
+    }
+    if (availableUnits === null || availableUnits < 0 || availableUnits > totalUnits) {
+      toast.error("Available rooms / units must be between 0 and the total.");
+      return;
+    }
+    const toilets = wholeNumber(form.toilets);
+    if (toilets === null) {
+      toast.error("Toilets must be a whole number, 0 or more.");
+      return;
+    }
+    const serviceRaw = form.serviceCharge.trim();
+    const serviceCharge = serviceRaw === "" ? null : wholeNumber(serviceRaw);
+    if (serviceRaw !== "" && serviceCharge === null) {
+      toast.error("Service charge must be a whole number of naira, or left blank.");
+      return;
+    }
+    const availableFrom = form.availableFrom.trim();
+    if (availableFrom && !/^\d{4}-\d{2}-\d{2}$/.test(availableFrom)) {
+      toast.error("Available from needs a valid date.");
+      return;
+    }
+    const videoUrl = form.videoUrl.trim();
+    if (videoUrl && !/^https?:\/\//i.test(videoUrl)) {
+      toast.error("Video URL needs to start with http:// or https://.");
+      return;
+    }
     const pinReady = hasValidCoordinates(form.latitude, form.longitude);
     if (pinReady && !form.pinConfirmed) {
       setLocationError("Confirm the map pin before saving.");
@@ -187,6 +246,13 @@ export function ListingEditor({ propertyId }: { propertyId: string }) {
       rent_frequency: form.rentFrequency || "annually",
       bedrooms: Math.max(0, Math.round(Number(form.bedrooms) || 0)),
       bathrooms: Math.max(0, Math.round(Number(form.bathrooms) || 0)),
+      toilets,
+      total_units: totalUnits,
+      available_units: availableUnits,
+      service_charge: serviceCharge,
+      available_from: availableFrom || null,
+      furnished: form.furnished,
+      video_url: videoUrl || null,
       amenities: form.amenities,
     };
     if (pinReady && form.latitude !== undefined && form.longitude !== undefined) {
@@ -331,6 +397,17 @@ export function ListingEditor({ propertyId }: { propertyId: string }) {
   }
 
   const photos = sortedPhotos(property);
+  const totalUnitsPreview = wholeNumber(form.totalUnits);
+  const availableUnitsPreview = wholeNumber(form.availableUnits);
+  const occupied =
+    totalUnitsPreview !== null &&
+    availableUnitsPreview !== null &&
+    totalUnitsPreview >= 1 &&
+    availableUnitsPreview >= 0 &&
+    availableUnitsPreview <= totalUnitsPreview
+      ? totalUnitsPreview - availableUnitsPreview
+      : null;
+  const unitsValid = occupied !== null;
   const typeOptions = PROPERTY_TYPES.some((item) => item.value === form.type)
     ? PROPERTY_TYPES
     : [...PROPERTY_TYPES, { value: form.type as PropertyType, label: form.type }];
@@ -457,6 +534,125 @@ export function ListingEditor({ propertyId }: { propertyId: string }) {
                 onChange={(event) => setForm({ ...form, bathrooms: event.target.value })}
               />
             </div>
+          </div>
+          <div>
+            <Label htmlFor="listing-toilets">Toilets</Label>
+            <Input
+              id="listing-toilets"
+              className="mt-1.5"
+              inputMode="numeric"
+              value={form.toilets}
+              onChange={(event) => setForm({ ...form, toilets: event.target.value })}
+            />
+          </div>
+          <div>
+            <Label htmlFor="listing-furnished">Furnished</Label>
+            <Select
+              value={form.furnished}
+              onValueChange={(value) =>
+                setForm({ ...form, furnished: value as Property["furnished"] })
+              }
+            >
+              <SelectTrigger id="listing-furnished" className="mt-1.5 h-11">
+                <SelectValue />
+              </SelectTrigger>
+              <SelectContent>
+                {FURNISHED_OPTIONS.map((item) => (
+                  <SelectItem key={item.value} value={item.value}>
+                    {item.label}
+                  </SelectItem>
+                ))}
+              </SelectContent>
+            </Select>
+          </div>
+          <div>
+            <Label htmlFor="listing-total-units">Total rooms / units</Label>
+            <Input
+              id="listing-total-units"
+              className="mt-1.5"
+              inputMode="numeric"
+              value={form.totalUnits}
+              onChange={(event) => {
+                const next = event.target.value;
+                const nextTotal = wholeNumber(next);
+                const currentAvailable = wholeNumber(form.availableUnits);
+                setForm({
+                  ...form,
+                  totalUnits: next,
+                  availableUnits:
+                    nextTotal !== null &&
+                    nextTotal >= 1 &&
+                    currentAvailable !== null &&
+                    currentAvailable > nextTotal
+                      ? String(nextTotal)
+                      : form.availableUnits,
+                });
+              }}
+            />
+          </div>
+          <div>
+            <Label htmlFor="listing-available-units">Available rooms / units</Label>
+            <Input
+              id="listing-available-units"
+              className="mt-1.5"
+              inputMode="numeric"
+              value={form.availableUnits}
+              onChange={(event) => setForm({ ...form, availableUnits: event.target.value })}
+              onBlur={() => {
+                const total = wholeNumber(form.totalUnits);
+                const available = wholeNumber(form.availableUnits);
+                if (total === null || total < 1 || available === null) return;
+                const clamped = Math.min(total, Math.max(0, available));
+                if (clamped !== available) setForm({ ...form, availableUnits: String(clamped) });
+              }}
+            />
+          </div>
+          <p className={`text-sm sm:col-span-2 ${unitsValid ? "text-muted-foreground" : "text-destructive"}`}>
+            {unitsValid ? (
+              <>
+                Occupied rooms / units (calculated):{" "}
+                <span className="font-medium text-foreground">{occupied}</span>. You can update availability
+                later; rooms may be rented outside Fanecto.
+              </>
+            ) : (
+              "Total rooms / units must be at least 1, and available rooms / units must be between 0 and that total."
+            )}
+          </p>
+          <div>
+            <Label htmlFor="listing-service-charge">Service charge (₦)</Label>
+            <Input
+              id="listing-service-charge"
+              className="mt-1.5"
+              inputMode="numeric"
+              value={form.serviceCharge}
+              onChange={(event) => setForm({ ...form, serviceCharge: event.target.value })}
+              placeholder="Optional"
+            />
+            <p className="mt-1.5 text-xs text-muted-foreground">
+              Estate or service charge only. This is not a Fanecto fee.
+            </p>
+          </div>
+          <div>
+            <Label htmlFor="listing-available-from">Available from</Label>
+            <Input
+              id="listing-available-from"
+              className="mt-1.5"
+              type="date"
+              value={form.availableFrom}
+              onChange={(event) => setForm({ ...form, availableFrom: event.target.value })}
+            />
+          </div>
+          <div className="sm:col-span-2">
+            <Label htmlFor="listing-video">Video URL</Label>
+            <Input
+              id="listing-video"
+              className="mt-1.5"
+              type="url"
+              inputMode="url"
+              value={form.videoUrl}
+              onChange={(event) => setForm({ ...form, videoUrl: event.target.value })}
+              placeholder="https:// — optional tour video"
+            />
           </div>
           <div className="sm:col-span-2">
             <Label htmlFor="listing-description">Description</Label>

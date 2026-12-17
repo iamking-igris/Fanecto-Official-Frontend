@@ -2,7 +2,7 @@ import { Link } from "@tanstack/react-router";
 import { Heart, MapPin } from "lucide-react";
 import { FanectoVerifiedBadge, InspectedBadge } from "@/components/fanecto/badges";
 import { Button } from "@/components/ui/button";
-import { bedsLabel, formatNaira, listingCoverUrl, propertyTypeLabel, rentPeriodLabel } from "@/lib/fanecto/format";
+import { bedsLabel, formatNaira, listingCoverUrl, propertyTypeLabel, rentPeriodLabel, unitsAvailabilityLabel } from "@/lib/fanecto/format";
 import { useFanecto } from "@/lib/fanecto/store";
 import type { Property } from "@/lib/fanecto/types";
 import { cn } from "@/lib/utils";
@@ -15,6 +15,7 @@ export function PropertyCard({ property, featured }: { property: Property; featu
   );
   const unavailable = property.status !== "published";
   const cover = listingCoverUrl(property);
+  const unitsLabel = unitsAvailabilityLabel(property);
 
   return (
     <article className={cn("group relative flex flex-col", featured && "md:col-span-2")}>
@@ -93,9 +94,7 @@ export function PropertyCard({ property, featured }: { property: Property; featu
         </p>
         <p className="text-xs text-muted-foreground">
           {propertyTypeLabel(property.type)} · {bedsLabel(property.bedrooms)} · {property.bathrooms} bath
-          {property.totalUnits && property.totalUnits > 1
-            ? ` · ${property.availableUnits ?? 0} of ${property.totalUnits} available`
-            : null}
+          {unitsLabel ? ` · ${unitsLabel}` : null}
         </p>
         {provider ? (
           <div className="mt-auto flex items-center justify-between gap-2 pt-2">

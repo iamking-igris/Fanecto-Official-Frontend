@@ -56,6 +56,20 @@ export function bedsLabel(n: number) {
   return n === 1 ? "1 bed" : `${n} beds`;
 }
 
+/**
+ * Multi-unit availability. Single-unit listings (and rows that never received
+ * unit counts) return null so the card and detail page stay uncluttered.
+ */
+export function unitsAvailabilityLabel(property: {
+  totalUnits?: number;
+  availableUnits?: number;
+}): string | null {
+  const total = property.totalUnits;
+  const available = property.availableUnits;
+  if (total == null || total <= 1 || available == null) return null;
+  return `${available} of ${total} rooms/units available`;
+}
+
 export function formatDate(iso: string) {
   return new Date(iso).toLocaleDateString("en-NG", {
     day: "numeric",
