@@ -5,7 +5,7 @@ import { SmartShell } from "@/components/layout/smart-shell";
 import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
 import { ROLE_LABEL } from "@/lib/fanecto/constants";
-import { formatDate, formatDateTime } from "@/lib/fanecto/format";
+import { formatDate, formatDateTime, formatPlace } from "@/lib/fanecto/format";
 import { useCurrentFanectoUser, useFanecto } from "@/lib/fanecto/store";
 import { selectInspectorStats } from "@/lib/fanecto/inspector-stats";
 import { z } from "zod";
@@ -128,10 +128,8 @@ function PersonProfile() {
               <p className="text-sm text-muted-foreground">
                 Service areas: {person.serviceAreas.join(", ")}
               </p>
-            ) : person.city ? (
-              <p className="text-sm text-muted-foreground">
-                {person.area}, {person.city}
-              </p>
+            ) : formatPlace(person.area, person.city) ? (
+              <p className="text-sm text-muted-foreground">{formatPlace(person.area, person.city)}</p>
             ) : null}
             {person.bio ? (
               <p className="text-sm leading-relaxed text-muted-foreground">{person.bio}</p>

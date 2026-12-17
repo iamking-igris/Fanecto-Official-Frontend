@@ -17,9 +17,6 @@ import { cn } from "@/lib/utils";
 
 export const Route = createFileRoute("/roommates/$id")({ component: Detail });
 
-const FALLBACK =
-  "https://images.unsplash.com/photo-1522771739844-6a9f6d5f14af?auto=format&fit=crop&w=1200&q=80";
-
 function Detail() {
   const { id } = Route.useParams();
   const navigate = useNavigate();
@@ -47,7 +44,7 @@ function Detail() {
     );
   }
 
-  const images = listing.images?.length ? listing.images : [FALLBACK];
+  const images = (listing.images ?? []).filter((src) => src.trim().length > 0);
   const isOwner = user?.id === listing.creatorId;
   const conv = conversations.find(
     (c) =>
@@ -75,17 +72,23 @@ function Detail() {
 
         {/* Gallery */}
         <div className="grid gap-2 lg:grid-cols-[1.4fr_0.6fr]">
-          <button
-            type="button"
-            className="overflow-hidden rounded-2xl bg-secondary"
-            onClick={() => setActive((a) => (a + 1) % images.length)}
-          >
-            <img
-              src={images[active] ?? images[0]}
-              alt=""
-              className="aspect-[16/10] w-full object-cover"
-            />
-          </button>
+          {images.length === 0 ? (
+            <div className="flex aspect-[16/10] items-center justify-center rounded-2xl bg-secondary text-sm text-muted-foreground">
+              No photo
+            </div>
+          ) : (
+            <button
+              type="button"
+              className="overflow-hidden rounded-2xl bg-secondary"
+              onClick={() => setActive((a) => (a + 1) % images.length)}
+            >
+              <img
+                src={images[active] ?? images[0]}
+                alt=""
+                className="aspect-[16/10] w-full object-cover"
+              />
+            </button>
+          )}
           <div className="hidden gap-2 lg:grid lg:grid-rows-2">
             {images.slice(1, 3).map((src, i) => (
               <button

@@ -161,9 +161,9 @@ export interface User {
   onboardingGuideDismissed?: boolean;
   /** Structured weekly availability — undefined means never configured */
   availability?: InspectorAvailabilityConfig;
-  /** Optional public indicative fee range (₦). Both blank = not published. */
-  feeRangeMin?: number;
-  feeRangeMax?: number;
+  /** Optional public indicative fee range (₦). Both blank = not published. Null clears it. */
+  feeRangeMin?: number | null;
+  feeRangeMax?: number | null;
   /** First-time inspector welcome seen */
   welcomeSeen?: boolean;
   /** Product tour completed or skipped */
@@ -173,6 +173,8 @@ export interface User {
   /** Mock identity submission timestamp */
   identitySubmittedAt?: string;
   identityDocumentLabel?: string;
+  /** True when the server has an identity document object on file. */
+  identityDocumentOnFile?: boolean;
   identityReviewNote?: string;
 }
 
@@ -632,8 +634,10 @@ export interface Conversation {
   circumventionWarnings: number;
   restricted: boolean;
   updatedAt: string;
-  /** Per-user last-read ISO timestamp (mock). Missing = never read. */
-  lastReadAt?: Record<string, string>;
+  /** Caller's last-read ISO timestamp. Null when they have never opened it. */
+  lastReadAt?: string | null;
+  /** Unread messages for the caller, from the conversation list. */
+  unreadCount?: number;
 }
 
 export interface ChatAttachment {

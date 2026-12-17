@@ -19,7 +19,7 @@ import {
   Users,
   Wallet,
 } from "lucide-react";
-import { useMemo, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import { Logo } from "@/components/fanecto/logo";
 import { NotificationCenter } from "@/components/fanecto/notification-center";
 import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar";
@@ -192,6 +192,11 @@ export function AppShell({
 
   const conversations = useFanecto((s) => s.conversations);
   const messages = useFanecto((s) => s.messages);
+  const loadConversations = useFanecto((s) => s.loadConversations);
+  useEffect(() => {
+    if (!user) return;
+    void loadConversations();
+  }, [user?.id, loadConversations]);
   const hasUnreadMessages = useMemo(() => {
     if (!user) return false;
     return conversations.some(

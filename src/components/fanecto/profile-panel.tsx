@@ -7,9 +7,11 @@ import { VerificationPill } from "@/components/fanecto/status-pill";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
+import { Textarea } from "@/components/ui/textarea";
 import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar";
 import { ROLE_LABEL } from "@/lib/fanecto/constants";
-import { formatDate, initials, formatNaira } from "@/lib/fanecto/format";
+import { formatDate, formatPlace, initials, formatNaira } from "@/lib/fanecto/format";
+import { formatFeeRange, validateFeeRange } from "@/lib/fanecto/inspector-onboarding";
 import { useCurrentFanectoUser, useFanecto } from "@/lib/fanecto/store";
 import { SettingRow } from "./settings-ui";
 
@@ -21,6 +23,11 @@ export function ProfilePanel() {
   const [editing, setEditing] = useState(false);
   const [firstName, setFirstName] = useState("");
   const [lastName, setLastName] = useState("");
+  const [bio, setBio] = useState("");
+  const [school, setSchool] = useState("");
+  const [campus, setCampus] = useState("");
+  const [area, setArea] = useState("");
+  const [city, setCity] = useState("");
   const [saving, setSaving] = useState(false);
   if (!user) return null;
 
@@ -28,6 +35,11 @@ export function ProfilePanel() {
     if (!user) return;
     setFirstName(user.firstName);
     setLastName(user.lastName);
+    setBio(user.bio);
+    setSchool(user.school ?? "");
+    setCampus(user.campus ?? "");
+    setArea(user.area);
+    setCity(user.city);
     setEditing(true);
   }
 
@@ -45,6 +57,11 @@ export function ProfilePanel() {
       firstName: firstName.trim(),
       lastName: lastName.trim(),
       displayName: (firstName.trim() + " " + lastName.trim()).slice(0, 200),
+      bio: bio.trim(),
+      school: school.trim(),
+      campus: campus.trim(),
+      area: area.trim(),
+      city: city.trim(),
     });
     setSaving(false);
     if (!res.ok) return toast.error(res.error ?? "Unable to save name");
@@ -189,6 +206,35 @@ export function ProfilePanel() {
               />
             </div>
           </div>
+          <div>
+            <Label htmlFor="bio">About</Label>
+            <Textarea
+              id="bio"
+              className="mt-1.5 min-h-24"
+              value={bio}
+              onChange={(e) => setBio(e.target.value)}
+            />
+          </div>
+          <div className="grid gap-3 sm:grid-cols-2">
+            <div>
+              <Label htmlFor="school">School</Label>
+              <Input id="school" className="mt-1.5" value={school} onChange={(e) => setSchool(e.target.value)} />
+            </div>
+            <div>
+              <Label htmlFor="campus">Campus</Label>
+              <Input id="campus" className="mt-1.5" value={campus} onChange={(e) => setCampus(e.target.value)} />
+            </div>
+          </div>
+          <div className="grid gap-3 sm:grid-cols-2">
+            <div>
+              <Label htmlFor="area">Area</Label>
+              <Input id="area" className="mt-1.5" value={area} onChange={(e) => setArea(e.target.value)} />
+            </div>
+            <div>
+              <Label htmlFor="city">City</Label>
+              <Input id="city" className="mt-1.5" value={city} onChange={(e) => setCity(e.target.value)} />
+            </div>
+          </div>
           <div className="flex flex-wrap gap-2">
             <Button type="button" disabled={saving} onClick={saveEdit}>
               {saving ? "Saving…" : "Save"}
@@ -208,7 +254,10 @@ export function ProfilePanel() {
           <SettingRow label="First name" value={user.firstName || "—"} />
           <SettingRow label="Last name" value={user.lastName || "—"} />
           <SettingRow label="Account type" value={ROLE_LABEL[user.role]} />
-          {user.school && <SettingRow label="School" value={user.school} />}
+          <SettingRow label="Location" value={formatPlace(user.area, user.city) || "Not set"} />
+          {user.bio ? <SettingRow label="About" value={user.bio} /> : null}
+          {user.school ? <SettingRow label="School" value={user.school} /> : null}
+          {user.campus ? <SettingRow label="Campus" value={user.campus} /> : null}
           {user.serviceAreas?.length ? (
             <SettingRow
               label="Service areas"
@@ -223,6 +272,103 @@ export function ProfilePanel() {
           ) : null}
         </section>
       )}
+
+      {user.role === "inspector" ? (
+        <section id="pricing" className="space-y-3 rounded-2xl border border-border bg-card p-5">
+          <h2 className="font-semibold">Typical inspection fee (optional)</h2>
+          <p className="text-sm text-muted-foreground">
+            Give students an idea of your usual inspection fees. Leave both blank if you prefer to discuss pricing
+            before sending a quote. This range never sets the amount on an actual payment request.
+          </p>
+          <FeeRangeEditor />
+        </section>
+      ) : null}
+    </div>
+  );
+}
+
+function FeeRangeEditor() {
+  const user = useCurrentFanectoUser()!;
+  const updateCurrentUser = useFanecto((s) => s.updateCurrentUser);
+  const [min, setMin] = useState(typeof user.feeRangeMin === "number" ? String(user.feeRangeMin) : "");
+  const [max, setMax] = useState(typeof user.feeRangeMax === "number" ? String(user.feeRangeMax) : "");
+  const [saving, setSaving] = useState(false);
+  const published = formatFeeRange(user);
+
+  async function persist(nextMin: number | null, nextMax: number | null) {
+    setSaving(true);
+    const res = await updateCurrentUser({ feeRangeMin: nextMin, feeRangeMax: nextMax });
+    setSaving(false);
+    if (!res.ok) {
+      toast.error(res.error ?? "Could not save the fee range");
+      return;
+    }
+    toast.success(nextMin != null ? "Fee range saved" : "Public fee range cleared");
+  }
+
+  return (
+    <div className="space-y-3">
+      {published ? (
+        <p className="text-sm">
+          Published: <span className="font-medium">{published}</span>
+        </p>
+      ) : (
+        <p className="text-sm text-muted-foreground">No public range — students see “Fee discussed before booking”.</p>
+      )}
+      <div className="grid gap-3 sm:grid-cols-2">
+        <div>
+          <Label htmlFor="fee-min">Minimum (₦)</Label>
+          <Input
+            id="fee-min"
+            className="mt-1.5"
+            inputMode="numeric"
+            value={min}
+            onChange={(e) => setMin(e.target.value.replace(/\D/g, ""))}
+            placeholder="e.g. 15000"
+          />
+        </div>
+        <div>
+          <Label htmlFor="fee-max">Maximum (₦)</Label>
+          <Input
+            id="fee-max"
+            className="mt-1.5"
+            inputMode="numeric"
+            value={max}
+            onChange={(e) => setMax(e.target.value.replace(/\D/g, ""))}
+            placeholder="e.g. 35000"
+          />
+        </div>
+      </div>
+      <div className="flex flex-wrap gap-2">
+        <Button
+          type="button"
+          size="sm"
+          disabled={saving}
+          onClick={() => {
+            const v = validateFeeRange(min, max);
+            if (!v.ok) {
+              toast.error(v.error);
+              return;
+            }
+            void persist(v.min ?? null, v.max ?? null);
+          }}
+        >
+          {saving ? "Saving…" : "Save range"}
+        </Button>
+        <Button
+          type="button"
+          size="sm"
+          variant="outline"
+          disabled={saving}
+          onClick={() => {
+            setMin("");
+            setMax("");
+            void persist(null, null);
+          }}
+        >
+          Clear
+        </Button>
+      </div>
     </div>
   );
 }

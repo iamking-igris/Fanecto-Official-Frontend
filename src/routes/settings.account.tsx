@@ -9,6 +9,7 @@ import {
 } from "@/components/fanecto/settings-ui";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
+import { formatPlace } from "@/lib/fanecto/format";
 import { useCurrentFanectoUser, useFanecto } from "@/lib/fanecto/store";
 
 export const Route = createFileRoute("/settings/account")({
@@ -31,6 +32,10 @@ function AccountSettings() {
       />
       <SettingsSection title="Contact details">
         <SettingRow label="Sign-in email" value={user.email} />
+        <p className="px-4 pb-3 text-xs text-muted-foreground">
+          Changing your login email isn’t available yet.
+        </p>
+        <SettingRow label="Location" value={formatPlace(user.area, user.city) || "Not set"} />
         <form
           className="space-y-3 border-t p-4"
           onSubmit={async (e) => {

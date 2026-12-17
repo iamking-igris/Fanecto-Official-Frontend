@@ -15,7 +15,7 @@ import {
   DialogTitle,
 } from "@/components/ui/dialog";
 import { Input } from "@/components/ui/input";
-import { formatDate, formatNaira } from "@/lib/fanecto/format";
+import { formatDate, formatNaira, formatPlace } from "@/lib/fanecto/format";
 import { countdownLabel, daysUntil } from "@/lib/fanecto/rent-schedule";
 import { Link } from "@tanstack/react-router";
 import { useCurrentFanectoUser, useFanecto } from "@/lib/fanecto/store";
@@ -166,7 +166,7 @@ function PaymentsPage() {
                   <div className="min-w-0 flex-1">
                     <p className="font-medium">{prop?.title ?? "Property"}</p>
                     <p className="text-xs text-muted-foreground">
-                      {prop?.area}, {prop?.city} ·{" "}
+                      {formatPlace(prop?.area, prop?.city) || "Not set"} ·{" "}
                       {tn.frequency === "monthly" ? "Monthly" : "Yearly"} rent{" "}
                       {formatNaira(tn.frequency === "monthly" ? Math.round(tn.annualRent / 12) : tn.annualRent)}
                     </p>

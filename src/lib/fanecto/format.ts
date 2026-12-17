@@ -201,6 +201,8 @@ export function agreementStatusLabel(status: AgreementStatus) {
   return map[status];
 }
 
+export { formatPlace } from "./place.ts";
+
 export function initials(name: string) {
   return name
     .split(" ")

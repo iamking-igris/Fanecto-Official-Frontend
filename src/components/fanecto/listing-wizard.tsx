@@ -12,6 +12,7 @@ import { Progress } from "@/components/ui/progress";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { Textarea } from "@/components/ui/textarea";
 import { AMENITIES, PROPERTY_TYPES } from "@/lib/fanecto/constants";
+import { formatPlace } from "@/lib/fanecto/format";
 import { hasValidCoordinates, locationValidationMessage, type PinUpdate } from "@/lib/fanecto/location";
 import { useCurrentFanectoUser, useFanecto } from "@/lib/fanecto/store";
 import type { Property, PropertyType } from "@/lib/fanecto/types";
@@ -401,7 +402,7 @@ export function ListingWizard({ mode }: { mode: "landlord" | "agent" }) {
           <div className="space-y-3 rounded-xl bg-secondary p-4 text-sm">
             <p className="font-medium text-base">{payload.title}</p>
             <p className="break-words">{addressText || "Full address not set yet"}</p>
-            <p>{payload.area}, {payload.city} · ₦{payload.annualRent.toLocaleString("en-NG")} / year</p>
+            <p>{formatPlace(payload.area, payload.city) || "Not set"} · ₦{payload.annualRent.toLocaleString("en-NG")} / year</p>
             <p className={locationReady ? "text-xs text-success" : "text-xs text-destructive"}>
               {locationReady
                 ? "Location confirmed — full address and public pin are set."

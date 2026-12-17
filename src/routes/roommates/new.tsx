@@ -33,7 +33,8 @@ function Form() {
   const [budget, setBudget] = useState("400000");
   const [spaces, setSpaces] = useState("1");
   const [moveIn, setMoveIn] = useState("2026-11-01");
-  const [images, setImages] = useState<string[]>([]);
+  const [photos, setPhotos] = useState<{ file: File; preview: string }[]>([]);
+  const [publishing, setPublishing] = useState(false);
   const [gender, setGender] = useState<"male" | "female" | "other">("female");
   const [lookingFor, setLookingFor] = useState<"male" | "female" | "any">("any");
   const [age, setAge] = useState("21");
@@ -50,19 +51,33 @@ function Form() {
 
   function addPhotos(files: FileList | null) {
     if (!files) return;
-    Array.from(files).forEach((file) => {
-      if (!file.type.startsWith("image/")) return;
-      const url = URL.createObjectURL(file);
-      setImages((prev) => [...prev, url]);
+    const incoming = Array.from(files).filter((file) => file.type.startsWith("image/"));
+    setPhotos((prev) => {
+      const room = Math.max(0, 8 - prev.length);
+      if (incoming.length > room) toast.message("You can add up to 8 photos");
+      const next = incoming.slice(0, room).map((file) => ({
+        file,
+        preview: URL.createObjectURL(file),
+      }));
+      return [...prev, ...next];
+    });
+  }
+
+  function removePhoto(preview: string) {
+    setPhotos((prev) => {
+      const hit = prev.find((photo) => photo.preview === preview);
+      if (hit) URL.revokeObjectURL(hit.preview);
+      return prev.filter((photo) => photo.preview !== preview);
     });
   }
 
   async function publish() {
-    if (!user) return;
+    if (!user || publishing) return;
     if (!title.trim()) {
       toast.error("Add a post title");
       return;
     }
+    setPublishing(true);
     const res = await createRoommateListing({
       displayName: user.displayName,
       title: title.trim(),
@@ -76,30 +91,20 @@ function Form() {
       roommatesWanted: Math.max(1, Number(spaces) || 1),
       amenities,
       bio: bio.trim() || "Looking for a roommate for a shared housing arrangement.",
-      images:
-        images.length > 0
-          ? images
-          : [
-              "https://images.unsplash.com/photo-1522771739844-6a9f6d5f14af?auto=format&fit=crop&w=1200&q=80",
-            ],
+      images: [],
       gender,
       lookingFor,
       age: Number(age) || undefined,
       occupation,
       level,
       avatarUrl: user.avatar,
-    });
+    }, { photos: photos.map((photo) => photo.file) });
+    setPublishing(false);
     if (!res.ok) {
       toast.error(res.error ?? "Could not publish the listing.");
       return;
     }
-    if (res.unsupported?.length) {
-      toast.message(
-        `Listing published. Not saved to the server (no backend field yet): ${res.unsupported.join(", ")}`,
-      );
-    } else {
-      toast.success("Listing published — free");
-    }
+    toast.success("Listing published — free");
     void navigate({ to: "/roommates/$id", params: { id: res.id! } });
   }
 
@@ -108,14 +113,13 @@ function Form() {
       <div className="mx-auto max-w-lg space-y-4">
         <h1 className="font-display text-2xl font-medium">Preview</h1>
         <Card className="overflow-hidden p-0">
-          <img
-            src={
-              images[0] ??
-              "https://images.unsplash.com/photo-1522771739844-6a9f6d5f14af?auto=format&fit=crop&w=1200&q=80"
-            }
-            alt=""
-            className="aspect-[16/10] w-full object-cover"
-          />
+          {photos[0] ? (
+            <img src={photos[0].preview} alt="" className="aspect-[16/10] w-full object-cover" />
+          ) : (
+            <div className="flex aspect-[16/10] w-full items-center justify-center bg-secondary text-sm text-muted-foreground">
+              No photo
+            </div>
+          )}
           <div className="space-y-2 p-4">
             <p className="text-xs text-muted-foreground">{location}</p>
             <p className="font-medium">{title || "Untitled"}</p>
@@ -136,7 +140,9 @@ function Form() {
           </div>
         </Card>
         <div className="flex flex-wrap gap-2">
-          <Button onClick={publish}>Publish listing — Free</Button>
+          <Button onClick={() => void publish()} disabled={publishing}>
+            {publishing ? "Publishing…" : "Publish listing — Free"}
+          </Button>
           <Button variant="outline" onClick={() => setPreview(false)}>
             Edit
           </Button>
@@ -168,15 +174,15 @@ function Form() {
               e.target.value = "";
             }}
           />
-          {images.length ? (
+          {photos.length ? (
             <div className="mt-2 flex flex-wrap gap-2">
-              {images.map((src) => (
-                <div key={src} className="relative">
-                  <img src={src} alt="" className="size-20 rounded-lg object-cover" />
+              {photos.map((photo) => (
+                <div key={photo.preview} className="relative">
+                  <img src={photo.preview} alt="" className="size-20 rounded-lg object-cover" />
                   <button
                     type="button"
                     className="absolute -right-1 -top-1 rounded-full bg-destructive px-1.5 text-xs text-destructive-foreground"
-                    onClick={() => setImages((prev) => prev.filter((x) => x !== src))}
+                    onClick={() => removePhoto(photo.preview)}
                   >
                     ×
                   </button>

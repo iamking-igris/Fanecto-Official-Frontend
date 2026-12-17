@@ -39,8 +39,10 @@ function VerificationSettings() {
           <p>
             Current status: <span className="font-medium capitalize">{status}</span>
           </p>
-          {user.identityDocumentLabel ? (
-            <p className="text-muted-foreground">Document label on file: {user.identityDocumentLabel}</p>
+          {user.identityDocumentOnFile ? (
+            <p className="text-muted-foreground">
+              Document on file{user.identityDocumentLabel ? `: ${user.identityDocumentLabel}` : ""}
+            </p>
           ) : null}
           {user.verificationStatus === "unverified" || user.verificationStatus === "rejected" ? (
             <IdentitySubmitForm />
@@ -63,7 +65,8 @@ function VerificationSettings() {
 function IdentitySubmitForm() {
   const submitIdentityVerification = useFanecto((s) => s.submitIdentityVerification);
   const [label, setLabel] = useState("National ID");
-  const [fileName, setFileName] = useState("");
+  const [file, setFile] = useState<File | null>(null);
+  const [saving, setSaving] = useState(false);
   return (
     <div className="space-y-3">
       <label className="block space-y-1">
@@ -79,26 +82,31 @@ function IdentitySubmitForm() {
         </select>
       </label>
       <label className="block space-y-1">
-        <span className="text-xs text-muted-foreground">
-          File name (sent as a label — file upload is not supported by the backend yet)
-        </span>
+        <span className="text-xs text-muted-foreground">Identity document</span>
         <Input
           type="file"
           accept="image/*,.pdf"
-          onChange={(e) => setFileName(e.target.files?.[0]?.name ?? "")}
+          onChange={(e) => setFile(e.target.files?.[0] ?? null)}
         />
-        {fileName ? <span className="text-xs text-muted-foreground">Selected: {fileName}</span> : null}
+        {file ? <span className="text-xs text-muted-foreground">Selected: {file.name}</span> : null}
       </label>
       <Button
         type="button"
         size="sm"
+        disabled={saving}
         onClick={async () => {
-          const res = await submitIdentityVerification(label + (fileName ? ` · ${fileName}` : ""));
-          if (!res.ok) toast.error(res.error);
+          if (!file) {
+            toast.error("Choose a document to upload");
+            return;
+          }
+          setSaving(true);
+          const res = await submitIdentityVerification({ documentLabel: label, file });
+          setSaving(false);
+          if (!res.ok) toast.error(res.error ?? "Could not submit the document");
           else toast.success("Submitted for review — your status is now pending");
         }}
       >
-        Submit for review
+        {saving ? "Submitting…" : "Submit for review"}
       </Button>
     </div>
   );

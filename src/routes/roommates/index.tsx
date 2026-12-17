@@ -1,5 +1,5 @@
 import { createFileRoute, Link } from "@tanstack/react-router";
-import { useMemo, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import { toast } from "sonner";
 import { EmptyState } from "@/components/fanecto/empty-state";
 import { PageHeader } from "@/components/fanecto/page-header";
@@ -31,17 +31,27 @@ export const Route = createFileRoute("/roommates/")({
   ),
 });
 
-const FALLBACK_IMG =
-  "https://images.unsplash.com/photo-1522771739844-6a9f6d5f14af?auto=format&fit=crop&w=1200&q=80";
+function Photo({ src, className }: { src?: string; className: string }) {
+  if (!src) {
+    return (
+      <div className={`flex items-center justify-center bg-secondary text-xs text-muted-foreground ${className}`}>
+        No photo
+      </div>
+    );
+  }
+  return <img src={src} alt="" className={className} />;
+}
 
 function View() {
   const user = useCurrentFanectoUser();
+  const loadRoommates = useFanecto((s) => s.loadRoommates);
   const listings = useFanecto((s) => s.roommateListings);
   const connections = useFanecto((s) => s.roommateConnections);
   const users = useFanecto((s) => s.users);
   const accept = useFanecto((s) => s.acceptRoommateConnection);
   const decline = useFanecto((s) => s.declineRoommateConnection);
   const setStatus = useFanecto((s) => s.setRoommateListingStatus);
+  const [busyId, setBusyId] = useState<string | null>(null);
 
   const [tab, setTab] = useState<"browse" | "mine" | "requests">("browse");
   const [q, setQ] = useState("");
@@ -59,6 +69,18 @@ function View() {
       return true;
     });
   }, [listings, q, gender, housing]);
+
+  useEffect(() => {
+    void loadRoommates();
+  }, [loadRoommates]);
+
+  async function changeStatus(id: string, status: "active" | "paused" | "closed", success: string) {
+    setBusyId(id);
+    const res = await setStatus(id, status);
+    setBusyId(null);
+    if (!res.ok) toast.error(res.error ?? "Could not update the listing");
+    else toast.success(success);
+  }
 
   const mine = listings.filter((l) => l.creatorId === user?.id);
   const incoming = connections.filter((c) => c.creatorId === user?.id && c.status === "pending");
@@ -170,7 +192,7 @@ function View() {
           ) : (
             <ul className="grid gap-4 sm:grid-cols-2 xl:grid-cols-3">
               {active.map((l) => {
-                const cover = l.images?.[0] ?? FALLBACK_IMG;
+                const cover = l.images?.[0];
                 const available = isRoommateListingAvailableForConnection(l, connections);
                 const pending = hasActiveRoommateReservation(l.id, connections);
                 return (
@@ -181,9 +203,8 @@ function View() {
                       className="group flex h-full flex-col overflow-hidden rounded-2xl bg-card shadow-[var(--shadow-border)] transition-shadow hover:shadow-md"
                     >
                       <div className="relative aspect-[16/10] overflow-hidden bg-secondary">
-                        <img
+                        <Photo
                           src={cover}
-                          alt=""
                           className="size-full object-cover transition-transform duration-300 group-hover:scale-[1.02]"
                         />
                         <span className="absolute left-3 top-3 rounded-full bg-background/90 px-2.5 py-1 text-[11px] font-medium backdrop-blur">
@@ -272,11 +293,7 @@ function View() {
               return (
                 <Card key={l.id} className="overflow-hidden p-0">
                   <div className="flex gap-3 p-3">
-                    <img
-                      src={l.images?.[0] ?? FALLBACK_IMG}
-                      alt=""
-                      className="size-20 shrink-0 rounded-xl object-cover"
-                    />
+                    <Photo src={l.images?.[0]} className="size-20 shrink-0 rounded-xl object-cover" />
                     <div className="min-w-0 flex-1">
                       <p className="truncate font-medium">{l.title}</p>
                       <p className="text-sm text-muted-foreground">
@@ -295,17 +312,32 @@ function View() {
                       </Link>
                     </Button>
                     {l.status === "active" ? (
-                      <Button size="sm" variant="outline" onClick={() => setStatus(l.id, "paused")}>
+                      <Button
+                        size="sm"
+                        variant="outline"
+                        disabled={busyId === l.id}
+                        onClick={() => void changeStatus(l.id, "paused", "Listing paused")}
+                      >
                         Pause
                       </Button>
                     ) : null}
                     {l.status === "paused" ? (
-                      <Button size="sm" variant="outline" onClick={() => setStatus(l.id, "active")}>
+                      <Button
+                        size="sm"
+                        variant="outline"
+                        disabled={busyId === l.id}
+                        onClick={() => void changeStatus(l.id, "active", "Listing resumed")}
+                      >
                         Resume
                       </Button>
                     ) : null}
                     {l.status !== "closed" ? (
-                      <Button size="sm" variant="ghost" onClick={() => setStatus(l.id, "closed")}>
+                      <Button
+                        size="sm"
+                        variant="ghost"
+                        disabled={busyId === l.id}
+                        onClick={() => void changeStatus(l.id, "closed", "Listing closed")}
+                      >
                         Close
                       </Button>
                     ) : null}

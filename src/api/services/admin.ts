@@ -2,8 +2,8 @@
  * Admin service — the ONLY module that talks to `/api/v1/admin/*`.
  *
  * Contract: `src/api/contracts.ts` (admin.users.list / suspend / unsuspend /
- * verification.set / inspector.activate are `agreed`; reports.resolve,
- * reviews.hide, auditLogs, payouts.advance are NOT — see notes there).
+ * verification.set / inspector.activate / auditLogs are `agreed`;
+ * reports.resolve, reviews.hide, payouts.advance are NOT — see notes there).
  *
  * Every response is the backend's `UserPublic`, mapped through the shared
  * `toFanectoUser` so admin views see exactly what the server stores.
@@ -11,7 +11,7 @@
 
 import { api } from "../client.ts";
 import { toFanectoUser, type UserPublicDto } from "./auth.ts";
-import type { User, VerificationStatus } from "@/lib/fanecto/types";
+import type { AuditLog, User, VerificationStatus } from "@/lib/fanecto/types";
 
 export type { UserPublicDto };
 
@@ -53,4 +53,37 @@ export function activateInspector(userId: string): Promise<User> {
   return api
     .post<UserPublicDto>(`/api/v1/admin/inspectors/${encodeURIComponent(userId)}/activate`)
     .then(toFanectoUser);
+}
+
+/** GET /api/v1/admin/audit-logs item. `target` is the affected user id today. */
+export interface AuditLogDto {
+  id: string;
+  actor_id: string | null;
+  action: string;
+  target: string;
+  reason: string | null;
+  created_at: string;
+}
+
+/** Backend audit row → frontend `AuditLog`. */
+export function toAuditLog(dto: AuditLogDto): AuditLog {
+  const reason = typeof dto.reason === "string" ? dto.reason.trim() : "";
+  return {
+    id: dto.id,
+    actorId: dto.actor_id ?? "",
+    action: dto.action,
+    target: dto.target?.trim() || "—",
+    ...(reason ? { reason } : {}),
+    createdAt: dto.created_at,
+  };
+}
+
+/** GET /api/v1/admin/audit-logs — newest server-written events (admin only). */
+export function listAuditLogs(limit = 100): Promise<AuditLog[]> {
+  return api.get<AuditLogDto[]>("/api/v1/admin/audit-logs", { query: { limit } }).then((rows) => {
+    if (!Array.isArray(rows)) {
+      throw new Error("Audit log response was not a list.");
+    }
+    return rows.map((row) => toAuditLog(row));
+  });
 }

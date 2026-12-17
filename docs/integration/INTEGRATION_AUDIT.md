@@ -1,5 +1,18 @@
 # Fanecto — Integration Audit
 
+## Gap-fill (2026-12-17)
+
+The frontend now uses these backend additions. The tables below are the 2026-12-03 baseline and are not rewritten line by line.
+
+- `UserPublic` and `PATCH /api/v1/auth/me` include `bio`, `school`, `campus`, `area`, `city`, `inspector_fee_min`, `inspector_fee_max` (null clears), `created_at`, `identity_document_label`, and `identity_document_on_file`. Login email stays read-only.
+- `POST /api/v1/auth/me/identity-verification` sends `document_label` and `document_object_key` after an `id_document` upload.
+- `POST /api/v1/auth/password/change` with `{current_password, new_password}`.
+- `POST /api/v1/messages/conversations/{id}/read`. Conversation list rows include the caller's `unread_count` and `last_read_at`.
+- Roommate create and `PATCH /api/v1/roommates/listings/{id}` include `school`, `campus`, `preferred_area`, `housing_type`, `gender`, `age`, `occupation`, `level`, and `images` (public `roommate_photo` URLs, max 8). Status is `active`, `paused`, or `closed`. `creator_avatar_url` is shown on the card.
+- `GET /api/v1/admin/audit-logs?limit=100` returns `{id, actor_id, action, target, reason, created_at}`.
+- `GET /api/v1/roommates/listings` is public and active-only. `?mine=true` returns the caller's listings in every status for Pause / Resume / Close.
+- Saved homes load from `GET /api/v1/properties/saved` when `/saved` opens. Support tickets are described as reaching the Fanecto support team.
+
 **Date:** 2026-12-03
 **Method:** Full independent inspection of both repositories (every route file, endpoint file, model, service, store slice, and integration doc), plus a live probe of the running backend (`/health`, `/ready`, `/docs`, OpenAPI schema) and its test suite.
 

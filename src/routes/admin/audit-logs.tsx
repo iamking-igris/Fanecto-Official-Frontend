@@ -1,9 +1,13 @@
 import { createFileRoute } from "@tanstack/react-router";
-import { EmptyState } from "@/components/fanecto/empty-state";
+import { useEffect, useState } from "react";
+import { listAuditLogs } from "@/api/services/admin";
+import { isApiError } from "@/api/errors";
+import { EmptyState, ErrorState } from "@/components/fanecto/empty-state";
 import { PageHeader } from "@/components/fanecto/page-header";
 import { RoleGate } from "@/components/layout/role-gate";
 import { formatDateTime } from "@/lib/fanecto/format";
 import { useFanecto } from "@/lib/fanecto/store";
+import type { AuditLog } from "@/lib/fanecto/types";
 
 export const Route = createFileRoute("/admin/audit-logs")({
   component: () => (
@@ -14,24 +18,53 @@ export const Route = createFileRoute("/admin/audit-logs")({
 });
 
 function View() {
-  const logs = useFanecto((s) => s.auditLogs);
   const users = useFanecto((s) => s.users);
+  const [logs, setLogs] = useState<AuditLog[] | null>(null);
+  const [error, setError] = useState<string | null>(null);
+  const [loading, setLoading] = useState(true);
+
+  useEffect(() => {
+    let cancelled = false;
+    setLoading(true);
+    setError(null);
+    listAuditLogs(100)
+      .then((rows) => {
+        if (!cancelled) setLogs(rows);
+      })
+      .catch((err: unknown) => {
+        if (cancelled) return;
+        setLogs(null);
+        setError(isApiError(err) ? err.message : "Could not load audit logs.");
+      })
+      .finally(() => {
+        if (!cancelled) setLoading(false);
+      });
+    return () => {
+      cancelled = true;
+    };
+  }, []);
+
   return (
     <div className="space-y-6">
       <PageHeader
         invert
         kicker="Trace"
         title="Audit logs"
-        description="Every verification, suspension and settlement is recorded with a reason."
+        description="Verification, suspension and settlement actions recorded by the server."
       />
-      {logs.length === 0 ? (
-        <EmptyState title="No audit events yet." body="Actions from this console will appear here." />
+      {loading ? (
+        <p className="text-sm text-ops-foreground/70">Loading audit logs…</p>
+      ) : error ? (
+        <ErrorState body={error} />
+      ) : !logs?.length ? (
+        <EmptyState title="No audit events yet." body="Server-recorded admin actions will appear here." />
       ) : (
         <ul className="space-y-2">
           {logs.map((l) => (
             <li key={l.id} className="surface-ops p-4 text-sm">
               <p>
-                {formatDateTime(l.createdAt)} · {users.find((u) => u.id === l.actorId)?.displayName ?? l.actorId}
+                {l.createdAt ? formatDateTime(l.createdAt) : "Unknown time"} ·{" "}
+                {users.find((u) => u.id === l.actorId)?.displayName ?? (l.actorId || "Unknown")}
               </p>
               <p className="text-ops-foreground/70">
                 {l.action} → {l.target}

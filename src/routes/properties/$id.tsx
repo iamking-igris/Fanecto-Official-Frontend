@@ -23,6 +23,7 @@ import {
   bedsLabel,
   formatDate,
   formatNaira,
+  formatPlace,
   inspectionSplit,
   rentPeriodLabel,
   propertyTypeLabel,
@@ -395,7 +396,10 @@ function PropertyDetailPage() {
             </div>
             <h1 className="mt-3 font-display text-3xl font-medium tracking-tight sm:text-4xl">{property.title}</h1>
             <p className="mt-2 text-muted-foreground">
-              {property.area}, {property.city} · {propertyTypeLabel(property.type)} · {bedsLabel(property.bedrooms)} ·{" "}
+              {formatPlace(property.area, property.city)
+                ? `${formatPlace(property.area, property.city)} · `
+                : ""}
+              {propertyTypeLabel(property.type)} · {bedsLabel(property.bedrooms)} ·{" "}
               {property.bathrooms} bath
               {property.toilets > 0
                 ? ` · ${property.toilets} ${property.toilets === 1 ? "toilet" : "toilets"}`

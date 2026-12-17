@@ -8,6 +8,7 @@ import { shallow } from "zustand/shallow";
 // remain in the repo only as reusable test fixtures; nothing in `src/` may
 // import them into the store again.
 import { detectCircumvention, inspectionSplit, rentalFee } from "./format";
+import { isConversationUnread } from "./unread.ts";
 import { clearAccessToken } from "../../api/session.ts";
 import { isApiError } from "../../api/errors.ts";
 import * as svcProperties from "../../api/services/properties.ts";
@@ -196,9 +197,6 @@ function pickLocalFlags(u: User): Partial<User> {
       onboardingCardDismissed: u.onboardingCardDismissed,
     }),
     ...(u.identitySubmittedAt !== undefined && { identitySubmittedAt: u.identitySubmittedAt }),
-    ...(u.identityDocumentLabel !== undefined && {
-      identityDocumentLabel: u.identityDocumentLabel,
-    }),
     ...(u.identityReviewNote !== undefined && { identityReviewNote: u.identityReviewNote }),
     ...(u.availability !== undefined && { availability: u.availability }),
     ...(u.notificationPreferences !== undefined && {
@@ -268,7 +266,10 @@ interface FanectoActions {
   loadPayments: (opts?: { force?: boolean }) => Promise<void>;
   loadTickets: (opts?: { force?: boolean }) => Promise<void>;
   loadUsers: (opts?: { force?: boolean }) => Promise<void>;
-  submitIdentityVerification: (documentLabel: string) => Promise<{ ok: boolean; error?: string }>;
+  submitIdentityVerification: (input: {
+    documentLabel: string;
+    file: File;
+  }) => Promise<{ ok: boolean; error?: string }>;
   markWelcomeSeen: () => void;
   markTourCompleted: () => void;
   dismissOnboardingCard: () => void;
@@ -330,6 +331,7 @@ interface FanectoActions {
   payRent: (propertyId: string) => Promise<{ ok: boolean; error?: string; paymentId?: string }>;
   createRoommateListing: (
     listing: Omit<RoommateListing, "id" | "createdAt" | "status" | "creatorId">,
+    options?: { photos?: File[] },
   ) => Promise<{ ok: boolean; id?: string; error?: string; unsupported?: string[] }>;
   payRoommateConnection: (listingId: string) => Promise<{ ok: boolean; error?: string }>;
   updateRoommateListing: (id: string, patch: Partial<RoommateListing>) => Promise<{ ok: boolean; error?: string }>;
@@ -623,7 +625,13 @@ export const useFanecto = createWithEqualityFn<FanectoState & FanectoActions>()(
         }),
       loadRoommates: (opts) =>
         runLoader(set, get, "roommates", opts, async () => {
-          const rows = (await svcRoommates.listListings()).map(svcRoommates.toRoommateListing);
+          // Public list is active-only. The signed-in caller also needs
+          // ?mine=true so paused and closed posts show under My posts.
+          const publicRows = (await svcRoommates.listListings()).map(svcRoommates.toRoommateListing);
+          const mineRows = get().sessionUserId
+            ? (await svcRoommates.listMyListings()).map(svcRoommates.toRoommateListing)
+            : [];
+          const rows = mergeServerRows(publicRows, mineRows);
           set((s) => ({ roommateListings: mergeServerRows(s.roommateListings, rows) }));
         }),
       loadConnections: (opts) =>
@@ -673,13 +681,19 @@ export const useFanecto = createWithEqualityFn<FanectoState & FanectoActions>()(
       // Real identity submission: POST /auth/me/identity-verification sets the
       // server's verification_status to "pending" and returns the new user.
       // The local `verifications` row is a UI projection of that server state.
-      submitIdentityVerification: async (documentLabel) => {
+      submitIdentityVerification: async ({ documentLabel, file }) => {
         const user = get().currentUser();
         if (!user) return { ok: false, error: "Not signed in." };
         const label = documentLabel.trim();
-        if (!label) return { ok: false, error: "Select or name a document first." };
+        if (!label) return { ok: false, error: "Select a document type first." };
+        if (!file) return { ok: false, error: "Choose a document to upload." };
+        if (file.size > 8_000_000) return { ok: false, error: "That document is larger than 8 MB." };
         try {
-          const updated = await svcAuth.submitIdentityVerification(label);
+          const uploaded = await svcUploads.uploadFile(file, "id_document", { maxBytes: 8_000_000 });
+          const updated = await svcAuth.submitIdentityVerification({
+            documentLabel: label,
+            documentObjectKey: uploaded.object_key,
+          });
           set((st) => ({
             users: st.users.map((u) =>
               u.id === user.id
@@ -687,7 +701,8 @@ export const useFanecto = createWithEqualityFn<FanectoState & FanectoActions>()(
                     ...updated,
                     ...pickLocalFlags(u),
                     identitySubmittedAt: now(),
-                    identityDocumentLabel: label,
+                    identityDocumentLabel: updated.identityDocumentLabel || label,
+                    identityDocumentOnFile: updated.identityDocumentOnFile ?? true,
                   }
                 : u,
             ),
@@ -750,10 +765,29 @@ export const useFanecto = createWithEqualityFn<FanectoState & FanectoActions>()(
         const id = get().sessionUserId;
         if (!id) return { ok: false, error: "Not signed in." };
 
-        // Backend `ProfileUpdate` accepts only these keys; every other field in
-        // the patch has no server column and is applied locally ONLY — it is
-        // reported back so the caller can say so instead of claiming a save.
-        const SERVER_FIELDS = ["firstName", "lastName", "phone", "displayName"] as const;
+        // ProfileUpdate fields go to PATCH /auth/me. Tour flags and notification
+        // prefs have no server column — they stay on this device and are not
+        // reported as unsupported. Anything else still is.
+        const SERVER_FIELDS = [
+          "firstName",
+          "lastName",
+          "phone",
+          "displayName",
+          "bio",
+          "school",
+          "campus",
+          "area",
+          "city",
+          "feeRangeMin",
+          "feeRangeMax",
+        ] as const;
+        const LOCAL_ONLY = new Set<string>([
+          "notificationPreferences",
+          "onboardingGuideDismissed",
+          "welcomeSeen",
+          "tourCompleted",
+          "onboardingCardDismissed",
+        ]);
         const serverPatch: Partial<User> = {};
         const localPatch: Partial<User> = {};
         const unsupported: string[] = [];
@@ -762,9 +796,17 @@ export const useFanecto = createWithEqualityFn<FanectoState & FanectoActions>()(
             (serverPatch as Record<string, unknown>)[key] = value;
           } else {
             (localPatch as Record<string, unknown>)[key] = value;
-            unsupported.push(key);
+            if (!LOCAL_ONLY.has(key)) unsupported.push(key);
           }
         }
+
+        const nullableText = (value: unknown): string | null => {
+          if (typeof value !== "string") return null;
+          const trimmed = value.trim();
+          return trimmed ? trimmed : null;
+        };
+        const nullableFee = (value: unknown): number | null =>
+          typeof value === "number" && Number.isFinite(value) ? Math.round(value) : null;
 
         let serverUser: User | null = null;
         if (Object.keys(serverPatch).length > 0) {
@@ -774,6 +816,13 @@ export const useFanecto = createWithEqualityFn<FanectoState & FanectoActions>()(
               ...(serverPatch.lastName !== undefined && { lastName: serverPatch.lastName }),
               ...(serverPatch.phone !== undefined && { phone: serverPatch.phone }),
               ...(serverPatch.displayName !== undefined && { displayName: serverPatch.displayName }),
+              ...("bio" in serverPatch && { bio: nullableText(serverPatch.bio) }),
+              ...("school" in serverPatch && { school: nullableText(serverPatch.school) }),
+              ...("campus" in serverPatch && { campus: nullableText(serverPatch.campus) }),
+              ...("area" in serverPatch && { area: nullableText(serverPatch.area) }),
+              ...("city" in serverPatch && { city: nullableText(serverPatch.city) }),
+              ...("feeRangeMin" in serverPatch && { feeRangeMin: nullableFee(serverPatch.feeRangeMin) }),
+              ...("feeRangeMax" in serverPatch && { feeRangeMax: nullableFee(serverPatch.feeRangeMax) }),
             });
           } catch (err) {
             return { ok: false, error: apiErrorText(err, "Could not save your profile.") };
@@ -1260,33 +1309,22 @@ export const useFanecto = createWithEqualityFn<FanectoState & FanectoActions>()(
         const s = get();
         const user = s.currentUser();
         if (!user) return;
+        const stamped = now();
         set({
           conversations: s.conversations.map((c) =>
-            c.id === conversationId
-              ? {
-                  ...c,
-                  lastReadAt: { ...(c.lastReadAt ?? {}), [user.id]: now() },
-                }
-              : c,
+            c.id === conversationId ? { ...c, lastReadAt: stamped, unreadCount: 0 } : c,
           ),
         });
+        // Optimistic. A failed stamp must not undo the local clear or toast.
+        void svcMessaging.markConversationRead(conversationId).catch(() => undefined);
       },
       unreadConversationCount: () => {
         const s = get();
         const user = s.currentUser();
         if (!user) return 0;
-        return s.conversations.filter((c) => {
-          if (!c.participantIds.includes(user.id)) return false;
-          const lastRead = c.lastReadAt?.[user.id];
-          const msgs = s.messages.filter((m) => m.conversationId === c.id);
-          if (!msgs.length) return false;
-          const latestOther = msgs
-            .filter((m) => m.senderId !== user.id)
-            .sort((a, b) => b.createdAt.localeCompare(a.createdAt))[0];
-          if (!latestOther) return false;
-          if (!lastRead) return true;
-          return latestOther.createdAt > lastRead;
-        }).length;
+        return s.conversations.filter(
+          (c) => c.participantIds.includes(user.id) && isConversationUnread(c, user.id, s.messages),
+        ).length;
       },
       startRentalConversation: async (propertyId) => {
         const user = get().currentUser();
@@ -1988,38 +2026,45 @@ export const useFanecto = createWithEqualityFn<FanectoState & FanectoActions>()(
             "Rent is paid from a payment request under Payments — direct rent capture is not supported by the backend yet.",
         };
       },
-      createRoommateListing: async (listing) => {
+      createRoommateListing: async (listing, options) => {
         const user = get().currentUser();
         if (!user) return { ok: false, error: "Not signed in." };
         if (!listing.title.trim() || !listing.location.trim()) {
           return { ok: false, error: "Title and location are required." };
         }
+        if (
+          listing.age != null &&
+          (!Number.isInteger(listing.age) || listing.age < 16 || listing.age > 100)
+        ) {
+          return { ok: false, error: "Age must be a whole number from 16 to 100." };
+        }
         try {
-          // Backend columns only: title, location, contribution, wanted count,
-          // description, amenities (JSON), gender preference, move-in date.
-          // Everything else in the payload has no server column and is
-          // reported as unsupported rather than persisted locally.
-          const dto = await svcRoommates.createListing({
-            title: listing.title.trim(),
-            location: listing.location.trim(),
-            contribution_ngn: Math.max(0, Math.round(listing.budget)),
-            roommates_wanted: Math.max(1, listing.roommatesWanted || 1),
-            ...(listing.bio ? { description: listing.bio } : {}),
-            ...(listing.amenities?.length
-              ? { amenities_json: JSON.stringify(listing.amenities) }
-              : {}),
-            ...(listing.lookingFor && listing.lookingFor !== "any"
-              ? { gender_preference: listing.lookingFor }
-              : {}),
-            ...(listing.moveIn ? { move_in_date: listing.moveIn } : {}),
-          });
+          const photos = (options?.photos ?? []).slice(0, 8);
+          const uploaded: string[] = [];
+          for (const file of photos) {
+            if (!file.type.startsWith("image/")) {
+              return { ok: false, error: "Roommate photos must be images." };
+            }
+            if (file.size > 8_000_000) {
+              return { ok: false, error: `${file.name} is larger than 8 MB.` };
+            }
+            const result = await svcUploads.uploadFile(file, "roommate_photo", { maxBytes: 8_000_000 });
+            if (!result.public_url) {
+              return { ok: false, error: "A photo uploaded, but the server did not return a public URL." };
+            }
+            uploaded.push(result.public_url);
+          }
+          const alreadyPublic = (listing.images ?? [])
+            .filter((src) => /^https?:\/\//i.test(src))
+            .slice(0, 8);
+          const images = (uploaded.length ? uploaded : alreadyPublic).slice(0, 8);
+          const dto = await svcRoommates.createListing(
+            svcRoommates.listingCreateBody({ ...listing, images }),
+          );
           const row = svcRoommates.toRoommateListing(dto);
           set((st) => ({ roommateListings: mergeServerRows(st.roommateListings, [row]) }));
           void get().loadRoommates({ force: true });
-          const unsupported = (
-            ["school", "campus", "preferredArea", "housingType", "images", "age", "occupation", "level", "avatarUrl"] as const
-          ).filter((k) => (listing as Record<string, unknown>)[k] !== undefined && (listing as Record<string, unknown>)[k] !== "");
-          return { ok: true, id: row.id, unsupported: unsupported.length ? unsupported : undefined };
+          return { ok: true, id: row.id };
         } catch (err) {
           return { ok: false, error: apiErrorText(err, "Could not publish the listing.") };
         }
@@ -2053,15 +2098,30 @@ export const useFanecto = createWithEqualityFn<FanectoState & FanectoActions>()(
           return { ok: false, error: apiErrorText(err, "Could not connect to this listing.") };
         }
       },
-      // The backend has no roommate-listing update endpoint (roommates.update is
-      // not_agreed).
-      updateRoommateListing: async (_id, _patch) => {
-        return { ok: false, error: "Updating a roommate listing is not supported by the backend yet." };
+      updateRoommateListing: async (id, patch) => {
+        const user = get().currentUser();
+        if (!user) return { ok: false, error: "Not signed in." };
+        if (patch.status && patch.status !== "active" && patch.status !== "paused" && patch.status !== "closed") {
+          return { ok: false, error: "That status can't be saved." };
+        }
+        try {
+          const dto = await svcRoommates.updateListing(id, svcRoommates.toListingPatch(patch));
+          const row = svcRoommates.toRoommateListing(dto);
+          set((st) => ({
+            roommateListings: st.roommateListings.map((listing) =>
+              listing.id === id ? { ...listing, ...row } : listing,
+            ),
+          }));
+          return { ok: true };
+        } catch (err) {
+          return { ok: false, error: apiErrorText(err, "Could not update the listing.") };
+        }
       },
-      // The backend has no roommate-listing status endpoint (roommates.setStatus is
-      // not_agreed).
-      setRoommateListingStatus: async (_id, _status) => {
-        return { ok: false, error: "Changing a roommate listing status is not supported by the backend yet." };
+      setRoommateListingStatus: async (id, status) => {
+        if (status !== "active" && status !== "paused" && status !== "closed") {
+          return { ok: false, error: "That status can't be saved." };
+        }
+        return get().updateRoommateListing(id, { status });
       },
       acceptRoommateConnection: async (connectionId) => {
         try {

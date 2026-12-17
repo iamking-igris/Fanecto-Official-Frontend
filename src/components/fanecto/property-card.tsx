@@ -2,7 +2,7 @@ import { Link } from "@tanstack/react-router";
 import { Heart, MapPin } from "lucide-react";
 import { FanectoVerifiedBadge, InspectedBadge } from "@/components/fanecto/badges";
 import { Button } from "@/components/ui/button";
-import { bedsLabel, formatNaira, listingCoverUrl, propertyTypeLabel, rentPeriodLabel, unitsAvailabilityLabel } from "@/lib/fanecto/format";
+import { bedsLabel, formatNaira, formatPlace, listingCoverUrl, propertyTypeLabel, rentPeriodLabel, unitsAvailabilityLabel } from "@/lib/fanecto/format";
 import { useFanecto } from "@/lib/fanecto/store";
 import type { Property } from "@/lib/fanecto/types";
 import { cn } from "@/lib/utils";
@@ -89,7 +89,7 @@ export function PropertyCard({ property, featured }: { property: Property; featu
         <p className="flex items-center gap-1.5 text-sm text-muted-foreground">
           <MapPin className="size-3.5 shrink-0" />
           <span className="truncate">
-            {property.area}, {property.city}
+            {formatPlace(property.area, property.city) || "Not set"}
           </span>
         </p>
         <p className="text-xs text-muted-foreground">

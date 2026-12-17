@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState } from "react";
 import { MapPin } from "lucide-react";
+import { formatPlace } from "@/lib/fanecto/format";
 import {
   STREET_LEVEL_ZOOM,
   createGoogleMap,
@@ -93,7 +94,7 @@ export function PropertyMap({
 
   const canonical = formattedAddress?.trim() || "";
   const typed = address?.trim() || "";
-  const label = canonical || typed || [area, city].filter(Boolean).join(", ");
+  const label = canonical || typed || formatPlace(area, city) || "Not set";
   const showTyped = Boolean(typed && canonical && typed !== canonical);
   const useEmbed = !hasKey || failed;
 
