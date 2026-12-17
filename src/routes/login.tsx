@@ -196,14 +196,6 @@ function LoginPage() {
         <Link to="/register" className="font-medium text-primary">
           Create an account
         </Link>
-        {" · "}
-        <Link
-          to="/register"
-          search={{ role: "inspector" }}
-          className="font-medium text-primary"
-        >
-          Become an inspector
-        </Link>
       </p>
     </AuthLayout>
   );
