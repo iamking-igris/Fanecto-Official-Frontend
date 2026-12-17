@@ -288,10 +288,18 @@ export const ENDPOINTS: readonly ApiEndpoint[] = [
   { operation: "admin.inspector.activate", method: "POST", domain: "admin", status: "agreed", note: "POST /admin/inspectors/{id}/activate" },
 
   // --- Files (local storage until R2 credentials are configured) -----------
-  // All four map to one verified pipeline: POST /uploads/presign → PUT
-  // upload_url (raw bytes) → GET /files/{key}. Purposes: property_image,
-  // avatar, id_document, inspection_photo (all in ALLOWED_PURPOSES).
+  // One verified pipeline: POST /uploads/presign → PUT upload_url (raw bytes)
+  // → POST /uploads/complete for public property media → GET /files/{key}.
+  // Purposes: property_image, property_video, avatar, id_document,
+  // inspection_photo (all in ALLOWED_PURPOSES).
   { operation: "uploads.propertyImage", method: "POST", domain: "files", status: "agreed", note: "presign purpose=property_image (public), then POST /uploads/complete" },
+  {
+    operation: "uploads.propertyVideo",
+    method: "POST",
+    domain: "files",
+    status: "agreed",
+    note: "presign purpose=property_video (public, max 100 MiB, video/mp4|webm|quicktime), then POST /uploads/complete; store public_url as property.video_url",
+  },
   {
     operation: "uploads.complete",
     method: "POST",
