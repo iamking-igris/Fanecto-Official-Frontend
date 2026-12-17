@@ -14,6 +14,7 @@ import {
   type PropertyUpdateInput,
 } from "@/api/services/properties";
 import { ListingActions } from "@/components/fanecto/listing-actions";
+import { VideoUpload } from "@/components/fanecto/video-upload";
 import { LocationPicker } from "@/components/fanecto/location-picker";
 import { PageHeader } from "@/components/fanecto/page-header";
 import { ErrorState } from "@/components/fanecto/empty-state";
@@ -136,6 +137,7 @@ export function ListingEditor({ propertyId }: { propertyId: string }) {
   const [loadError, setLoadError] = useState<string | null>(null);
   const [locationError, setLocationError] = useState<string | null>(null);
   const [saving, setSaving] = useState(false);
+  const [videoBusy, setVideoBusy] = useState(false);
   const [imageBusy, setImageBusy] = useState<string | null>(null);
   const [deletePhotoId, setDeletePhotoId] = useState<string | null>(null);
 
@@ -180,6 +182,10 @@ export function ListingEditor({ propertyId }: { propertyId: string }) {
 
   async function save() {
     if (!property || !form) return;
+    if (videoBusy) {
+      toast.error("Wait for the video upload to finish.");
+      return;
+    }
     const title = form.title.trim();
     if (title.length < 3) {
       toast.error("Title needs at least 3 characters.");
@@ -221,8 +227,8 @@ export function ListingEditor({ propertyId }: { propertyId: string }) {
       return;
     }
     const videoUrl = form.videoUrl.trim();
-    if (videoUrl && !/^https?:\/\//i.test(videoUrl)) {
-      toast.error("Video URL needs to start with http:// or https://.");
+    if (videoUrl && !/^(https?:\/\/|\/)/i.test(videoUrl)) {
+      toast.error("That video link isn’t usable. Upload an MP4, WebM, or MOV instead.");
       return;
     }
     const pinReady = hasValidCoordinates(form.latitude, form.longitude);
@@ -408,6 +414,15 @@ export function ListingEditor({ propertyId }: { propertyId: string }) {
       ? totalUnitsPreview - availableUnitsPreview
       : null;
   const unitsValid = occupied !== null;
+  const savedVideo = (property.videoUrl ?? "").trim();
+  const pendingVideo = form.videoUrl.trim();
+  const videoNote = videoBusy
+    ? null
+    : pendingVideo === savedVideo
+      ? null
+      : pendingVideo
+        ? "New video ready. Save changes to put it on the listing."
+        : "This video will be removed when you save changes.";
   const typeOptions = PROPERTY_TYPES.some((item) => item.value === form.type)
     ? PROPERTY_TYPES
     : [...PROPERTY_TYPES, { value: form.type as PropertyType, label: form.type }];
@@ -643,16 +658,14 @@ export function ListingEditor({ propertyId }: { propertyId: string }) {
             />
           </div>
           <div className="sm:col-span-2">
-            <Label htmlFor="listing-video">Video URL</Label>
-            <Input
+            <VideoUpload
               id="listing-video"
-              className="mt-1.5"
-              type="url"
-              inputMode="url"
               value={form.videoUrl}
-              onChange={(event) => setForm({ ...form, videoUrl: event.target.value })}
-              placeholder="https:// — optional tour video"
+              disabled={saving || imageBusy !== null}
+              onBusyChange={setVideoBusy}
+              onChange={(url) => setForm((current) => (current ? { ...current, videoUrl: url } : current))}
             />
+            {videoNote ? <p className="mt-2 text-xs text-muted-foreground">{videoNote}</p> : null}
           </div>
           <div className="sm:col-span-2">
             <Label htmlFor="listing-description">Description</Label>
@@ -756,7 +769,7 @@ export function ListingEditor({ propertyId }: { propertyId: string }) {
           </div>
         </fieldset>
 
-        <Button type="submit" className="h-11" disabled={saving || imageBusy !== null}>
+        <Button type="submit" className="h-11" disabled={saving || imageBusy !== null || videoBusy}>
           {saving ? "Saving…" : "Save changes"}
         </Button>
       </form>
@@ -776,7 +789,7 @@ export function ListingEditor({ propertyId }: { propertyId: string }) {
               accept="image/jpeg,image/png,image/webp"
               multiple
               className="sr-only"
-              disabled={imageBusy !== null}
+              disabled={imageBusy !== null || videoBusy}
               onChange={(event) => {
                 const files = event.target.files ? Array.from(event.target.files) : [];
                 event.target.value = "";

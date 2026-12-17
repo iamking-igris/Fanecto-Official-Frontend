@@ -3,6 +3,7 @@ import { useEffect, useState } from "react";
 import { toast } from "sonner";
 import { LocationPicker } from "@/components/fanecto/location-picker";
 import { PageHeader } from "@/components/fanecto/page-header";
+import { PropertyTourVideo, VideoUpload } from "@/components/fanecto/video-upload";
 import { Button } from "@/components/ui/button";
 import { Checkbox } from "@/components/ui/checkbox";
 import { Input } from "@/components/ui/input";
@@ -60,6 +61,7 @@ export function ListingWizard({ mode }: { mode: "landlord" | "agent" }) {
   const [uploading, setUploading] = useState(false);
   const [uploadError, setUploadError] = useState<string | null>(null);
   const [videoUrl, setVideoUrl] = useState("");
+  const [videoBusy, setVideoBusy] = useState(false);
 
   const addressText = addressHint.trim();
   const pinReady = hasValidCoordinates(latitude, longitude);
@@ -110,13 +112,13 @@ export function ListingWizard({ mode }: { mode: "landlord" | "agent" }) {
     description: description || "Details to be confirmed at inspection.",
     amenities,
     images: images.map((img) => img.url),
-    videoUrl: videoUrl || undefined,
+    videoUrl: videoUrl.trim() || undefined,
     furnished: "unfurnished" as const,
     // Photos are linked to the listing after publish by object_key.
     imageKeys: images.map((img) => img.key),
   };
 
-  const canContinueFromPhotos = images.length >= 4 && !uploading;
+  const canContinueFromPhotos = images.length >= 4 && !uploading && !videoBusy;
 
   async function addFiles(fileList: FileList | null) {
     if (!fileList || fileList.length === 0) return;
@@ -170,6 +172,10 @@ export function ListingWizard({ mode }: { mode: "landlord" | "agent" }) {
   }
 
   function handleContinue() {
+    if (videoBusy) {
+      toast.error("Wait for the video upload to finish.");
+      return;
+    }
     if (step === 1) {
       const message = locationValidationMessage({
         addressText,
@@ -338,7 +344,7 @@ export function ListingWizard({ mode }: { mode: "landlord" | "agent" }) {
               <Label>Photos (minimum 4)</Label>
               <p className="mt-1 text-xs text-muted-foreground">
                 At least 4 clear photos of the actual unit. Photos upload to Fanecto and are attached
-                to the listing when you publish. Maximum 1 short video optional.
+                to the listing when you publish. One short walkthrough video is optional.
               </p>
               <div className="mt-3 grid grid-cols-2 gap-2 sm:grid-cols-3">
                 {images.map((img, i) => (
@@ -370,7 +376,7 @@ export function ListingWizard({ mode }: { mode: "landlord" | "agent" }) {
                   type="file"
                   accept="image/*"
                   multiple
-                  disabled={uploading}
+                  disabled={uploading || videoBusy}
                   onChange={(e) => {
                     void addFiles(e.target.files);
                     e.target.value = "";
@@ -382,13 +388,12 @@ export function ListingWizard({ mode }: { mode: "landlord" | "agent" }) {
                 <p className="text-sm text-destructive">Add at least {4 - images.length} more photo(s).</p>
               ) : null}
             </div>
-            <div>
-              <Label>Video URL (optional, max 1)</Label>
-              <Input className="mt-1.5" value={videoUrl} onChange={(e) => setVideoUrl(e.target.value)} placeholder="Optional short tour video URL" />
-              <p className="mt-1 text-xs text-muted-foreground">
-                Optional. A short tour link is saved with the listing.
-              </p>
-            </div>
+            <VideoUpload
+              value={videoUrl}
+              onChange={setVideoUrl}
+              disabled={uploading}
+              onBusyChange={setVideoBusy}
+            />
           </div>
         )}
 
@@ -403,7 +408,8 @@ export function ListingWizard({ mode }: { mode: "landlord" | "agent" }) {
                 : "Location incomplete: enter the full address and confirm the map pin before publishing."}
             </p>
             <p>Units: {available} available of {total} total ({occupied} occupied)</p>
-            <p>{images.length} photos{videoUrl ? " · 1 video" : ""}</p>
+            <p>{images.length} photos{videoUrl.trim() ? " · 1 video" : ""}</p>
+            {videoUrl.trim() ? <PropertyTourVideo url={videoUrl} /> : null}
             <p className="text-muted-foreground">
               Publishing does not mean Fanecto verified legal ownership. Inspection is a separate flow. Fanecto&apos;s 5% platform fee appears only at rental checkout.
             </p>
@@ -422,8 +428,12 @@ export function ListingWizard({ mode }: { mode: "landlord" | "agent" }) {
         ) : (
           <Button
             type="button"
-            disabled={uploading}
+            disabled={uploading || videoBusy}
             onClick={async () => {
+              if (videoBusy) {
+                toast.error("Wait for the video upload to finish.");
+                return;
+              }
               if (uploading) {
                 toast.error("Wait for the photo uploads to finish.");
                 return;
@@ -459,7 +469,7 @@ export function ListingWizard({ mode }: { mode: "landlord" | "agent" }) {
             Publish
           </Button>
         )}
-        <Button type="button" variant="ghost" onClick={() => { saveListingDraft(payload); toast.message("Draft saved on this device."); }}>
+        <Button type="button" variant="ghost" disabled={videoBusy} onClick={() => { saveListingDraft(payload); toast.message("Draft saved on this device."); }}>
           Save draft
         </Button>
       </div>

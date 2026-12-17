@@ -7,6 +7,7 @@ import { toast } from "sonner";
 import { isApiError } from "@/api/errors";
 import { getProperty, toProperty } from "@/api/services/properties";
 import { ErrorState } from "@/components/fanecto/empty-state";
+import { PropertyTourVideo } from "@/components/fanecto/video-upload";
 import { FanectoVerifiedBadge, IdentityVerifiedBadge, InspectedBadge } from "@/components/fanecto/badges";
 import { CheckoutPanel } from "@/components/fanecto/checkout-panel";
 import { PropertyMap } from "@/components/fanecto/property-map";
@@ -406,16 +407,6 @@ function PropertyDetailPage() {
                   : ""}
             </p>
             {unitsLabel ? <p className="mt-1 text-sm text-muted-foreground">{unitsLabel}</p> : null}
-            {property.videoUrl ? (
-              <a
-                href={property.videoUrl}
-                target="_blank"
-                rel="noreferrer"
-                className="mt-2 inline-block text-sm font-medium text-primary underline-offset-4 hover:underline"
-              >
-                Watch tour video
-              </a>
-            ) : null}
             <p className="mt-4 text-3xl font-semibold tabular-nums">
               {formatNaira(property.annualRent)}
               <span className="ml-2 text-sm font-normal text-muted-foreground">
@@ -425,6 +416,7 @@ function PropertyDetailPage() {
             {property.serviceCharge ? (
               <p className="text-sm text-muted-foreground">Service charge {formatNaira(property.serviceCharge)} / year</p>
             ) : null}
+            {property.videoUrl ? <PropertyTourVideo url={property.videoUrl} className="mt-6" /> : null}
 
             <div className="mt-8 space-y-3 text-[15px] leading-relaxed text-foreground/90">
               {property.description.split("\n").map((p) => (
