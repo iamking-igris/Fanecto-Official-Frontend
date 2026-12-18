@@ -270,6 +270,7 @@ export function Inbox({ initialId }: { initialId?: string }) {
         return (
           c.title.toLowerCase().includes(q) ||
           (other?.displayName.toLowerCase().includes(q) ?? false) ||
+          Object.values(c.participantNames ?? {}).some(name => name.toLowerCase().includes(q)) ||
           c.id.toLowerCase().includes(q)
         );
       });
@@ -636,7 +637,7 @@ export function Inbox({ initialId }: { initialId?: string }) {
                               unread ? "font-semibold" : "font-medium",
                             )}
                           >
-                            {o?.displayName ?? "User"}
+                            {o?.displayName ?? c.participantNames?.[c.participantIds.find(id => id !== user.id) ?? ""] ?? "Chat participant"}
                           </span>
                           <span className="shrink-0 text-[10px] text-muted-foreground">
                             {relativeTime(c.updatedAt)}
@@ -652,7 +653,7 @@ export function Inbox({ initialId }: { initialId?: string }) {
                           )}
                         >
                           {last
-                            ? `${last.senderId === user.id ? "You: " : ""}${last.body}`
+                            ? `${last.senderId === user.id ? "You: " : ""}${last.body || (last.attachments?.[0]?.kind === "audio" ? "Voice note" : "Attachment")}`
                             : c.title}
                         </p>
                       </div>
@@ -700,7 +701,7 @@ export function Inbox({ initialId }: { initialId?: string }) {
                   className="size-9 shrink-0 rounded-full object-cover"
                 />
                 <div className="min-w-0">
-                  <p className="truncate text-sm font-semibold">{other?.displayName ?? "Conversation"}</p>
+                  <p className="truncate text-sm font-semibold">{other?.displayName ?? conv.participantNames?.[conv.participantIds.find(id => id !== user.id) ?? ""] ?? "Chat participant"}</p>
                   <p className="truncate text-[11px] text-muted-foreground">
                     {contextLabel(conv.context)}
                     {other?.role ? ` · ${other.role}` : ""}
