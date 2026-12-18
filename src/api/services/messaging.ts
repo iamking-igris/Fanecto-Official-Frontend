@@ -32,6 +32,7 @@ export interface ConversationDto {
   /** Caller's last-read timestamp. Null when they have never opened the thread. */
   last_read_at?: string | null;
   peer_reads?: Record<string, string | null>;
+  participant_names?: Record<string, string>;
 }
 
 export interface ConversationReadDto {
@@ -86,6 +87,7 @@ export function toConversation(dto: ConversationDto): Conversation {
     updatedAt: dto.updated_at ?? dto.created_at,
     lastReadAt: typeof dto.last_read_at === "string" && dto.last_read_at ? dto.last_read_at : null,
     peerReads: dto.peer_reads ?? {},
+    participantNames: dto.participant_names ?? {},
     unreadCount: typeof unread === "number" && Number.isFinite(unread) ? Math.max(0, Math.trunc(unread)) : 0,
   };
 }
