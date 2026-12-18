@@ -1,3 +1,4 @@
+import { submitFeedback } from "../../api/services/profiles.ts";
 import { createWithEqualityFn } from "zustand/traditional";
 import { persist } from "zustand/middleware";
 import { shallow } from "zustand/shallow";
@@ -1547,26 +1548,8 @@ export const useFanecto = createWithEqualityFn<FanectoState & FanectoActions>()(
           } catch {
             /* fall through to the local projection below */
           }
-          // Review prompt is a client-only concept (no backend endpoint);
-          // it is created locally so the seeker is asked after a real submit.
-          const existingPrompt = get().reviewPrompts?.find?.(
-            (rp: { interactionId?: string }) => rp.interactionId === inspectionId,
-          );
+          // Review eligibility belongs to the paying student, not this inspector's browser.
           set((st) => {
-            const prompts = Array.isArray(st.reviewPrompts) ? st.reviewPrompts : [];
-            const nextPrompts =
-              existingPrompt || prompts.some((p) => p.interactionId === inspectionId)
-                ? prompts
-                : [
-                    {
-                      id: nid("rp"),
-                      interactionId: inspectionId,
-                      targetUserId: ins.inspectorId,
-                      seekerId: ins.seekerId,
-                      createdAt: now(),
-                    },
-                    ...prompts,
-                  ];
             return {
               inspections: st.inspections.map((i) =>
                 i.id === inspectionId
@@ -1588,7 +1571,6 @@ export const useFanecto = createWithEqualityFn<FanectoState & FanectoActions>()(
                   ? { ...p, status: "settlement_pending" as const }
                   : p,
               ),
-              ...(prompts !== nextPrompts ? { reviewPrompts: nextPrompts } : {}),
             } as Partial<typeof st>;
           });
           void get().loadPayments({ force: true });
@@ -1614,18 +1596,23 @@ export const useFanecto = createWithEqualityFn<FanectoState & FanectoActions>()(
           error: "Advancing a payout is not supported by the backend yet.",
         };
       },
-      // No backend endpoint records an inspection rating yet.
-      rateInspection: async (_inspectionId, _rating, _comment) => {
-        return {
-          ok: false,
-          error: "Rating an inspection is not supported by the backend yet.",
-        };
+      rateInspection: async (id, rating, comment) => {
+        const job = get().inspections.find(i=>i.id===id);
+        if(!job) return {ok:false,error:"Inspection unavailable"};
+        try {
+          await submitFeedback(job.inspectorId,id,rating,comment ?? "");
+          set(s=>({inspections:s.inspections.map(i=>i.id===id?{...i,clientRating:rating,ratingSubmitted:true}:i)}));
+          return {ok:true};
+        } catch (err) {return {ok:false,error:apiErrorText(err)};}
       },
-      submitReview: async (_promptId, _rating, _text) => {
-        return {
-          ok: false,
-          error: "Submitting a review is not supported by the backend yet.",
-        };
+      submitReview: async (promptId, rating, text) => {
+        const prompt = get().reviewPrompts.find(p=>p.id===promptId);
+        if(!prompt) return {ok:false,error:"Review request unavailable"};
+        try {
+          await submitFeedback(prompt.targetUserId,prompt.interactionId,rating,text);
+          get().dismissPrompt(promptId);
+          return {ok:true};
+        } catch (err) {return {ok:false,error:apiErrorText(err)};}
       },
       dismissPrompt: (promptId) =>
         set((s) => ({ dismissedPrompts: [...s.dismissedPrompts, promptId] })),

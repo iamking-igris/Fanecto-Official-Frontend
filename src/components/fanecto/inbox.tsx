@@ -1,3 +1,5 @@
+import { SwipeMessage } from "./swipe-message";
+import { Loading } from "./loading";
 import { Link, useNavigate, useRouterState } from "@tanstack/react-router";
 import { toast } from "sonner";
 import {
@@ -106,6 +108,11 @@ export function Inbox({ initialId }: { initialId?: string }) {
   const roommateListings = useFanecto((s) => s.roommateListings);
   const roommateConnections = useFanecto((s) => s.roommateConnections);
   const sendMessage = useFanecto((s) => s.sendMessage);
+  const [inboxReady,setInboxReady] = useState(false);
+  const [historyId, setHistoryId] = useState<string>();
+  const [animatedThread, setAnimatedThread] = useState<string>();
+  // Only rows mounted after the initial history render should enter with motion.
+  useEffect(() => setAnimatedThread(historyId), [historyId]);
   const [syncError, setSyncError] = useState(false);
   const [nearBottom, setNearBottom] = useState(true);
   const nearBottomRef = useRef(true);
@@ -204,6 +211,8 @@ export function Inbox({ initialId }: { initialId?: string }) {
   const viewerId = user?.id;
   useEffect(() => {
     if (!viewerId) return;
+    setHistoryId(undefined);
+    setSyncError(false);
     let stopped = false;
     let running = false;
     async function refresh() {
@@ -213,6 +222,7 @@ export function Inbox({ initialId }: { initialId?: string }) {
         const rows = (await messaging.listConversations()).map(messaging.toConversation);
         if (stopped || useFanecto.getState().sessionUserId !== viewerId) return;
         useFanecto.setState({ conversations: rows });
+        setInboxReady(true);
         if (active && rows.some(c => c.id === active) && (desktop || mobileChat)) {
           const incoming = (await messaging.listMessages(active)).map(messaging.toMessage);
           if (stopped || document.visibilityState !== "visible" || useFanecto.getState().sessionUserId !== viewerId) return;
@@ -221,6 +231,7 @@ export function Inbox({ initialId }: { initialId?: string }) {
             incoming.forEach(m => merged.set(m.id, m));
             return { messages: [...merged.values()] };
           });
+          setHistoryId(active);
           const latest = incoming.filter(m => m.senderId !== viewerId).at(-1);
           const row = rows.find(c => c.id === active);
           if (nearBottomRef.current && latest && row && (!row.lastReadAt || Date.parse(latest.createdAt) > Date.parse(row.lastReadAt))) {
@@ -332,7 +343,7 @@ export function Inbox({ initialId }: { initialId?: string }) {
       resize.disconnect();
       viewport.removeEventListener("scroll", onScroll);
     };
-  }, [thread.length, active, desktop, mobileChat]);
+  }, [thread.length, active, desktop, mobileChat, sending, historyId]);
 
   // History navigation and the mobile back button can hide a thread without
   // unmounting Inbox. Never carry a microphone session or voice draft across.
@@ -356,6 +367,8 @@ export function Inbox({ initialId }: { initialId?: string }) {
 
   if (!user) return null;
 
+  if (!conversations.length && syncError) return <p role="status">Reconnecting to your inbox…</p>;
+  if (!conversations.length && !inboxReady) return <div className="rounded-2xl border bg-card p-5"><Loading/></div>;
   if (!conversations.length) {
     return (
       <EmptyState
@@ -391,7 +404,9 @@ export function Inbox({ initialId }: { initialId?: string }) {
   const jumpTo = async (id: string) => {
     const target = document.getElementById(`chat-message-${id}`);
     if (target) {
-      target.scrollIntoView({ block: "center", behavior: "smooth" });
+      const reduce = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+      target.scrollIntoView({ block:"center", behavior:reduce?"instant":"smooth" });
+      if (!reduce) target.animate([{backgroundColor:"var(--secondary)"},{backgroundColor:"transparent"}], {duration:1100});
       return;
     }
     if (!active) return;
@@ -402,6 +417,7 @@ export function Inbox({ initialId }: { initialId?: string }) {
     } catch { toast.error("Could not load the original message."); }
   };
   const startReply = (m: ChatMessage) => {
+    if (!canCompose || sending || recording) return;
     setReplyDraft({ id: m.id, senderId: m.senderId, body: (m.body || (m.attachments?.[0]?.kind === "audio" ? "Voice note" : m.attachments?.[0]?.kind === "image" ? "Photo" : "Attachment")).slice(0, 200), kind: m.kind ?? "text" });
     composerRef.current?.focus();
   };
@@ -436,6 +452,8 @@ export function Inbox({ initialId }: { initialId?: string }) {
     const hasVoice = Boolean(voicePreview);
     if (!hasText && !hasFiles && !hasVoice) return;
 
+    nearBottomRef.current = true;
+    setNearBottom(true);
     setSending(true);
     try {
       const result = await sendMessage(active, draft, {
@@ -731,7 +749,9 @@ export function Inbox({ initialId }: { initialId?: string }) {
             {syncError && <p role="status" className="shrink-0 px-3 py-1 text-xs text-destructive">Chat is reconnecting…</p>}
             <div ref={viewportRef} data-chat-viewport className="min-h-0 w-full min-w-0 flex-1 overflow-x-hidden overflow-y-auto overscroll-contain p-3">
               <div className="mx-auto flex w-full min-w-0 max-w-2xl flex-col gap-1.5 [overflow-wrap:anywhere]">
-                {thread.length === 0 ? (
+                {thread.length === 0 && historyId !== active ? (
+                  syncError ? null : <Loading kind="thread" />
+                ) : thread.length === 0 ? (
                   <p className="py-12 text-center text-sm text-muted-foreground">
                     No messages yet. Say hello.
                   </p>
@@ -768,10 +788,9 @@ export function Inbox({ initialId }: { initialId?: string }) {
                       );
                     }
                     return (
-                      <div
-                        key={m.id}
-                        id={`chat-message-${m.id}`}
-                        className={cn("flex w-full min-w-0 flex-col", mine ? "items-end" : "items-start")}
+                      <SwipeMessage key={m.id} id={m.id} mine={mine}
+                        animate={!!active && animatedThread === active}
+                        onReply={canCompose && !sending && !recording ? () => startReply(m) : undefined}
                       >
                         {showTime ? (
                           <span className="mb-1 mt-2 text-[10px] text-muted-foreground">
@@ -831,14 +850,23 @@ export function Inbox({ initialId }: { initialId?: string }) {
                             {m.warning}
                           </p>
                         ) : null}
-                      </div>
+                      </SwipeMessage>
                     );
                   })
+                )}
+                {sending && (
+                  <div role="status" className="chat-arrive ml-auto max-w-[85%] rounded-2xl rounded-br-md bg-primary/10 px-3 py-2 text-primary">
+                    {draft.trim() && <p className="line-clamp-3 whitespace-pre-wrap text-sm">{draft}</p>}
+                    <span className="flex items-center justify-end gap-1.5 text-xs">
+                      <Send className="chat-send size-3"/>
+                      {voicePreview ? "Sending voice note…" : pendingFiles.length ? "Uploading…" : "Sending…"}
+                    </span>
+                  </div>
                 )}
               </div>
             </div>
 
-            {!nearBottom && <button type="button" className="mx-auto my-1 rounded-full bg-secondary px-3 py-1 text-xs" onClick={() => {
+            {!nearBottom && <button type="button" className="chat-arrive mx-auto my-1 rounded-full bg-secondary px-3 py-1 text-xs" onClick={() => {
               const viewport = viewportRef.current;
               if (viewport) viewport.scrollTop = viewport.scrollHeight;
               nearBottomRef.current = true; setNearBottom(true);
@@ -846,13 +874,13 @@ export function Inbox({ initialId }: { initialId?: string }) {
             {/* Composer */}
             <div className="shrink-0 border-t border-border bg-card px-3 py-2 pb-[max(0.5rem,env(safe-area-inset-bottom))]">
               {replyDraft && canCompose && (
-                <div className="mb-2 flex items-center gap-2 rounded-lg border-l-2 border-primary bg-secondary/60 p-2">
+                <div key={replyDraft.id} className="chat-arrive mb-2 flex items-center gap-2 rounded-lg border-l-2 border-primary bg-secondary/60 p-2">
                   <Reply className="size-4 shrink-0 text-primary" />
                   <div className="min-w-0 flex-1">
                     <p className="truncate text-xs font-semibold">Replying to {participantName(replyDraft.senderId)}</p>
                     <p className="truncate text-xs text-muted-foreground">{replyDraft.body}</p>
                   </div>
-                  <Button type="button" variant="ghost" size="icon" className="size-7" aria-label="Cancel reply" onClick={() => setReplyDraft(null)}><X className="size-4" /></Button>
+                  <Button type="button" variant="ghost" size="icon" className="size-7" disabled={sending} aria-label="Cancel reply" onClick={() => setReplyDraft(null)}><X className="size-4" /></Button>
                 </div>
               )}
               {conv?.context === "inspection" &&
@@ -897,7 +925,7 @@ export function Inbox({ initialId }: { initialId?: string }) {
                       <button
                         type="button"
                         className="shrink-0 rounded p-0.5 hover:bg-secondary"
-                        onClick={() => removePending(a.id)}
+                        disabled={sending} onClick={() => removePending(a.id)}
                         aria-label="Remove attachment"
                       >
                         <X className="size-3.5" />
@@ -955,21 +983,21 @@ export function Inbox({ initialId }: { initialId?: string }) {
                     value={draft}
                     onChange={(e) => setDraft(e.target.value)}
                     onKeyDown={(e) => {
-                      if (e.key === "Enter" && !e.shiftKey) {
+                      if (e.key === "Enter" && !e.shiftKey && !e.nativeEvent.isComposing) {
                         e.preventDefault();
                         handleSend();
                       }
                     }}
                     rows={1}
                     placeholder={canCompose ? "Write a message…" : "Messaging unavailable"}
-                    disabled={!canCompose || sending}
+                    disabled={!canCompose} readOnly={sending}
                     aria-label="Write a message"
-                    className="max-h-28 min-h-10 min-w-0 flex-1 resize-none rounded-xl border-0 bg-secondary/60 px-3 py-2.5 text-sm shadow-none outline-none focus-visible:ring-1 focus-visible:ring-ring"
+                    className="[field-sizing:content] max-h-28 min-h-10 min-w-0 flex-1 resize-none rounded-xl border-0 bg-secondary/60 px-3 py-2.5 text-sm shadow-none outline-none focus-visible:ring-1 focus-visible:ring-ring"
                   />
                   {draft.trim() || pendingFiles.length ? (
                     <Button type="submit" size="icon" className="size-10 shrink-0 rounded-full"
-                      disabled={!canSend} aria-label="Send">
-                      {sending ? <LoaderCircle className="size-4 animate-spin" /> : <Send className="size-4" />}
+                      onMouseDown={e=>e.preventDefault()} disabled={!canSend} aria-label="Send">
+                      {sending ? <LoaderCircle className="size-4 animate-spin" /> : <Send className="chat-send size-4" />}
                     </Button>
                   ) : (
                     <Button type="button" size="icon" className="size-10 shrink-0 rounded-full"

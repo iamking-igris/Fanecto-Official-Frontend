@@ -1,3 +1,4 @@
+import { Loading } from "@/components/fanecto/loading";
 import { createFileRoute, Link } from "@tanstack/react-router";
 import { SlidersHorizontal } from "lucide-react";
 import { useEffect, useMemo, useState } from "react";
@@ -160,8 +161,8 @@ function PropertiesPage() {
           <p className="ml-auto text-sm text-muted-foreground">{filtered.length} homes</p>
         </div>
 
-        {loader.loading && all.length === 0 ? (
-          <p className="mt-8 text-sm text-muted-foreground">Loading homes…</p>
+        {(!loader.loaded && !loader.error) && all.length === 0 ? (
+          <Loading kind="homes"/>
         ) : loader.error && all.length === 0 ? (
           <div className="mt-8">
             <ErrorState body={loader.error} onRetry={() => void loadProperties({ force: true })} />

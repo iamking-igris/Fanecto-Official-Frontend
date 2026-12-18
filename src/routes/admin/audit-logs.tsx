@@ -1,3 +1,4 @@
+import { Loading } from "@/components/fanecto/loading";
 import { createFileRoute } from "@tanstack/react-router";
 import { useEffect, useState } from "react";
 import { listAuditLogs } from "@/api/services/admin";
@@ -53,7 +54,7 @@ function View() {
         description="Verification, suspension and settlement actions recorded by the server."
       />
       {loading ? (
-        <p className="text-sm text-ops-foreground/70">Loading audit logs…</p>
+        <Loading kind="rows"/>
       ) : error ? (
         <ErrorState body={error} />
       ) : !logs?.length ? (

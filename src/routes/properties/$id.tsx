@@ -1,3 +1,5 @@
+import { Loading } from "@/components/fanecto/loading";
+import { ProviderLink } from "@/components/fanecto/provider-profile";
 import { formatFeeRange } from "@/lib/fanecto/inspector-onboarding";
 import { createFileRoute, Link, useNavigate, useRouter } from "@tanstack/react-router";
 import { z } from "zod";
@@ -131,10 +133,6 @@ function PropertyDetailPage() {
   const [fetchState, setFetchState] = useState<"loading" | "ready" | "missing" | "error">("loading");
   const [fetchError, setFetchError] = useState<string | null>(null);
   const property = fetched;
-  const landlord = useFanecto((s) => s.users.find((u) => u.id === property?.landlordId));
-  const agent = useFanecto((s) => s.users.find((u) => u.id === property?.agentId));
-  const provider = agent ?? landlord;
-  const reviews = useFanecto((s) => s.reviews.filter((r) => r.targetUserId === provider?.id && r.status === "visible"));
   const inspectionsAll = useFanecto((s) => s.inspections);
   const reviewsAll = useFanecto((s) => s.reviews);
   const inspectorsPool = useFanecto((s) => {
@@ -224,7 +222,7 @@ function PropertyDetailPage() {
     return (
       <SmartShell allow={["student", "seeker", "landlord", "agent", "inspector", "admin"]}>
         <div className="mx-auto max-w-lg px-4 py-20">
-          <p className="text-sm text-muted-foreground">Loading this home…</p>
+          <Loading kind="home"/>
         </div>
       </SmartShell>
     );
@@ -448,44 +446,9 @@ function PropertyDetailPage() {
             </ul>
 
             <h2 className="mt-10 font-display text-2xl">Who is listing this</h2>
-            {provider ? (
-              <Card className="mt-3 p-4">
-                <div className="flex items-start gap-3">
-                  <img src={provider.avatar} alt="" className="size-12 rounded-full object-cover" />
-                  <div className="min-w-0 flex-1">
-                    <p className="font-semibold">{provider.displayName}</p>
-                    <p className="text-xs text-muted-foreground">
-                      {agent ? "Verified agent (authorised)" : "Landlord · lists directly"}
-                    </p>
-                    <div className="mt-2 flex flex-wrap gap-2">
-                      <FanectoVerifiedBadge user={provider} />
-                      {provider.verificationStatus === "verified" ? <IdentityVerifiedBadge compact /> : null}
-                    </div>
-                    <Stars value={provider.rating} count={provider.reviewCount} />
-                    <p className="mt-2 text-sm text-muted-foreground">{provider.bio}</p>
-                  </div>
-                </div>
-                {agent && landlord ? (
-                  <p className="mt-3 text-xs text-muted-foreground">
-                    Owner: {landlord.displayName}. Agent subscription plans are not part of Fanecto.
-                  </p>
-                ) : null}
-              </Card>
-            ) : null}
-
-            {reviews.length ? (
-              <div className="mt-8">
-                <h2 className="font-display text-2xl">Reviews of this provider</h2>
-                <ul className="mt-3 space-y-3">
-                  {reviews.map((r) => (
-                    <li key={r.id} className="rounded-xl bg-card p-4 shadow-[var(--shadow-border)]">
-                      <Stars value={r.rating} />
-                      <p className="mt-2 text-sm">{r.text}</p>
-                    </li>
-                  ))}
-                </ul>
-              </div>
-            ) : null}
+            {user ? Array.from(new Set([property.agentId,property.landlordId])).map(personId=>personId && (
+              <ProviderLink key={personId} id={personId} from={`/properties/${property.id}`}/>
+            )) : <Link to="/login" className="text-sm text-primary">Sign in to view provider profiles</Link>}
 
             {property.inspected && property.lastInspectedAt ? (
               <p className="mt-8 text-xs text-muted-foreground">

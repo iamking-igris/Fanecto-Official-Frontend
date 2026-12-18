@@ -1,3 +1,5 @@
+import { ProfileRecord, useProvider } from "./provider-profile";
+import { Skeleton } from "@/components/ui/skeleton";
 import { useState } from "react";
 import { toast } from "sonner";
 import { FanectoVerifiedBadge } from "@/components/fanecto/badges";
@@ -17,6 +19,8 @@ import { SettingRow } from "./settings-ui";
 
 export function ProfilePanel() {
   const user = useCurrentFanectoUser();
+  const provider = user && ["agent","landlord","inspector"].includes(user.role);
+  const {data:record,error,retry}=useProvider(provider?user?.id:undefined);
   const updateCurrentUser = useFanecto((s) => s.updateCurrentUser);
   const uploadAvatar = useFanecto((s) => s.uploadAvatar);
 
@@ -163,7 +167,9 @@ export function ProfilePanel() {
             <VerificationPill status={user.verificationStatus} />
             <FanectoVerifiedBadge user={user} />
           </div>
-          {user.rating != null && user.reviewCount ? (
+          {provider && !record ? (error ? <Button variant="ghost" onClick={retry}>Retry job history</Button> : <Skeleton className="h-4 w-24"/>) : record?.rating!=null ? (
+            <Stars value={record.rating} count={record.review_count}/>
+          ) : user.rating != null && user.reviewCount ? (
             <Stars value={user.rating} count={user.reviewCount} />
           ) : (
             <p className="text-sm text-muted-foreground">No reviews yet</p>
@@ -181,6 +187,7 @@ export function ProfilePanel() {
         ) : null}
       </div>
 
+      {!editing && record && <ProfileRecord p={record} reload={retry}/>}
       {editing ? (
         <div className="space-y-4 rounded-2xl border border-border bg-card p-5">
           <h2 className="font-semibold">Edit profile</h2>
