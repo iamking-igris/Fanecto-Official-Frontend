@@ -1,3 +1,4 @@
+import { Loading } from "@/components/fanecto/loading";
 import { createFileRoute, Link } from "@tanstack/react-router";
 import { useEffect, useState } from "react";
 import { EmptyState, ErrorState } from "@/components/fanecto/empty-state";
@@ -82,8 +83,8 @@ function View() {
         })}
       </div>
 
-      {loader.loading && rows.length === 0 ? (
-        <p className="text-sm text-muted-foreground">Loading your listings…</p>
+      {(!loader.loaded && !loader.error) && rows.length === 0 ? (
+        <Loading kind="rows"/>
       ) : loader.error && rows.length === 0 ? (
         <ErrorState body={loader.error} onRetry={() => void loadMyProperties({ force: true })} />
       ) : rows.length === 0 ? (

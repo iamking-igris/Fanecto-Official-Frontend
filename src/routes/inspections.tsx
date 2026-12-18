@@ -1,5 +1,6 @@
+import { Loading } from "@/components/fanecto/loading";
 import { createFileRoute, Link } from "@tanstack/react-router";
-import { useMemo, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import { toast } from "sonner";
 import { EmptyState } from "@/components/fanecto/empty-state";
 import { PageHeader } from "@/components/fanecto/page-header";
@@ -45,6 +46,12 @@ function InspectionsRoute() {
 type Filter = "all" | "pending" | "upcoming" | "completed" | "cancelled";
 
 function InspectionsPage() {
+  const loader=useFanecto(s=>s.loaders.inspections);
+  useEffect(()=>{
+    const s=useFanecto.getState();
+    void s.loadInspections();
+    void s.loadProperties();
+  },[]);
   const { id, view } = Route.useSearch();
   const user = useCurrentFanectoUser();
   const [filter, setFilter] = useState<Filter>("all");
@@ -94,6 +101,8 @@ function InspectionsPage() {
     { id: "cancelled", label: "Cancelled" },
   ];
 
+  if (!inspections.length && loader.error) return <p role="alert">{loader.error}</p>;
+  if (!inspections.length && !loader.loaded) return <Loading/>;
   if (!inspections.length) {
     return (
       <div className="space-y-6">
@@ -170,7 +179,7 @@ function InspectionsPage() {
                 >
                   <div className="flex items-start justify-between gap-2">
                     <div className="min-w-0">
-                      <p className="truncate text-sm font-medium">{p?.title}</p>
+                      <p className="truncate text-sm font-medium">{p?.title || "Property inspection"}</p>
                       <p className="text-xs text-muted-foreground">
                         {p?.area}
                         {insp?.displayName ? ` · ${insp.displayName}` : ""}
@@ -189,6 +198,7 @@ function InspectionsPage() {
                     </div>
                   </div>
                 </Link>
+                <Link to="/people/$id" params={{id:i.inspectorId}} search={{from:"/inspections?id="+i.id}} className="inline-block px-4 py-2 text-sm font-medium text-primary">View inspector profile</Link>
               </li>
             );
           })}

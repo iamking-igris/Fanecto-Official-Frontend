@@ -1,3 +1,4 @@
+import { Loading } from "@/components/fanecto/loading";
 import { createFileRoute, Link } from "@tanstack/react-router";
 import { useEffect } from "react";
 import { EmptyState, ErrorState } from "@/components/fanecto/empty-state";
@@ -31,8 +32,8 @@ function SavedPage() {
         title="Saved homes"
         description="Homes you heart are kept on your Fanecto account. Open a listing when you are ready to inspect."
       />
-      {loader.loading && saved.length === 0 ? (
-        <p className="text-sm text-muted-foreground">Loading saved homes…</p>
+      {(!loader.loaded && !loader.error) && saved.length === 0 ? (
+        <Loading kind="homes"/>
       ) : loader.error && saved.length === 0 ? (
         <ErrorState body={loader.error} onRetry={() => void loadSaved({ force: true })} />
       ) : saved.length === 0 ? (

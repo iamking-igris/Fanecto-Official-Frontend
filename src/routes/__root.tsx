@@ -1,5 +1,5 @@
 import { createRootRoute, HeadContent, Outlet, Scripts, useRouter } from "@tanstack/react-router";
-import { useEffect } from "react";
+import { useEffect, useState } from "react";
 import { toast } from "sonner";
 import { AuthProvider } from "@/lib/auth/provider";
 import { BackendStatusNotice } from "@/components/backend-status-notice";
@@ -41,6 +41,7 @@ export const Route = createRootRoute({
 });
 
 function Root() {
+  const [ready, setReady] = useState(false);
   return (
     <html lang="en" className="antialiased" suppressHydrationWarning>
       <head>
@@ -49,8 +50,8 @@ function Root() {
       <body>
         <PreviewHostBridge />
         <BackendStatusNotice />
-        <SessionBootstrap />
-        <AuthProvider>
+        <SessionBootstrap setReady={setReady} />
+        <AuthProvider ready={ready}>
           <TooltipProvider delayDuration={200}>
             <Outlet />
             <Toaster richColors position="top-center" />
@@ -75,7 +76,7 @@ function Root() {
  *
  * Runs after mount, so server-rendered HTML never claims a session.
  */
-function SessionBootstrap() {
+function SessionBootstrap({ setReady }: { setReady: (value: boolean) => void }) {
   const router = useRouter();
 
   useEffect(() => {
@@ -109,7 +110,9 @@ function SessionBootstrap() {
       }
     }
 
-    void restore();
+    void restore().finally(() => {
+      if (!cancelled) setReady(true);
+    });
 
     const unsubscribe = onUnauthorized(() => {
       const hadSession = useFanecto.getState().sessionUserId !== null;
@@ -124,7 +127,7 @@ function SessionBootstrap() {
       cancelled = true;
       unsubscribe();
     };
-  }, [router]);
+  }, [router, setReady]);
 
   return null;
 }

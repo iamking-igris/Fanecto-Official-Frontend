@@ -1,6 +1,7 @@
+import { Loading } from "@/components/fanecto/loading";
 import { createFileRoute } from "@tanstack/react-router";
 import { Search } from "lucide-react";
-import { useMemo, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import { toast } from "sonner";
 import { PageHeader } from "@/components/fanecto/page-header";
 import { PaymentPendingNotice, isPaymentIntegrationReady } from "@/components/fanecto/payment-pending";
@@ -52,6 +53,13 @@ function typeLabel(kind: string) {
 }
 
 function PaymentsPage() {
+  const loader=useFanecto(s=>s.loaders.payments);
+  useEffect(()=>{
+    const s=useFanecto.getState();
+    void s.loadRentRequests();
+    void s.loadInspections();
+    void s.loadPayments();
+  },[]);
   const user = useCurrentFanectoUser();
   const payments = useFanecto((s) =>
     s.payments.filter((p) => "payerId" in p && p.payerId === user?.id),
@@ -440,7 +448,7 @@ function PaymentsPage() {
           )}
         </div>
 
-        {filtered.length === 0 ? (
+        {!loader.loaded && !payments.length && !loader.error ? <Loading/> : loader.error && !payments.length ? <p role="alert">{loader.error}</p> : filtered.length === 0 ? (
           <div className="rounded-2xl border border-dashed border-border bg-card/50 px-4 py-10 text-center">
             <p className="font-medium">No matching transactions</p>
             <p className="mt-1 text-sm text-muted-foreground">

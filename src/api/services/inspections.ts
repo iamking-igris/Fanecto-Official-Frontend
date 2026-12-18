@@ -54,6 +54,7 @@ export interface InspectionDto {
   scheduled_at: string | null;
   chat_unlocked: boolean;
   property_authorization_status: string;
+  client_rating?: number | null;
   report_status: string;
   payout_status: string;
   paid_at: string | null;
@@ -154,6 +155,8 @@ export function toInspection(dto: InspectionDto): Inspection {
     scheduledAt: dto.scheduled_at ?? undefined,
     paidAt: dto.paid_at ?? undefined,
     chatUnlocked: dto.chat_unlocked,
+    clientRating: dto.client_rating ?? undefined,
+    ratingSubmitted: dto.client_rating != null,
     reportStatus: asEnum<InspectionReportStatus>(
       dto.report_status,
       ["not_submitted", "draft", "ready"],

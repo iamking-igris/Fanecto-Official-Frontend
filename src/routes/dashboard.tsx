@@ -1,3 +1,4 @@
+import { Loading } from "@/components/fanecto/loading";
 import { createFileRoute, Link } from "@tanstack/react-router";
 import { toast } from "sonner";
 import { PropertyCard } from "@/components/fanecto/property-card";
@@ -25,10 +26,15 @@ function DashboardRoute() {
 
 function StudentDashboard() {
   const user = useCurrentFanectoUser();
+  const loaders=useFanecto(s=>s.loaders);
   const loadProperties = useFanecto((s) => s.loadProperties);
   const properties = useFanecto((s) => s.properties.filter((p) => p.status === "published"));
   useEffect(() => {
     void loadProperties();
+    const s=useFanecto.getState();
+    void s.loadSaved();
+    void s.loadNotifications();
+    if(s.currentUser()?.role==="student") void s.loadRoommates();
   }, [loadProperties]);
   const saved = useFanecto((s) => s.properties.filter((p) => s.savedIds.includes(p.id)));
   const inspections = useFanecto((s) => s.inspections.filter((i) => i.seekerId === user?.id));
@@ -198,7 +204,7 @@ function StudentDashboard() {
           </Link>
         }
       >
-        {inquiries.length === 0 ? (
+        {!loaders.conversations.loaded && !loaders.conversations.error && !inquiries.length ? <Loading/> : inquiries.length === 0 ? (
           <div className="rounded-2xl bg-card px-4 py-5 text-sm shadow-[var(--shadow-border)]">
             <p className="text-muted-foreground">
               When you message a landlord or agent about a home, the conversation stays linked to that property
@@ -249,7 +255,7 @@ function StudentDashboard() {
           </Link>
         }
       >
-        {saved.length ? (
+        {!loaders.saved.loaded && !loaders.saved.error && !saved.length ? <Loading kind="homes"/> : saved.length ? (
           <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
             {saved.slice(0, 3).map((p) => (
               <PropertyCard key={p.id} property={p} />
@@ -276,7 +282,7 @@ function StudentDashboard() {
           </Link>
         }
       >
-        {recommended.length ? (
+        {!loaders.properties.loaded && !loaders.properties.error && !recommended.length ? <Loading kind="homes"/> : recommended.length ? (
           <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
             {recommended.map((p) => (
               <PropertyCard key={p.id} property={p} />
@@ -336,7 +342,7 @@ function StudentDashboard() {
           ) : null
         }
       >
-        {notifications.length === 0 ? (
+        {!loaders.notifications.loaded && !loaders.notifications.error && !notifications.length ? <Loading/> : notifications.length === 0 ? (
           <p className="text-sm text-muted-foreground">No alerts yet. Messages, inspections and payments will show here.</p>
         ) : (
           <ul className="space-y-2">

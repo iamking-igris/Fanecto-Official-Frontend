@@ -1,3 +1,4 @@
+import { Loading } from "@/components/fanecto/loading";
 import { createFileRoute, Link } from "@tanstack/react-router";
 import { useEffect, useMemo, useState } from "react";
 import { toast } from "sonner";
@@ -44,6 +45,7 @@ function Photo({ src, className }: { src?: string; className: string }) {
 
 function View() {
   const user = useCurrentFanectoUser();
+  const loader=useFanecto(s=>s.loaders.roommates);
   const loadRoommates = useFanecto((s) => s.loadRoommates);
   const listings = useFanecto((s) => s.roommateListings);
   const connections = useFanecto((s) => s.roommateConnections);
@@ -179,7 +181,7 @@ function View() {
             </Sheet>
           </div>
 
-          {active.length === 0 ? (
+          {!loader.loaded && !loader.error && !listings.length ? <Loading kind="homes"/> : active.length === 0 ? (
             <EmptyState
               title="No roommate posts match"
               body="Try another search or post your own listing — it's free."
