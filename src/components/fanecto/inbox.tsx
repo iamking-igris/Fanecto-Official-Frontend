@@ -2,6 +2,11 @@ import { Link, useNavigate, useRouterState } from "@tanstack/react-router";
 import { toast } from "sonner";
 import {
   ChevronLeft,
+  Heart,
+  Reply,
+  Pin,
+  PinOff,
+  Copy,
   Check,
   CheckCheck,
   ClipboardCheck,
@@ -42,7 +47,7 @@ import {
 import { formatDateTime, formatNaira, formatPlace, relativeTime } from "@/lib/fanecto/format";
 import { canAccessRoommateChat } from "@/lib/fanecto/roommate-logic";
 import { useCurrentFanectoUser, useFanecto } from "@/lib/fanecto/store";
-import type { ChatAttachment } from "@/lib/fanecto/types";
+import type { ChatAttachment, ChatMessage, MessagePreview } from "@/lib/fanecto/types";
 import { analyzeMessageSafety, type MessageSafetyResult } from "@/lib/fanecto/message-safety";
 import * as messaging from "@/api/services/messaging";
 import { isConversationUnread } from "@/lib/fanecto/unread";
@@ -116,6 +121,10 @@ export function Inbox({ initialId }: { initialId?: string }) {
   const [mobileChat, setMobileChat] = useState(Boolean(urlId));
   const [detailsOpen, setDetailsOpen] = useState(false);
   const [draft, setDraft] = useState("");
+  const [replyDraft, setReplyDraft] = useState<MessagePreview | null>(null);
+  const [interactionBusy, setInteractionBusy] = useState(false);
+  const composerRef = useRef<HTMLTextAreaElement>(null);
+  useEffect(() => setReplyDraft(null), [active]);
   const [sending, setSending] = useState(false);
   const [safetyWarning, setSafetyWarning] = useState<MessageSafetyResult | null>(null);
   const [query, setQuery] = useState("");
@@ -154,6 +163,7 @@ export function Inbox({ initialId }: { initialId?: string }) {
 
       // Clear composer drafts when switching conversations
       setDraft("");
+      setReplyDraft(null);
       setPendingFiles((prev) => {
         prev.forEach((a) => a.previewUrl && URL.revokeObjectURL(a.previewUrl));
         return [];
@@ -380,6 +390,39 @@ export function Inbox({ initialId }: { initialId?: string }) {
   }
 
   const chatDeepLink = (cid: string) => `${messagesBase}?c=${cid}`;
+  const participantName = (id: string) => id === user.id ? "You" : conv?.participantNames?.[id] ?? users.find(u => u.id === id)?.displayName ?? "Chat participant";
+  const jumpTo = (id: string) => {
+    const target = document.getElementById(`chat-message-${id}`);
+    if (target) target.scrollIntoView({ block: "center", behavior: "smooth" });
+    else toast.info("This message is outside the loaded history.");
+  };
+  const startReply = (m: ChatMessage) => {
+    setReplyDraft({ id: m.id, senderId: m.senderId, body: (m.body || (m.attachments?.[0]?.kind === "audio" ? "Voice note" : "Attachment")).slice(0, 200), kind: m.kind ?? "text" });
+    composerRef.current?.focus();
+  };
+  const toggleLike = async (m: ChatMessage) => {
+    if (!active || !canCompose || interactionBusy) return;
+    setInteractionBusy(true);
+    try {
+      const result = await messaging.setMessageLike(active, m.id, !m.likedByMe);
+      if (useFanecto.getState().sessionUserId === user.id) useFanecto.setState(s => ({
+        messages: s.messages.map(row => row.id === m.id ? { ...row, likedByMe: result.liked_by_me, likeCount: result.like_count } : row),
+      }));
+    } catch { toast.error("Could not update reaction. Try again."); }
+    finally { setInteractionBusy(false); }
+  };
+  const togglePin = async (id: string, pinned: boolean) => {
+    if (!active || !canCompose || interactionBusy) return;
+    const conversationId = active;
+    setInteractionBusy(true);
+    try {
+      const result = await messaging.setMessagePin(conversationId, id, pinned);
+      if (useFanecto.getState().sessionUserId === user.id) useFanecto.setState(s => ({
+        conversations: s.conversations.map(c => c.id === conversationId ? { ...c, pinnedMessage: messaging.toMessagePreview(result.pinned_message) } : c),
+      }));
+    } catch { toast.error("Could not update pinned message. Try again."); }
+    finally { setInteractionBusy(false); }
+  };
 
   const commitSend = async () => {
     if (!active || !canCompose || sending || recording) return;
@@ -394,9 +437,11 @@ export function Inbox({ initialId }: { initialId?: string }) {
         attachments: hasFiles ? pendingFiles : undefined,
         voiceUrl: voicePreview?.url,
         voiceDurationSec: voicePreview?.duration,
+        replyToId: replyDraft?.id,
       });
       if (!result.blocked) {
         setDraft("");
+        setReplyDraft(null);
         pendingFiles.forEach(a => a.previewUrl && URL.revokeObjectURL(a.previewUrl));
         if (voicePreview?.url) URL.revokeObjectURL(voicePreview.url);
         setPendingFiles([]);
@@ -736,6 +781,16 @@ export function Inbox({ initialId }: { initialId?: string }) {
               </div>
             ) : null}
 
+            {conv.pinnedMessage && (
+              <div className="flex shrink-0 items-center gap-2 border-b border-border bg-secondary/50 px-3 py-2">
+                <Pin className="size-4 shrink-0 text-primary" />
+                <button type="button" onClick={() => jumpTo(conv.pinnedMessage!.id)} className="min-w-0 flex-1 text-left">
+                  <span className="block text-[10px] font-semibold text-muted-foreground">Pinned message · {participantName(conv.pinnedMessage.senderId)}</span>
+                  <span className="block truncate text-xs">{conv.pinnedMessage.body}</span>
+                </button>
+                {canCompose && <Button type="button" variant="ghost" size="icon" className="size-8 shrink-0" title="Unpin message" aria-label="Unpin message" disabled={interactionBusy} onClick={() => void togglePin(conv.pinnedMessage!.id, false)}><PinOff className="size-4" /></Button>}
+              </div>
+            )}
             {syncError && <p role="status" className="shrink-0 px-3 py-1 text-xs text-destructive">Chat is reconnecting…</p>}
             <ScrollArea className="min-h-0 flex-1 px-3 py-3">
               <div className="mx-auto flex max-w-2xl flex-col gap-1.5">
@@ -778,6 +833,7 @@ export function Inbox({ initialId }: { initialId?: string }) {
                     return (
                       <div
                         key={m.id}
+                        id={`chat-message-${m.id}`}
                         className={cn("flex flex-col", mine ? "items-end" : "items-start")}
                       >
                         {showTime ? (
@@ -794,6 +850,10 @@ export function Inbox({ initialId }: { initialId?: string }) {
                             m.flagged && "ring-1 ring-destructive/40",
                           )}
                         >
+                          {m.replyTo && <button type="button" onClick={() => jumpTo(m.replyTo!.id)} className={cn("block w-full min-w-0 rounded border-l-2 px-2 py-1 text-left text-xs", mine ? "border-primary-foreground/60 bg-primary-foreground/10" : "border-primary bg-background/50")}>
+                            <span className="block font-semibold">{participantName(m.replyTo.senderId)}</span>
+                            <span className="block truncate opacity-80">{m.replyTo.body}</span>
+                          </button>}
                           {m.voiceUrl ? (
                             <VoiceBubble url={m.voiceUrl} duration={m.voiceDurationSec ?? 0} mine={mine} />
                           ) : null}
@@ -806,6 +866,16 @@ export function Inbox({ initialId }: { initialId?: string }) {
                             const seen = peers.length > 0 && peers.every(id => Date.parse(conv.peerReads?.[id] ?? "") >= Date.parse(m.createdAt));
                             return <span className="flex justify-end" aria-label={seen ? "Read" : "Sent"} title={seen ? "Read" : "Sent"}>{seen ? <CheckCheck className="size-4 text-sky-300" /> : <Check className="size-4 opacity-75" />}</span>;
                           })()}
+                        </div>
+                        <div className="flex max-w-full items-center gap-1 text-muted-foreground">
+                          {canCompose ? <>
+                            <button type="button" aria-label={m.likedByMe ? "Remove like" : "Like message"} aria-pressed={Boolean(m.likedByMe)} title={m.likedByMe ? "Remove like" : "Like message"} disabled={interactionBusy} onClick={() => void toggleLike(m)} className={cn("flex h-8 min-w-8 items-center justify-center gap-1 rounded-md px-1 hover:bg-secondary", m.likedByMe && "text-primary")}>
+                              <Heart className={cn("size-3.5", m.likedByMe && "fill-current")} />{Boolean(m.likeCount) && <span className="text-[11px]">{m.likeCount}</span>}
+                            </button>
+                            <button type="button" aria-label="Reply to message" title="Reply" onClick={() => startReply(m)} className="grid size-8 place-items-center rounded-md hover:bg-secondary"><Reply className="size-3.5" /></button>
+                            <button type="button" aria-label={conv.pinnedMessage?.id === m.id ? "Unpin message" : "Pin message"} title={conv.pinnedMessage?.id === m.id ? "Unpin" : "Pin"} disabled={interactionBusy} onClick={() => void togglePin(m.id, conv.pinnedMessage?.id !== m.id)} className={cn("grid size-8 place-items-center rounded-md hover:bg-secondary", conv.pinnedMessage?.id === m.id && "text-primary")}><Pin className="size-3.5" /></button>
+                          </> : Boolean(m.likeCount) && <span className="flex items-center gap-1 text-xs"><Heart className="size-3.5" />{m.likeCount}</span>}
+                          {m.body && <button type="button" aria-label="Copy message text" title="Copy" onClick={() => void navigator.clipboard.writeText(m.body).then(() => toast.success("Message copied")).catch(() => toast.error("Could not copy message"))} className="grid size-8 place-items-center rounded-md hover:bg-secondary"><Copy className="size-3.5" /></button>}
                         </div>
                         {m.warning ? (
                           <p className="mt-0.5 max-w-[min(85%,24rem)] text-[10px] text-destructive">
@@ -827,6 +897,16 @@ export function Inbox({ initialId }: { initialId?: string }) {
             }}>Jump to latest</button>}
             {/* Composer */}
             <div className="shrink-0 border-t border-border bg-card px-3 py-2 pb-[max(0.5rem,env(safe-area-inset-bottom))]">
+              {replyDraft && canCompose && (
+                <div className="mb-2 flex items-center gap-2 rounded-lg border-l-2 border-primary bg-secondary/60 p-2">
+                  <Reply className="size-4 shrink-0 text-primary" />
+                  <div className="min-w-0 flex-1">
+                    <p className="text-xs font-semibold">Replying to {participantName(replyDraft.senderId)}</p>
+                    <p className="truncate text-xs text-muted-foreground">{replyDraft.body}</p>
+                  </div>
+                  <Button type="button" variant="ghost" size="icon" className="size-7" aria-label="Cancel reply" onClick={() => setReplyDraft(null)}><X className="size-4" /></Button>
+                </div>
+              )}
               {conv?.context === "inspection" &&
               user.role === "inspector" &&
               inspection &&
@@ -928,6 +1008,7 @@ export function Inbox({ initialId }: { initialId?: string }) {
                   <Paperclip className="size-4" />
                 </Button>
                 <textarea
+                  ref={composerRef}
                   value={draft}
                   onChange={(e) => setDraft(e.target.value)}
                   onKeyDown={(e) => {
