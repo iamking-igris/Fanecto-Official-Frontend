@@ -226,6 +226,8 @@ export const ENDPOINTS: readonly ApiEndpoint[] = [
   },
   { operation: "messages.send", method: "POST", domain: "messaging", status: "agreed", note: "gated: inspection chat after payment, roommate chat after paid+accepted" },
   { operation: "messages.history", method: "GET", domain: "messaging", status: "agreed" },
+  { operation: "messages.like", method: "PUT", domain: "messaging", status: "agreed", note: "Idempotent caller reaction; returns shared count" },
+  { operation: "messages.pin", method: "PUT", domain: "messaging", status: "agreed", note: "Shared conversation pin; one pinned message per chat" },
   {
     operation: "messages.unreadCount",
     method: "GET",
