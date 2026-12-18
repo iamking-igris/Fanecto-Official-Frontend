@@ -638,6 +638,7 @@ export interface Conversation {
   lastReadAt?: string | null;
   peerReads?: Record<string, string | null>;
   participantNames?: Record<string, string>;
+  pinnedMessage?: MessagePreview;
   /** Unread messages for the caller, from the conversation list. */
   unreadCount?: number;
 }
@@ -657,6 +658,13 @@ export interface ChatAttachment {
   kind: "image" | "document" | "audio" | "other";
 }
 
+export interface MessagePreview {
+  id: string;
+  senderId: string;
+  body: string;
+  kind: string;
+}
+
 export interface ChatMessage {
   id: string;
   conversationId: string;
@@ -674,6 +682,9 @@ export interface ChatMessage {
   /** Structured message kinds for inspection workflow */
   kind?: "text" | "quote" | "system";
   quoteId?: string;
+  replyTo?: MessagePreview;
+  likeCount?: number;
+  likedByMe?: boolean;
 }
 
 export interface Review {
