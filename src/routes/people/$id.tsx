@@ -1,5 +1,6 @@
 import { createFileRoute, Link, useNavigate } from "@tanstack/react-router";
 import { FanectoVerifiedBadge, IdentityVerifiedBadge } from "@/components/fanecto/badges";
+import { PersonAvatar } from "@/components/fanecto/person-avatar";
 import { Stars } from "@/components/fanecto/stars";
 import { SmartShell } from "@/components/layout/smart-shell";
 import { Button } from "@/components/ui/button";
@@ -33,14 +34,58 @@ function PersonProfile() {
   const properties = useFanecto((s) => s.properties);
   const viewer = useCurrentFanectoUser();
 
+  const loader = useFanecto(s => s.loaders.conversations);
+  const chat = useFanecto(s => s.conversations.find(c =>
+    viewer && c.participantIds.includes(viewer.id) && c.participantIds.includes(id) &&
+    (c.participantProfiles?.[id] || c.participantNames?.[id])
+  ));
+  const profile = chat?.participantProfiles?.[id];
+  const name = profile?.displayName ?? chat?.participantNames?.[id];
+  const inbox = viewer && ["landlord", "agent", "inspector"].includes(viewer.role)
+    ? `/${viewer.role}/messages` : "/messages";
+  const chatUrl = from?.startsWith(inbox + "?c=") ? from
+    : chat ? `${inbox}?c=${encodeURIComponent(chat.id)}` : inbox;
+  const returnTo = from?.startsWith("/") && !from.startsWith("//") && !from.includes("\\")
+    ? from : chatUrl;
+
+  // AppShell loads the signed-in viewer's chats, including on a hard refresh.
+  // A chat identity is not a full account. Do not infer ratings or jobs from it.
   if (!person) {
+    const loading = viewer && !loader.loaded && !loader.error;
     return (
       <SmartShell allow={["student", "seeker", "landlord", "agent", "inspector", "admin"]}>
-        <div className="mx-auto max-w-lg py-16">
-          <h1 className="font-display text-2xl">Profile not found</h1>
-          <Button className="mt-4" variant="outline" onClick={() => navigate({ to: from || "/messages" })}>
-            Back
-          </Button>
+        <div className="mx-auto max-w-lg space-y-4 py-5">
+          <button type="button" className="text-sm text-muted-foreground hover:text-foreground"
+            onClick={() => void navigate({ href: returnTo })}>← Back</button>
+          {name ? (
+            <Card className="flex flex-col items-center gap-3 p-6 text-center">
+              <PersonAvatar name={name} src={profile?.avatar} large />
+              <h1 className="max-w-full break-words font-display text-2xl">{name}</h1>
+              {profile && (
+                <>
+                  <p className="text-sm text-muted-foreground">
+                    {ROLE_LABEL[profile.role]} · Member since {formatDate(profile.joinedAt)}
+                  </p>
+                  <div className="flex flex-wrap justify-center gap-2">
+                    {profile.identityVerified && <IdentityVerifiedBadge compact />}
+                    <FanectoVerifiedBadge user={profile} />
+                  </div>
+                </>
+              )}
+              <Button onClick={() => void navigate({ href: chatUrl })}>
+                Back to chat
+              </Button>
+            </Card>
+          ) : !viewer ? (
+            <p role="status" className="text-sm text-muted-foreground">Sign in to view chat profiles.</p>
+          ) : loading ? (
+            <p role="status">Loading profile…</p>
+          ) : loader.error ? (
+            <div role="alert">
+              <p>Could not load this profile.</p>
+              <Button className="mt-4" onClick={() => void useFanecto.getState().loadConversations({ force: true })}>Retry</Button>
+            </div>
+          ) : <h1 className="font-display text-2xl">Profile not found</h1>}
         </div>
       </SmartShell>
     );
@@ -95,7 +140,7 @@ function PersonProfile() {
           className="text-sm text-muted-foreground hover:text-foreground"
           onClick={() => {
             if (from) {
-              void navigate({ to: from });
+              void navigate({ href: returnTo });
             } else if (window.history.length > 1) {
               window.history.back();
             } else {
@@ -107,11 +152,7 @@ function PersonProfile() {
         </button>
 
         <div className="flex flex-wrap items-start gap-4">
-          <img
-            src={person.avatar}
-            alt=""
-            className="size-20 shrink-0 rounded-full object-cover ring-1 ring-border"
-          />
+          <PersonAvatar name={person.displayName} src={profile ? profile.avatar : person.avatar} large />
           <div className="min-w-0 flex-1 space-y-2">
             <h1 className="font-display text-2xl font-medium tracking-tight sm:text-3xl">
               {person.displayName}

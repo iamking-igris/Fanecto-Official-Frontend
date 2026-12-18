@@ -62,3 +62,20 @@ it("maps message interaction data and shared pin", () => {
   assert.equal(msg.likeCount, 2);
   assert.equal(msg.likedByMe, true);
 });
+
+it("maps only chat members into limited profiles and tolerates name-only servers", () => {
+  const profile = {
+    role: "landlord" as const, avatar_url: "https://example.com/avatar.png",
+    created_at: "2026-12-01T00:00:00Z", identity_verified: true, fanecto_verified: false,
+  };
+  const row = toConversation(dto({
+    participant_names: { them: "Test Landlord" },
+    participant_profiles: { them: profile, outsider: profile },
+  }));
+  assert.deepEqual(row.participantProfiles?.them, {
+    id: "them", displayName: "Test Landlord", avatar: profile.avatar_url,
+    role: "landlord", joinedAt: profile.created_at, identityVerified: true, fanectoVerified: false,
+  });
+  assert.equal(row.participantProfiles?.outsider, undefined);
+  assert.deepEqual(toConversation(dto()).participantProfiles, {});
+});
