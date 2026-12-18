@@ -25,11 +25,13 @@ export interface ConversationDto {
   roommate_listing_id: string | null;
   restricted: boolean;
   created_at: string;
+  updated_at?: string | null;
   participant_ids: string[];
   /** Messages newer than the caller's read cursor. Optional on older payloads. */
   unread_count?: number | null;
   /** Caller's last-read timestamp. Null when they have never opened the thread. */
   last_read_at?: string | null;
+  peer_reads?: Record<string, string | null>;
 }
 
 export interface ConversationReadDto {
@@ -44,7 +46,11 @@ export interface MessageDto {
   body: string;
   kind: string;
   created_at: string;
+  quote_id?: string | null;
+  attachments?: { object_key: string; name: string; mime_type: string; size: number; duration?: number | null }[];
 }
+
+export interface MessageAttachmentInput { object_key: string; name: string; duration?: number }
 
 // --- Mapping ---------------------------------------------------------------
 
@@ -77,8 +83,9 @@ export function toConversation(dto: ConversationDto): Conversation {
     roommateListingId: dto.roommate_listing_id ?? undefined,
     circumventionWarnings: 0, // not tracked server-side; never fabricated
     restricted: dto.restricted,
-    updatedAt: dto.created_at,
+    updatedAt: dto.updated_at ?? dto.created_at,
     lastReadAt: typeof dto.last_read_at === "string" && dto.last_read_at ? dto.last_read_at : null,
+    peerReads: dto.peer_reads ?? {},
     unreadCount: typeof unread === "number" && Number.isFinite(unread) ? Math.max(0, Math.trunc(unread)) : 0,
   };
 }
@@ -94,6 +101,12 @@ export function toMessage(dto: MessageDto): ChatMessage {
     createdAt: dto.created_at,
     kind,
     status: "sent",
+    quoteId: dto.quote_id ?? undefined,
+    attachments: dto.attachments?.map((a, index) => ({
+      id: `${dto.id}-${index}`, name: a.name, mimeType: a.mime_type, size: a.size,
+      kind: a.mime_type.startsWith("audio/") ? "audio" : a.mime_type.startsWith("image/") ? "image" : "document",
+      duration: a.duration ?? undefined, messageId: dto.id, conversationId: dto.conversation_id, attachmentIndex: index,
+    })),
   };
 }
 
@@ -126,16 +139,21 @@ export function listMessages(conversationId: string): Promise<MessageDto[]> {
 }
 
 /** POST /api/v1/messages/conversations/{id} — send one message (gate enforced). */
-export function sendMessage(conversationId: string, body: string): Promise<MessageDto> {
+export function sendMessage(conversationId: string, body: string, attachments: MessageAttachmentInput[] = []): Promise<MessageDto> {
   return api.post<MessageDto>(
     `/api/v1/messages/conversations/${encodeURIComponent(conversationId)}`,
-    { body },
+    { body, attachments },
   );
 }
 
 /** POST /api/v1/messages/conversations/{id}/read — stamp the caller's cursor. */
-export function markConversationRead(conversationId: string): Promise<ConversationReadDto> {
+export function markConversationRead(conversationId: string, throughMessageId?: string): Promise<ConversationReadDto> {
   return api.post<ConversationReadDto>(
     `/api/v1/messages/conversations/${encodeURIComponent(conversationId)}/read`,
+    { through_message_id: throughMessageId },
   );
+}
+
+export function attachmentUrl(conversationId: string, messageId: string, index: number): Promise<{ url: string }> {
+  return api.get(`/api/v1/messages/conversations/${encodeURIComponent(conversationId)}/attachments/${encodeURIComponent(messageId)}/${index}`);
 }
