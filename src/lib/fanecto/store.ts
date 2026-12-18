@@ -294,7 +294,7 @@ interface FanectoActions {
     relatedRef?: string;
   }) => Promise<{ ok: boolean; id?: string; error?: string }>;
   toggleSave: (propertyId: string) => Promise<{ ok: boolean; error?: string }>;
-  sendMessage: (conversationId: string, body: string, extras?: { attachments?: import("./types").ChatMessage["attachments"]; voiceUrl?: string; voiceDurationSec?: number }) => Promise<{ warned?: string; blocked?: boolean }>;
+  sendMessage: (conversationId: string, body: string, extras?: { attachments?: import("./types").ChatMessage["attachments"]; voiceUrl?: string; voiceDurationSec?: number; replyToId?: string }) => Promise<{ warned?: string; blocked?: boolean }>;
   markConversationRead: (conversationId: string) => void;
   startRentalConversation: (propertyId: string) => Promise<{ ok: boolean; conversationId?: string; error?: string }>;
   bookAndPayInspection: (propertyId: string, inspectorId: string) => string;
@@ -1296,7 +1296,7 @@ export const useFanecto = createWithEqualityFn<FanectoState & FanectoActions>()(
             const upload = await svcUploads.uploadFile(file, "chat_attachment");
             attachments.push({ object_key: upload.object_key, name: file.name, duration: extras.voiceDurationSec });
           }
-          const dto = await svcMessaging.sendMessage(conversationId, body.trim(), attachments);
+          const dto = await svcMessaging.sendMessage(conversationId, body.trim(), attachments, extras?.replyToId);
           const msg = svcMessaging.toMessage(dto);
           set((st) => ({
             messages: mergeServerRows(st.messages, [msg]),
