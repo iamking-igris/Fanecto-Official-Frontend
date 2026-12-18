@@ -636,6 +636,7 @@ export interface Conversation {
   updatedAt: string;
   /** Caller's last-read ISO timestamp. Null when they have never opened it. */
   lastReadAt?: string | null;
+  peerReads?: Record<string, string | null>;
   /** Unread messages for the caller, from the conversation list. */
   unreadCount?: number;
 }
@@ -647,6 +648,11 @@ export interface ChatAttachment {
   size: number;
   /** Local object URL for mock preview only — not a server URL */
   previewUrl?: string;
+  file?: File;
+  duration?: number;
+  messageId?: string;
+  conversationId?: string;
+  attachmentIndex?: number;
   kind: "image" | "document" | "audio" | "other";
 }
 
