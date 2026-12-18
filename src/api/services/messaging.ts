@@ -180,3 +180,7 @@ export function setMessageLike(conversationId: string, messageId: string, liked:
 export function setMessagePin(conversationId: string, messageId: string, pinned: boolean): Promise<{ pinned_message: MessagePreviewDto | null }> {
   return api.put(`/api/v1/messages/conversations/${encodeURIComponent(conversationId)}/messages/${encodeURIComponent(messageId)}/pin`, { pinned });
 }
+
+export function getMessage(conversationId: string, messageId: string): Promise<MessageDto> {
+  return api.get(`/api/v1/messages/conversations/${encodeURIComponent(conversationId)}/messages/${encodeURIComponent(messageId)}`);
+}
