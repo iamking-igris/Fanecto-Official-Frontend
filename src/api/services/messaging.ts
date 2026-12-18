@@ -13,7 +13,7 @@
  */
 
 import { api } from "../client.ts";
-import type { ChatMessage, Conversation, ConversationContext } from "@/lib/fanecto/types";
+import type { ChatMessage, Conversation, ConversationContext, MessagePreview } from "@/lib/fanecto/types";
 
 // --- Backend DTOs (verified against app/api/v1/endpoints/messages.py) ------
 
@@ -33,11 +33,17 @@ export interface ConversationDto {
   last_read_at?: string | null;
   peer_reads?: Record<string, string | null>;
   participant_names?: Record<string, string>;
+  pinned_message?: MessagePreviewDto | null;
 }
 
 export interface ConversationReadDto {
   conversation_id: string;
   last_read_at: string;
+}
+
+export interface MessagePreviewDto { id: string; sender_id: string; body: string; kind: string }
+export function toMessagePreview(dto?: MessagePreviewDto | null): MessagePreview | undefined {
+  return dto ? { id: dto.id, senderId: dto.sender_id, body: dto.body, kind: dto.kind } : undefined;
 }
 
 export interface MessageDto {
@@ -48,6 +54,9 @@ export interface MessageDto {
   kind: string;
   created_at: string;
   quote_id?: string | null;
+  like_count?: number;
+  liked_by_me?: boolean;
+  reply_to?: MessagePreviewDto | null;
   attachments?: { object_key: string; name: string; mime_type: string; size: number; duration?: number | null }[];
 }
 
@@ -88,6 +97,7 @@ export function toConversation(dto: ConversationDto): Conversation {
     lastReadAt: typeof dto.last_read_at === "string" && dto.last_read_at ? dto.last_read_at : null,
     peerReads: dto.peer_reads ?? {},
     participantNames: dto.participant_names ?? {},
+    pinnedMessage: toMessagePreview(dto.pinned_message),
     unreadCount: typeof unread === "number" && Number.isFinite(unread) ? Math.max(0, Math.trunc(unread)) : 0,
   };
 }
@@ -104,6 +114,9 @@ export function toMessage(dto: MessageDto): ChatMessage {
     kind,
     status: "sent",
     quoteId: dto.quote_id ?? undefined,
+    likeCount: dto.like_count ?? 0,
+    likedByMe: dto.liked_by_me ?? false,
+    replyTo: toMessagePreview(dto.reply_to),
     attachments: dto.attachments?.map((a, index) => ({
       id: `${dto.id}-${index}`, name: a.name, mimeType: a.mime_type, size: a.size,
       kind: a.mime_type.startsWith("audio/") ? "audio" : a.mime_type.startsWith("image/") ? "image" : "document",
@@ -141,10 +154,10 @@ export function listMessages(conversationId: string): Promise<MessageDto[]> {
 }
 
 /** POST /api/v1/messages/conversations/{id} — send one message (gate enforced). */
-export function sendMessage(conversationId: string, body: string, attachments: MessageAttachmentInput[] = []): Promise<MessageDto> {
+export function sendMessage(conversationId: string, body: string, attachments: MessageAttachmentInput[] = [], replyToId?: string): Promise<MessageDto> {
   return api.post<MessageDto>(
     `/api/v1/messages/conversations/${encodeURIComponent(conversationId)}`,
-    { body, attachments },
+    { body, attachments, reply_to_id: replyToId },
   );
 }
 
@@ -158,4 +171,12 @@ export function markConversationRead(conversationId: string, throughMessageId?: 
 
 export function attachmentUrl(conversationId: string, messageId: string, index: number): Promise<{ url: string }> {
   return api.get(`/api/v1/messages/conversations/${encodeURIComponent(conversationId)}/attachments/${encodeURIComponent(messageId)}/${index}`);
+}
+
+export function setMessageLike(conversationId: string, messageId: string, liked: boolean): Promise<{ like_count: number; liked_by_me: boolean }> {
+  return api.put(`/api/v1/messages/conversations/${encodeURIComponent(conversationId)}/messages/${encodeURIComponent(messageId)}/like`, { liked });
+}
+
+export function setMessagePin(conversationId: string, messageId: string, pinned: boolean): Promise<{ pinned_message: MessagePreviewDto | null }> {
+  return api.put(`/api/v1/messages/conversations/${encodeURIComponent(conversationId)}/messages/${encodeURIComponent(messageId)}/pin`, { pinned });
 }
