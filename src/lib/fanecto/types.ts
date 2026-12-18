@@ -622,6 +622,10 @@ export interface Authorization {
   createdAt: string;
 }
 
+export type ChatProfile = Pick<User, "id" | "displayName" | "avatar" | "role" | "joinedAt" | "fanectoVerified"> & {
+  identityVerified: boolean;
+};
+
 export interface Conversation {
   id: string;
   context: ConversationContext;
@@ -637,6 +641,7 @@ export interface Conversation {
   /** Caller's last-read ISO timestamp. Null when they have never opened it. */
   lastReadAt?: string | null;
   peerReads?: Record<string, string | null>;
+  participantProfiles?: Record<string, ChatProfile>;
   participantNames?: Record<string, string>;
   pinnedMessage?: MessagePreview;
   /** Unread messages for the caller, from the conversation list. */

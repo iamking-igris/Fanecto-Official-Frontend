@@ -11,19 +11,20 @@ import {
   CheckCheck,
   ClipboardCheck,
   FileText,
-  Image as ImageIcon,
+  LoaderCircle,
   Info,
   Mic,
   Paperclip,
-  Pause,
-  Play,
+  Trash2,
   Search,
   Send,
   ShieldAlert,
-  Square,
   X,
 } from "lucide-react";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { AttachmentBubble, VoiceBubble } from "./chat-media";
+import { VoiceRecorder, type VoiceDraft } from "./voice-recorder";
+import { PersonAvatar } from "./person-avatar";
 import { EmptyState } from "@/components/fanecto/empty-state";
 import { InspectionQuoteCard } from "@/components/fanecto/inspection-quote-card";
 import { LockedChatBanner } from "@/components/fanecto/inspection-status-banners";
@@ -47,7 +48,7 @@ import {
 import { formatDateTime, formatNaira, formatPlace, relativeTime } from "@/lib/fanecto/format";
 import { canAccessRoommateChat } from "@/lib/fanecto/roommate-logic";
 import { useCurrentFanectoUser, useFanecto } from "@/lib/fanecto/store";
-import type { ChatAttachment, ChatMessage, MessagePreview } from "@/lib/fanecto/types";
+import type { ChatAttachment, ChatMessage, ChatProfile, MessagePreview } from "@/lib/fanecto/types";
 import { analyzeMessageSafety, type MessageSafetyResult } from "@/lib/fanecto/message-safety";
 import * as messaging from "@/api/services/messaging";
 import { isConversationUnread } from "@/lib/fanecto/unread";
@@ -135,20 +136,14 @@ export function Inbox({ initialId }: { initialId?: string }) {
   const [pendingFiles, setPendingFiles] = useState<ChatAttachment[]>([]);
   const [fileError, setFileError] = useState<string | null>(null);
   const [recording, setRecording] = useState(false);
-  const [recordSecs, setRecordSecs] = useState(0);
-  const [voicePreview, setVoicePreview] = useState<{ url: string; duration: number } | null>(null);
+  const [voicePreview, setVoicePreview] = useState<VoiceDraft | null>(null);
   const [voiceError, setVoiceError] = useState<string | null>(null);
   const [invalidId, setInvalidId] = useState(false);
 
-  const bottomRef = useRef<HTMLDivElement>(null);
+  const viewportRef = useRef<HTMLDivElement>(null);
   const fileInputRef = useRef<HTMLInputElement>(null);
-  const mediaRecorderRef = useRef<MediaRecorder | null>(null);
-  const chunksRef = useRef<Blob[]>([]);
-  const recordTimerRef = useRef<number | null>(null);
-  const recordStartRef = useRef<number>(0);
-  const recordingRequest = useRef(0);
-  const draftMediaRef = useRef<{ files: ChatAttachment[]; voice: string | undefined }>({ files: [], voice: undefined });
-  draftMediaRef.current = { files: pendingFiles, voice: voicePreview?.url };
+  const draftMediaRef = useRef(pendingFiles);
+  draftMediaRef.current = pendingFiles;
 
   const messagesBase = useMemo(() => {
     if (!user) return "/messages";
@@ -172,10 +167,9 @@ export function Inbox({ initialId }: { initialId?: string }) {
         return [];
       });
       setFileError(null);
-      if (voicePreview?.url) URL.revokeObjectURL(voicePreview.url);
       setVoicePreview(null);
       setVoiceError(null);
-      stopRecordingInternal();
+      setRecording(false);
 
       const base = pathname.split("?")[0] || messagesBase;
       if (id) {
@@ -184,28 +178,8 @@ export function Inbox({ initialId }: { initialId?: string }) {
         void navigate({ to: base, search: {} as Record<string, never> });
       }
     },
-    [navigate, pathname, messagesBase, voicePreview?.url],
+    [navigate, pathname, messagesBase],
   );
-
-  function stopRecordingInternal() {
-    recordingRequest.current++;
-    try {
-      const recorder = mediaRecorderRef.current;
-      if (recorder) {
-        recorder.onstop = () => recorder.stream.getTracks().forEach(t => t.stop());
-        if (recorder.state !== "inactive") recorder.stop();
-        recorder.stream.getTracks().forEach(t => t.stop());
-      }
-    } catch {
-      /* ignore */
-    }
-    mediaRecorderRef.current = null;
-    if (recordTimerRef.current) {
-      window.clearInterval(recordTimerRef.current);
-      recordTimerRef.current = null;
-    }
-    setRecording(false);
-  }
 
   // Resolve invalid / missing URL id
   useEffect(() => {
@@ -301,7 +275,8 @@ export function Inbox({ initialId }: { initialId?: string }) {
 
   const other = useMemo(() => {
     if (!conv || !user) return null;
-    return users.find((u) => conv.participantIds.includes(u.id) && u.id !== user.id) ?? null;
+    const peerId = conv.participantIds.find(id => id !== user.id);
+    return peerId ? conv.participantProfiles?.[peerId] ?? users.find(u => u.id === peerId) ?? null : null;
   }, [conv, users, user]);
 
   const property = conv?.propertyId ? properties.find((p) => p.id === conv.propertyId) : undefined;
@@ -334,7 +309,7 @@ export function Inbox({ initialId }: { initialId?: string }) {
     !inspectionChatLocked;
 
   useEffect(() => {
-    const viewport = bottomRef.current?.closest<HTMLElement>("[data-radix-scroll-area-viewport]");
+    const viewport = viewportRef.current;
     if (!viewport) return;
     if (lastThreadRef.current !== active) {
       lastThreadRef.current = active;
@@ -347,16 +322,34 @@ export function Inbox({ initialId }: { initialId?: string }) {
       nearBottomRef.current = near;
       setNearBottom(near);
     };
+    const resize = new ResizeObserver(() => {
+      if (nearBottomRef.current) viewport.scrollTop = viewport.scrollHeight;
+    });
+    if (viewport.firstElementChild) resize.observe(viewport.firstElementChild);
+    resize.observe(viewport);
     viewport.addEventListener("scroll", onScroll);
-    return () => viewport.removeEventListener("scroll", onScroll);
+    return () => {
+      resize.disconnect();
+      viewport.removeEventListener("scroll", onScroll);
+    };
   }, [thread.length, active, desktop, mobileChat]);
+
+  // History navigation and the mobile back button can hide a thread without
+  // unmounting Inbox. Never carry a microphone session or voice draft across.
+  const visibleThread = canCompose && (desktop || mobileChat) ? active : undefined;
+  useEffect(() => {
+    setRecording(false);
+    setVoicePreview(null);
+    setVoiceError(null);
+  }, [visibleThread]);
+  useEffect(() => {
+    if (voicePreview) return () => URL.revokeObjectURL(voicePreview.url);
+  }, [voicePreview]);
 
   // Cleanup object URLs on unmount
   useEffect(() => {
     return () => {
-      draftMediaRef.current.files.forEach((a) => a.previewUrl && URL.revokeObjectURL(a.previewUrl));
-      if (draftMediaRef.current.voice) URL.revokeObjectURL(draftMediaRef.current.voice);
-      stopRecordingInternal();
+      draftMediaRef.current.forEach((a) => a.previewUrl && URL.revokeObjectURL(a.previewUrl));
     };
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
@@ -392,6 +385,7 @@ export function Inbox({ initialId }: { initialId?: string }) {
     );
   }
 
+  const peerName = other?.displayName || conv?.participantNames?.[conv.participantIds.find(id => id !== user.id) ?? ""] || "Chat participant";
   const chatDeepLink = (cid: string) => `${messagesBase}?c=${cid}`;
   const participantName = (id: string) => id === user.id ? "You" : conv?.participantNames?.[id] ?? users.find(u => u.id === id)?.displayName ?? "Chat participant";
   const jumpTo = async (id: string) => {
@@ -408,7 +402,7 @@ export function Inbox({ initialId }: { initialId?: string }) {
     } catch { toast.error("Could not load the original message."); }
   };
   const startReply = (m: ChatMessage) => {
-    setReplyDraft({ id: m.id, senderId: m.senderId, body: (m.body || (m.attachments?.[0]?.kind === "audio" ? "Voice note" : "Attachment")).slice(0, 200), kind: m.kind ?? "text" });
+    setReplyDraft({ id: m.id, senderId: m.senderId, body: (m.body || (m.attachments?.[0]?.kind === "audio" ? "Voice note" : m.attachments?.[0]?.kind === "image" ? "Photo" : "Attachment")).slice(0, 200), kind: m.kind ?? "text" });
     composerRef.current?.focus();
   };
   const toggleLike = async (m: ChatMessage) => {
@@ -450,17 +444,16 @@ export function Inbox({ initialId }: { initialId?: string }) {
         voiceDurationSec: voicePreview?.duration,
         replyToId: replyDraft?.id,
       });
+      if (activeRef.current !== active) return;
       if (!result.blocked) {
         setDraft("");
         setReplyDraft(null);
         pendingFiles.forEach(a => a.previewUrl && URL.revokeObjectURL(a.previewUrl));
-        if (voicePreview?.url) URL.revokeObjectURL(voicePreview.url);
         setPendingFiles([]);
         setVoicePreview(null);
         setSafetyWarning(null);
-      } else if (result.warned) {
-        // Server-side refusal (gate/restriction) — surface its copy.
-        toast.error(result.warned);
+      } else {
+        toast.error(result.warned || "Message not sent. Please try again.");
       }
     } finally {
       setSending(false);
@@ -523,72 +516,10 @@ export function Inbox({ initialId }: { initialId?: string }) {
     });
   };
 
-  const startRecording = async () => {
-    setVoiceError(null);
-    if (!canCompose) return;
-    if (typeof MediaRecorder === "undefined") {
-      setVoiceError("Voice notes aren’t supported in this browser.");
-      return;
-    }
-    const request = ++recordingRequest.current;
-    let stream: MediaStream | undefined;
-    try {
-      stream = await navigator.mediaDevices.getUserMedia({ audio: true });
-      if (request !== recordingRequest.current) { stream.getTracks().forEach(t => t.stop()); return; }
-      const mimeType = ["audio/webm;codecs=opus", "audio/mp4", "audio/ogg;codecs=opus"].find(type => MediaRecorder.isTypeSupported(type));
-      const mr = mimeType ? new MediaRecorder(stream, { mimeType }) : new MediaRecorder(stream);
-      chunksRef.current = [];
-      mr.ondataavailable = (ev) => {
-        if (ev.data.size) chunksRef.current.push(ev.data);
-      };
-      mr.onstop = () => {
-        mr.stream.getTracks().forEach((t) => t.stop());
-        const blob = new Blob(chunksRef.current, { type: mr.mimeType || "audio/webm" });
-        mediaRecorderRef.current = null;
-        if (!blob.size || blob.size > MAX_FILE_BYTES) {
-          setVoiceError("Recording is empty or exceeds 8 MB."); setRecording(false);
-          if (recordTimerRef.current) window.clearInterval(recordTimerRef.current);
-          recordTimerRef.current = null;
-          return;
-        }
-        const url = URL.createObjectURL(blob);
-        const duration = Math.max(1, Math.round((Date.now() - recordStartRef.current) / 1000));
-        setVoicePreview({ url, duration });
-        setRecording(false);
-        if (recordTimerRef.current) {
-          window.clearInterval(recordTimerRef.current);
-          recordTimerRef.current = null;
-        }
-      };
-      mediaRecorderRef.current = mr;
-      recordStartRef.current = Date.now();
-      setRecordSecs(0);
-      recordTimerRef.current = window.setInterval(() => {
-        const elapsed = Math.round((Date.now() - recordStartRef.current) / 1000);
-        setRecordSecs(elapsed);
-        if (elapsed >= 300 && mr.state === "recording") mr.stop();
-      }, 250);
-      mr.start();
-      setRecording(true);
-    } catch {
-      stream?.getTracks().forEach(t => t.stop());
-      setVoiceError("Microphone permission denied or unavailable.");
-    }
-  };
-
-  const stopRecording = () => {
-    try {
-      mediaRecorderRef.current?.stop();
-    } catch {
-      /* ignore */
-    }
-  };
-
   const cancelVoice = () => {
-    stopRecordingInternal();
-    if (voicePreview?.url) URL.revokeObjectURL(voicePreview.url);
+    setRecording(false);
     setVoicePreview(null);
-    setRecordSecs(0);
+    setVoiceError(null);
   };
 
   const canSend =
@@ -657,11 +588,13 @@ export function Inbox({ initialId }: { initialId?: string }) {
           ) : (
             <ul>
               {filteredConversations.map((c) => {
-                const o = users.find((u) => c.participantIds.includes(u.id) && u.id !== user.id);
+                const peerId = c.participantIds.find(id => id !== user.id) ?? "";
+                const o = c.participantProfiles?.[peerId] ?? users.find(u => u.id === peerId);
+                const peerName = o?.displayName || c.participantNames?.[peerId] || "Chat participant";
                 const last = messages
                   .filter((m) => m.conversationId === c.id)
                   .sort((a, b) => b.createdAt.localeCompare(a.createdAt))[0];
-                const isActive = c.id === active;
+                const isActive = (desktop || mobileChat) && c.id === active;
                 const unread = isConversationUnread(c, user.id, messages);
                 return (
                   <li key={c.id}>
@@ -676,11 +609,7 @@ export function Inbox({ initialId }: { initialId?: string }) {
                       )}
                     >
                       <div className="relative shrink-0">
-                        <img
-                          src={o?.avatar}
-                          alt=""
-                          className="size-9 rounded-full object-cover"
-                        />
+                        <PersonAvatar name={peerName} src={o?.avatar} />
                         {unread ? (
                           <span className="absolute -right-0.5 -top-0.5 size-2 rounded-full bg-primary ring-2 ring-card" />
                         ) : null}
@@ -693,7 +622,7 @@ export function Inbox({ initialId }: { initialId?: string }) {
                               unread ? "font-semibold" : "font-medium",
                             )}
                           >
-                            {o?.displayName ?? c.participantNames?.[c.participantIds.find(id => id !== user.id) ?? ""] ?? "Chat participant"}
+                            {peerName}
                           </span>
                           <span className="shrink-0 text-[10px] text-muted-foreground">
                             {relativeTime(c.updatedAt)}
@@ -709,7 +638,7 @@ export function Inbox({ initialId }: { initialId?: string }) {
                           )}
                         >
                           {last
-                            ? `${last.senderId === user.id ? "You: " : ""}${last.body || (last.attachments?.[0]?.kind === "audio" ? "Voice note" : "Attachment")}`
+                            ? `${last.senderId === user.id ? "You: " : ""}${last.body || (last.attachments?.[0]?.kind === "audio" ? "Voice note" : last.attachments?.[0]?.kind === "image" ? "Photo" : "Attachment")}`
                             : c.title}
                         </p>
                       </div>
@@ -737,6 +666,7 @@ export function Inbox({ initialId }: { initialId?: string }) {
                 type="button"
                 className="flex size-8 items-center justify-center rounded-lg hover:bg-secondary md:hidden"
                 onClick={() => {
+                  setRecording(false);
                   setMobileChat(false);
                   void navigate({ to: pathname.split("?")[0] || messagesBase, search: {} as Record<string, never> });
                 }}
@@ -751,13 +681,9 @@ export function Inbox({ initialId }: { initialId?: string }) {
                 search={{ from: chatDeepLink(conv.id) }}
                 className="flex min-w-0 flex-1 items-center gap-2.5 rounded-lg py-0.5 hover:bg-secondary/50"
               >
-                <img
-                  src={other?.avatar}
-                  alt=""
-                  className="size-9 shrink-0 rounded-full object-cover"
-                />
+                <PersonAvatar name={peerName} src={other?.avatar} />
                 <div className="min-w-0">
-                  <p className="truncate text-sm font-semibold">{other?.displayName ?? conv.participantNames?.[conv.participantIds.find(id => id !== user.id) ?? ""] ?? "Chat participant"}</p>
+                  <p className="truncate text-sm font-semibold">{peerName}</p>
                   <p className="truncate text-[11px] text-muted-foreground">
                     {contextLabel(conv.context)}
                     {other?.role ? ` · ${other.role}` : ""}
@@ -796,15 +722,15 @@ export function Inbox({ initialId }: { initialId?: string }) {
               <div className="flex shrink-0 items-center gap-2 border-b border-border bg-secondary/50 px-3 py-2">
                 <Pin className="size-4 shrink-0 text-primary" />
                 <button type="button" onClick={() => jumpTo(conv.pinnedMessage!.id)} className="min-w-0 flex-1 text-left">
-                  <span className="block text-[10px] font-semibold text-muted-foreground">Pinned message · {participantName(conv.pinnedMessage.senderId)}</span>
+                  <span className="block truncate text-[10px] font-semibold text-muted-foreground">Pinned message · {participantName(conv.pinnedMessage.senderId)}</span>
                   <span className="block truncate text-xs">{conv.pinnedMessage.body}</span>
                 </button>
                 {canCompose && <Button type="button" variant="ghost" size="icon" className="size-8 shrink-0" title="Unpin message" aria-label="Unpin message" disabled={interactionBusy} onClick={() => void togglePin(conv.pinnedMessage!.id, false)}><PinOff className="size-4" /></Button>}
               </div>
             )}
             {syncError && <p role="status" className="shrink-0 px-3 py-1 text-xs text-destructive">Chat is reconnecting…</p>}
-            <ScrollArea className="min-h-0 flex-1 px-3 py-3">
-              <div className="mx-auto flex max-w-2xl flex-col gap-1.5">
+            <div ref={viewportRef} data-chat-viewport className="min-h-0 w-full min-w-0 flex-1 overflow-x-hidden overflow-y-auto overscroll-contain p-3">
+              <div className="mx-auto flex w-full min-w-0 max-w-2xl flex-col gap-1.5 [overflow-wrap:anywhere]">
                 {thread.length === 0 ? (
                   <p className="py-12 text-center text-sm text-muted-foreground">
                     No messages yet. Say hello.
@@ -830,7 +756,7 @@ export function Inbox({ initialId }: { initialId?: string }) {
                       return (
                         <div
                           key={m.id}
-                          className={cn("flex flex-col", mine ? "items-end" : "items-start")}
+                          className={cn("flex w-full min-w-0 flex-col", mine ? "items-end" : "items-start")}
                         >
                           {showTime ? (
                             <span className="mb-1 mt-2 text-[10px] text-muted-foreground">
@@ -845,7 +771,7 @@ export function Inbox({ initialId }: { initialId?: string }) {
                       <div
                         key={m.id}
                         id={`chat-message-${m.id}`}
-                        className={cn("flex flex-col", mine ? "items-end" : "items-start")}
+                        className={cn("flex w-full min-w-0 flex-col", mine ? "items-end" : "items-start")}
                       >
                         {showTime ? (
                           <span className="mb-1 mt-2 text-[10px] text-muted-foreground">
@@ -854,24 +780,36 @@ export function Inbox({ initialId }: { initialId?: string }) {
                         ) : null}
                         <div
                           className={cn(
-                            "max-w-[min(85%,24rem)] space-y-2 rounded-2xl px-3 py-2 text-sm leading-relaxed",
+                            "min-w-0 max-w-[min(85%,24rem)] space-y-2 rounded-2xl px-3 py-2 text-sm leading-relaxed",
+                            m.replyTo && "w-[min(85%,24rem)]",
                             mine
                               ? "rounded-br-md bg-primary text-primary-foreground"
                               : "rounded-bl-md bg-secondary text-foreground",
                             m.flagged && "ring-1 ring-destructive/40",
                           )}
                         >
-                          {m.replyTo && <button type="button" onClick={() => jumpTo(m.replyTo!.id)} className={cn("block w-full min-w-0 rounded border-l-2 px-2 py-1 text-left text-xs", mine ? "border-primary-foreground/60 bg-primary-foreground/10" : "border-primary bg-background/50")}>
-                            <span className="block font-semibold">{participantName(m.replyTo.senderId)}</span>
-                            <span className="block truncate opacity-80">{m.replyTo.body}</span>
-                          </button>}
+                          {m.replyTo && (
+                            <button
+                              type="button"
+                              onClick={() => jumpTo(m.replyTo!.id)}
+                              className={cn(
+                                "block w-full min-w-0 max-w-full rounded-lg border-l-2 px-2 py-1 text-left text-xs",
+                                mine ? "border-primary-foreground/60 bg-primary-foreground/10" : "border-primary bg-background/50",
+                              )}
+                            >
+                              <span className="block truncate font-semibold">{participantName(m.replyTo.senderId)}</span>
+                              <span className="line-clamp-2 whitespace-normal opacity-80 [overflow-wrap:anywhere]">
+                                {m.replyTo.body}
+                              </span>
+                            </button>
+                          )}
                           {m.voiceUrl ? (
                             <VoiceBubble url={m.voiceUrl} duration={m.voiceDurationSec ?? 0} mine={mine} />
                           ) : null}
                           {m.attachments?.map((a) => (
                             <AttachmentBubble key={a.id} attachment={a} mine={mine} />
                           ))}
-                          {m.body ? <p className="whitespace-pre-wrap break-words">{m.body}</p> : null}
+                          {m.body ? <p className="whitespace-pre-wrap [overflow-wrap:anywhere]">{m.body}</p> : null}
                           {mine && (() => {
                             const peers = conv.participantIds.filter(id => id !== user.id);
                             const seen = peers.length > 0 && peers.every(id => Date.parse(conv.peerReads?.[id] ?? "") >= Date.parse(m.createdAt));
@@ -897,12 +835,11 @@ export function Inbox({ initialId }: { initialId?: string }) {
                     );
                   })
                 )}
-                <div ref={bottomRef} />
               </div>
-            </ScrollArea>
+            </div>
 
             {!nearBottom && <button type="button" className="mx-auto my-1 rounded-full bg-secondary px-3 py-1 text-xs" onClick={() => {
-              const viewport = bottomRef.current?.closest<HTMLElement>("[data-radix-scroll-area-viewport]");
+              const viewport = viewportRef.current;
               if (viewport) viewport.scrollTop = viewport.scrollHeight;
               nearBottomRef.current = true; setNearBottom(true);
             }}>Jump to latest</button>}
@@ -912,7 +849,7 @@ export function Inbox({ initialId }: { initialId?: string }) {
                 <div className="mb-2 flex items-center gap-2 rounded-lg border-l-2 border-primary bg-secondary/60 p-2">
                   <Reply className="size-4 shrink-0 text-primary" />
                   <div className="min-w-0 flex-1">
-                    <p className="text-xs font-semibold">Replying to {participantName(replyDraft.senderId)}</p>
+                    <p className="truncate text-xs font-semibold">Replying to {participantName(replyDraft.senderId)}</p>
                     <p className="truncate text-xs text-muted-foreground">{replyDraft.body}</p>
                   </div>
                   <Button type="button" variant="ghost" size="icon" className="size-7" aria-label="Cancel reply" onClick={() => setReplyDraft(null)}><X className="size-4" /></Button>
@@ -970,91 +907,80 @@ export function Inbox({ initialId }: { initialId?: string }) {
                 </ul>
               ) : null}
 
-              {recording ? (
-                <div className="mb-2 flex items-center gap-3 rounded-lg bg-destructive/10 px-3 py-2 text-sm">
-                  <span className="size-2 animate-pulse rounded-full bg-destructive" />
-                  Recording {recordSecs}s
-                  <Button type="button" size="sm" variant="outline" onClick={stopRecording}>
-                    <Square className="mr-1 size-3" /> Stop
-                  </Button>
-                  <Button type="button" size="sm" variant="ghost" onClick={cancelVoice}>
-                    Cancel
-                  </Button>
-                </div>
-              ) : null}
-
-              {voicePreview && !recording ? (
-                <div className="mb-2 flex items-center gap-2 rounded-lg border border-border bg-secondary/40 px-2 py-1.5">
-                  <VoiceBubble url={voicePreview.url} duration={voicePreview.duration} mine />
-                  <Button type="button" size="sm" variant="ghost" onClick={cancelVoice}>
-                    Discard
-                  </Button>
-                </div>
-              ) : null}
-
               {fileError ? <p className="mb-1 text-xs text-destructive">{fileError}</p> : null}
               {voiceError ? <p className="mb-1 text-xs text-destructive">{voiceError}</p> : null}
 
-              <form
-                onSubmit={handleSend}
-                className="flex items-end gap-1.5"
-              >
-                <input
-                  ref={fileInputRef}
-                  type="file"
-                  className="hidden"
-                  multiple
-                  accept="image/jpeg,image/png,image/gif,image/webp,.pdf,audio/mpeg,audio/mp4,audio/webm,audio/ogg,video/mp4,video/webm"
-                  onChange={(e) => onPickFiles(e.target.files)}
-                />
-                <Button
-                  type="button"
-                  size="icon"
-                  variant="ghost"
-                  className="size-10 shrink-0"
-                  disabled={!canCompose || sending || recording}
-                  onClick={() => fileInputRef.current?.click()}
-                  aria-label="Attach file"
-                >
-                  <Paperclip className="size-4" />
-                </Button>
-                <textarea
-                  ref={composerRef}
-                  value={draft}
-                  onChange={(e) => setDraft(e.target.value)}
-                  onKeyDown={(e) => {
-                    if (e.key === "Enter" && !e.shiftKey) {
-                      e.preventDefault();
-                      handleSend();
-                    }
-                  }}
-                  rows={1}
-                  placeholder={canCompose ? "Write a message…" : "Messaging unavailable"}
-                  disabled={!canCompose || sending}
-                  aria-label="Write a message"
-                  className="max-h-28 min-h-10 min-w-0 flex-1 resize-none rounded-xl border-0 bg-secondary/60 px-3 py-2.5 text-sm shadow-none outline-none focus-visible:ring-1 focus-visible:ring-ring"
-                />
-                <Button
-                  type="button"
-                  size="icon"
-                  variant="ghost"
-                  className="size-10 shrink-0"
-                  disabled={!canCompose || sending || recording || Boolean(voicePreview)}
-                  onClick={() => (recording ? stopRecording() : startRecording())}
-                  aria-label={recording ? "Stop recording" : "Record voice note"}
-                >
-                  <Mic className={cn("size-4", recording && "text-destructive")} />
-                </Button>
-                <Button
-                  type="submit"
-                  size="icon"
-                  className="size-10 shrink-0"
-                  disabled={!canSend}
-                  aria-label="Send"
-                >
-                  <Send className="size-4" />
-                </Button>
-              </form>
+              {recording && visibleThread ? (
+                <VoiceRecorder key={visibleThread}
+                  onReady={voice => { setRecording(false); setVoicePreview(voice); }}
+                  onCancel={cancelVoice}
+                  onError={message => { setRecording(false); setVoiceError(message); }} />
+              ) : voicePreview ? (
+                <div className="flex items-center gap-2 rounded-2xl bg-secondary/70 p-1.5">
+                  <button type="button" aria-label="Discard voice note" disabled={sending} onClick={cancelVoice}
+                    className="grid size-10 shrink-0 place-items-center rounded-full text-destructive hover:bg-destructive/10">
+                    <Trash2 className="size-5" />
+                  </button>
+                  <VoiceBubble url={voicePreview.url} duration={voicePreview.duration}
+                    onError={() => setVoiceError("Preview unavailable. Discard and try recording again.")} />
+                  <Button type="button" size="icon" className="size-11 shrink-0 rounded-full"
+                    aria-label={sending ? "Sending voice note" : "Send voice note"} disabled={!canSend}
+                    onClick={() => handleSend()}>
+                    {sending ? <LoaderCircle className="size-5 animate-spin" /> : <Send className="size-5" />}
+                  </Button>
+                </div>
+              ) : (
+                <form onSubmit={handleSend} className="flex items-end gap-1.5">
+                  <input
+                    ref={fileInputRef}
+                    type="file"
+                    className="hidden"
+                    multiple
+                    accept="image/jpeg,image/png,image/gif,image/webp,.pdf,audio/mpeg,audio/mp4,audio/webm,audio/ogg,video/mp4,video/webm"
+                    onChange={(e) => onPickFiles(e.target.files)}
+                  />
+                  <Button
+                    type="button"
+                    size="icon"
+                    variant="ghost"
+                    className="size-10 shrink-0"
+                    disabled={!canCompose || sending || recording}
+                    onClick={() => fileInputRef.current?.click()}
+                    aria-label="Attach file"
+                  >
+                    <Paperclip className="size-4" />
+                  </Button>
+                  <textarea
+                    ref={composerRef}
+                    value={draft}
+                    onChange={(e) => setDraft(e.target.value)}
+                    onKeyDown={(e) => {
+                      if (e.key === "Enter" && !e.shiftKey) {
+                        e.preventDefault();
+                        handleSend();
+                      }
+                    }}
+                    rows={1}
+                    placeholder={canCompose ? "Write a message…" : "Messaging unavailable"}
+                    disabled={!canCompose || sending}
+                    aria-label="Write a message"
+                    className="max-h-28 min-h-10 min-w-0 flex-1 resize-none rounded-xl border-0 bg-secondary/60 px-3 py-2.5 text-sm shadow-none outline-none focus-visible:ring-1 focus-visible:ring-ring"
+                  />
+                  {draft.trim() || pendingFiles.length ? (
+                    <Button type="submit" size="icon" className="size-10 shrink-0 rounded-full"
+                      disabled={!canSend} aria-label="Send">
+                      {sending ? <LoaderCircle className="size-4 animate-spin" /> : <Send className="size-4" />}
+                    </Button>
+                  ) : (
+                    <Button type="button" size="icon" className="size-10 shrink-0 rounded-full"
+                      disabled={!canCompose || sending}
+                      onClick={() => { setVoiceError(null); setRecording(true); }}
+                      aria-label="Record voice note">
+                      <Mic className="size-5" />
+                    </Button>
+                  )}
+                </form>
+              )}
             </div>
           </>
         ) : (
@@ -1092,13 +1018,13 @@ export function Inbox({ initialId }: { initialId?: string }) {
       </aside>
 
       <Dialog open={Boolean(referenceMessage)} onOpenChange={open => !open && setReferenceMessage(null)}>
-        <DialogContent className="max-w-md max-h-[80dvh] overflow-y-auto">
+        <DialogContent className="max-w-md max-h-[80dvh] grid-cols-1 overflow-y-auto [overflow-wrap:anywhere]">
           <DialogHeader>
             <DialogTitle>Original message</DialogTitle>
             <DialogDescription>{referenceMessage ? `${participantName(referenceMessage.senderId)} · ${formatDateTime(referenceMessage.createdAt)}` : ""}</DialogDescription>
           </DialogHeader>
           {referenceMessage && <div className="space-y-3 rounded-lg bg-secondary/60 p-3 text-sm">
-            {referenceMessage.body && <p className="whitespace-pre-wrap break-words">{referenceMessage.body}</p>}
+            {referenceMessage.body && <p className="whitespace-pre-wrap [overflow-wrap:anywhere]">{referenceMessage.body}</p>}
             {referenceMessage.attachments?.map(a => <AttachmentBubble key={a.id} attachment={a} mine={false} />)}
           </div>}
         </DialogContent>
@@ -1416,7 +1342,7 @@ function DetailsBody({
   onNavigate,
 }: {
   conv: ReturnType<typeof useFanecto.getState>["conversations"][0] | undefined;
-  other: ReturnType<typeof useFanecto.getState>["users"][0] | null;
+  other: Pick<ChatProfile, "id" | "displayName" | "role" | "avatar"> | null;
   property: ReturnType<typeof useFanecto.getState>["properties"][0] | undefined;
   inspection: ReturnType<typeof useFanecto.getState>["inspections"][0] | undefined;
   roommateListing: ReturnType<typeof useFanecto.getState>["roommateListings"][0] | undefined;
@@ -1442,7 +1368,7 @@ function DetailsBody({
           onClick={onNavigate}
           className="flex items-center gap-2.5 rounded-xl border border-border bg-card p-3 transition-colors hover:bg-secondary/40"
         >
-          <img src={other.avatar} alt="" className="size-10 rounded-full object-cover" />
+          <PersonAvatar name={other.displayName} src={other.avatar} />
           <div className="min-w-0">
             <p className="truncate text-sm font-medium">{other.displayName}</p>
             <p className="text-xs capitalize text-muted-foreground">{other.role}</p>
@@ -1577,121 +1503,17 @@ function DetailsBody({
       ) : null}
 
       {conv.context === "rental" && !property ? (
-        <p className="text-sm text-muted-foreground">No property linked to this conversation.</p>
+        conv.propertyId ? (
+          <Button asChild variant="outline" className="w-full">
+            <Link to="/properties/$id" params={{ id: conv.propertyId }} onClick={onNavigate}>
+              View property
+            </Link>
+          </Button>
+        ) : <p className="text-sm text-muted-foreground">No property linked to this conversation.</p>
       ) : null}
       {conv.context === "inspection" && !inspection ? (
         <p className="text-sm text-muted-foreground">No inspection linked.</p>
       ) : null}
-    </div>
-  );
-}
-
-function AttachmentBubble({
-  attachment,
-  mine,
-}: {
-  attachment: ChatAttachment;
-  mine: boolean;
-}) {
-  const [url, setUrl] = useState<string | null>(null);
-  const [loading, setLoading] = useState(false);
-  async function openAttachment() {
-    if (!attachment.messageId || !attachment.conversationId || attachment.attachmentIndex === undefined) return;
-    setLoading(true);
-    try {
-      const result = await messaging.attachmentUrl(attachment.conversationId, attachment.messageId, attachment.attachmentIndex);
-      setUrl(result.url);
-    } catch {
-      toast.error("Could not open attachment. Try again.");
-    } finally { setLoading(false); }
-  }
-  if (attachment.messageId) return (
-    <div className="space-y-2 min-w-0 text-xs">
-      <p className="break-all">{attachment.name} · {formatBytes(attachment.size)}</p>
-      {url && attachment.kind === "audio" ? <audio controls src={url} className="max-w-full w-56" onError={() => setUrl(null)} /> : null}
-      {url && attachment.kind === "image" ? <img src={url} alt={attachment.name} className="max-h-40 rounded-lg object-contain" onError={() => setUrl(null)} /> : null}
-      {url && attachment.kind !== "audio" && attachment.kind !== "image" ? <a href={url} target="_blank" rel="noopener noreferrer" className="underline">Open file</a> : null}
-      <button type="button" disabled={loading} className="underline" onClick={() => void openAttachment()}>
-        {loading ? "Loading…" : url ? "Refresh link" : attachment.kind === "audio" ? "Load voice note" : "Open attachment"}
-      </button>
-    </div>
-  );
-  return (
-    <div className={cn("flex items-center gap-2 text-xs", mine ? "text-primary-foreground/90" : "")}>
-      {attachment.kind === "image" && attachment.previewUrl ? (
-        <img
-          src={attachment.previewUrl}
-          alt={attachment.name}
-          className="max-h-40 max-w-full rounded-lg object-cover"
-        />
-      ) : (
-        <>
-          {attachment.kind === "image" ? (
-            <ImageIcon className="size-4 shrink-0" />
-          ) : (
-            <FileText className="size-4 shrink-0" />
-          )}
-          <span className="truncate">
-            {attachment.name} · {formatBytes(attachment.size)}
-          </span>
-          {attachment.previewUrl ? (
-            <a
-              href={attachment.previewUrl}
-              download={attachment.name}
-              className="underline opacity-80"
-              onClick={(e) => e.stopPropagation()}
-            >
-              Open
-            </a>
-          ) : null}
-        </>
-      )}
-    </div>
-  );
-}
-
-function VoiceBubble({
-  url,
-  duration,
-  mine,
-}: {
-  url: string;
-  duration: number;
-  mine?: boolean;
-}) {
-  const audioRef = useRef<HTMLAudioElement>(null);
-  const [playing, setPlaying] = useState(false);
-
-  return (
-    <div className="flex min-w-[10rem] items-center gap-2">
-      <button
-        type="button"
-        className={cn(
-          "flex size-8 items-center justify-center rounded-full",
-          mine ? "bg-primary-foreground/20" : "bg-background/80",
-        )}
-        onClick={() => {
-          const a = audioRef.current;
-          if (!a) return;
-          if (a.paused) {
-            void a.play().then(() => setPlaying(true)).catch(() => toast.error("Audio could not be played."));
-          } else {
-            a.pause();
-            setPlaying(false);
-          }
-        }}
-        aria-label={playing ? "Pause" : "Play"}
-      >
-        {playing ? <Pause className="size-3.5" /> : <Play className="size-3.5" />}
-      </button>
-      <span className="text-xs tabular-nums opacity-80">{duration}s</span>
-      <audio
-        ref={audioRef}
-        src={url}
-        preload="metadata"
-        onEnded={() => setPlaying(false)}
-        className="hidden"
-      />
     </div>
   );
 }

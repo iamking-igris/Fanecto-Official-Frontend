@@ -13,7 +13,7 @@
  */
 
 import { api } from "../client.ts";
-import type { ChatMessage, Conversation, ConversationContext, MessagePreview } from "@/lib/fanecto/types";
+import type { ChatMessage, Conversation, ConversationContext, MessagePreview, Role } from "@/lib/fanecto/types";
 
 // --- Backend DTOs (verified against app/api/v1/endpoints/messages.py) ------
 
@@ -32,6 +32,13 @@ export interface ConversationDto {
   /** Caller's last-read timestamp. Null when they have never opened the thread. */
   last_read_at?: string | null;
   peer_reads?: Record<string, string | null>;
+  participant_profiles?: Record<string, {
+    role: Role;
+    avatar_url: string | null;
+    created_at: string;
+    identity_verified: boolean;
+    fanecto_verified: boolean;
+  }>;
   participant_names?: Record<string, string>;
   pinned_message?: MessagePreviewDto | null;
 }
@@ -97,6 +104,19 @@ export function toConversation(dto: ConversationDto): Conversation {
     lastReadAt: typeof dto.last_read_at === "string" && dto.last_read_at ? dto.last_read_at : null,
     peerReads: dto.peer_reads ?? {},
     participantNames: dto.participant_names ?? {},
+    participantProfiles: Object.fromEntries(
+      Object.entries(dto.participant_profiles ?? {})
+        .filter(([id]) => dto.participant_ids?.includes(id))
+        .map(([id, profile]) => [id, {
+          id,
+          displayName: dto.participant_names?.[id] || "Chat participant",
+          avatar: profile.avatar_url ?? "",
+          role: profile.role,
+          joinedAt: profile.created_at,
+          identityVerified: profile.identity_verified,
+          fanectoVerified: profile.fanecto_verified,
+        }]),
+    ),
     pinnedMessage: toMessagePreview(dto.pinned_message),
     unreadCount: typeof unread === "number" && Number.isFinite(unread) ? Math.max(0, Math.trunc(unread)) : 0,
   };
