@@ -2,6 +2,8 @@ import { Link, useNavigate, useRouterState } from "@tanstack/react-router";
 import { toast } from "sonner";
 import {
   ChevronLeft,
+  Check,
+  CheckCheck,
   ClipboardCheck,
   FileText,
   Image as ImageIcon,
@@ -42,12 +44,12 @@ import { canAccessRoommateChat } from "@/lib/fanecto/roommate-logic";
 import { useCurrentFanectoUser, useFanecto } from "@/lib/fanecto/store";
 import type { ChatAttachment } from "@/lib/fanecto/types";
 import { analyzeMessageSafety, type MessageSafetyResult } from "@/lib/fanecto/message-safety";
+import * as messaging from "@/api/services/messaging";
 import { isConversationUnread } from "@/lib/fanecto/unread";
 import { cn } from "@/lib/utils";
 
 const MAX_FILE_BYTES = 8 * 1024 * 1024;
-const ALLOWED_MIME_PREFIXES = ["image/", "application/pdf", "text/", "audio/"];
-const ALLOWED_EXT = [".pdf", ".png", ".jpg", ".jpeg", ".gif", ".webp", ".txt", ".doc", ".docx"];
+const ALLOWED_MIMES = new Set(["image/jpeg", "image/png", "image/gif", "image/webp", "application/pdf", "audio/mpeg", "audio/mp4", "audio/webm", "audio/ogg", "video/mp4", "video/webm"]);
 
 function contextLabel(context: string) {
   switch (context) {
@@ -79,10 +81,7 @@ function attachmentKind(mime: string, name: string): ChatAttachment["kind"] {
 
 function isAllowedFile(file: File) {
   if (file.size > MAX_FILE_BYTES) return { ok: false as const, error: "File must be under 8 MB" };
-  const lower = file.name.toLowerCase();
-  const extOk = ALLOWED_EXT.some((e) => lower.endsWith(e));
-  const mimeOk = ALLOWED_MIME_PREFIXES.some((p) => file.type.startsWith(p)) || !file.type;
-  if (!extOk && !mimeOk) return { ok: false as const, error: "Unsupported file type" };
+  if (!file.size || !ALLOWED_MIMES.has(file.type.split(";")[0])) return { ok: false as const, error: "Choose a supported image, PDF, audio or video file." };
   return { ok: true as const };
 }
 
@@ -101,7 +100,11 @@ export function Inbox({ initialId }: { initialId?: string }) {
   const roommateListings = useFanecto((s) => s.roommateListings);
   const roommateConnections = useFanecto((s) => s.roommateConnections);
   const sendMessage = useFanecto((s) => s.sendMessage);
-  const markConversationRead = useFanecto((s) => s.markConversationRead);
+  const [syncError, setSyncError] = useState(false);
+  const [nearBottom, setNearBottom] = useState(true);
+  const nearBottomRef = useRef(true);
+  const lastThreadRef = useRef<string | undefined>(undefined);
+  const desktop = !useIsNarrow(768);
   const acceptRoommate = useFanecto((s) => s.acceptRoommateConnection);
   const declineRoommate = useFanecto((s) => s.declineRoommateConnection);
 
@@ -131,6 +134,9 @@ export function Inbox({ initialId }: { initialId?: string }) {
   const chunksRef = useRef<Blob[]>([]);
   const recordTimerRef = useRef<number | null>(null);
   const recordStartRef = useRef<number>(0);
+  const recordingRequest = useRef(0);
+  const draftMediaRef = useRef<{ files: ChatAttachment[]; voice: string | undefined }>({ files: [], voice: undefined });
+  draftMediaRef.current = { files: pendingFiles, voice: voicePreview?.url };
 
   const messagesBase = useMemo(() => {
     if (!user) return "/messages";
@@ -169,8 +175,14 @@ export function Inbox({ initialId }: { initialId?: string }) {
   );
 
   function stopRecordingInternal() {
+    recordingRequest.current++;
     try {
-      mediaRecorderRef.current?.stop();
+      const recorder = mediaRecorderRef.current;
+      if (recorder) {
+        recorder.onstop = () => recorder.stream.getTracks().forEach(t => t.stop());
+        if (recorder.state !== "inactive") recorder.stop();
+        recorder.stream.getTracks().forEach(t => t.stop());
+      }
     } catch {
       /* ignore */
     }
@@ -199,11 +211,50 @@ export function Inbox({ initialId }: { initialId?: string }) {
     }
   }, [urlId, conversations, localActive]);
 
-  useEffect(() => {
-    if (active && !invalidId) markConversationRead(active);
-  }, [active, invalidId, markConversationRead]);
+
 
   const conv = active ? conversations.find((c) => c.id === active) : undefined;
+  const viewerId = user?.id;
+  useEffect(() => {
+    if (!viewerId) return;
+    let stopped = false;
+    let running = false;
+    async function refresh() {
+      if (running || stopped || document.visibilityState !== "visible") return;
+      running = true;
+      try {
+        const rows = (await messaging.listConversations()).map(messaging.toConversation);
+        if (stopped || useFanecto.getState().sessionUserId !== viewerId) return;
+        useFanecto.setState({ conversations: rows });
+        if (active && rows.some(c => c.id === active) && (desktop || mobileChat)) {
+          const incoming = (await messaging.listMessages(active)).map(messaging.toMessage);
+          if (stopped || document.visibilityState !== "visible" || useFanecto.getState().sessionUserId !== viewerId) return;
+          useFanecto.setState(s => {
+            const merged = new Map(s.messages.map(m => [m.id, m]));
+            incoming.forEach(m => merged.set(m.id, m));
+            return { messages: [...merged.values()] };
+          });
+          const latest = incoming.filter(m => m.senderId !== viewerId).at(-1);
+          const row = rows.find(c => c.id === active);
+          if (nearBottomRef.current && latest && row && (!row.lastReadAt || Date.parse(latest.createdAt) > Date.parse(row.lastReadAt))) {
+            const receipt = await messaging.markConversationRead(active, latest.id);
+            if (!stopped && useFanecto.getState().sessionUserId === viewerId) useFanecto.setState(s => ({
+              conversations: s.conversations.map(c => c.id === active ? { ...c, lastReadAt: receipt.last_read_at, unreadCount: 0 } : c),
+            }));
+          }
+        }
+        if (!stopped) setSyncError(false);
+      } catch {
+        if (!stopped) setSyncError(true);
+      } finally {
+        running = false;
+      }
+    }
+    void refresh();
+    const timer = window.setInterval(refresh, 3000);
+    document.addEventListener("visibilitychange", refresh);
+    return () => { stopped = true; window.clearInterval(timer); document.removeEventListener("visibilitychange", refresh); };
+  }, [active, desktop, mobileChat, viewerId]);
 
   const filteredConversations = useMemo(() => {
     let list = conversations;
@@ -269,14 +320,28 @@ export function Inbox({ initialId }: { initialId?: string }) {
     !inspectionChatLocked;
 
   useEffect(() => {
-    bottomRef.current?.scrollIntoView({ behavior: "smooth" });
-  }, [thread.length, active]);
+    const viewport = bottomRef.current?.closest<HTMLElement>("[data-radix-scroll-area-viewport]");
+    if (!viewport) return;
+    if (lastThreadRef.current !== active) {
+      lastThreadRef.current = active;
+      nearBottomRef.current = true;
+      setNearBottom(true);
+    }
+    if (nearBottomRef.current) viewport.scrollTop = viewport.scrollHeight;
+    const onScroll = () => {
+      const near = viewport.scrollHeight - viewport.scrollTop - viewport.clientHeight < 80;
+      nearBottomRef.current = near;
+      setNearBottom(near);
+    };
+    viewport.addEventListener("scroll", onScroll);
+    return () => viewport.removeEventListener("scroll", onScroll);
+  }, [thread.length, active, desktop, mobileChat]);
 
   // Cleanup object URLs on unmount
   useEffect(() => {
     return () => {
-      pendingFiles.forEach((a) => a.previewUrl && URL.revokeObjectURL(a.previewUrl));
-      if (voicePreview?.url) URL.revokeObjectURL(voicePreview.url);
+      draftMediaRef.current.files.forEach((a) => a.previewUrl && URL.revokeObjectURL(a.previewUrl));
+      if (draftMediaRef.current.voice) URL.revokeObjectURL(draftMediaRef.current.voice);
       stopRecordingInternal();
     };
     // eslint-disable-next-line react-hooks/exhaustive-deps
@@ -316,7 +381,7 @@ export function Inbox({ initialId }: { initialId?: string }) {
   const chatDeepLink = (cid: string) => `${messagesBase}?c=${cid}`;
 
   const commitSend = async () => {
-    if (!active || !canCompose || sending) return;
+    if (!active || !canCompose || sending || recording) return;
     const hasText = Boolean(draft.trim());
     const hasFiles = pendingFiles.length > 0;
     const hasVoice = Boolean(voicePreview);
@@ -331,6 +396,8 @@ export function Inbox({ initialId }: { initialId?: string }) {
       });
       if (!result.blocked) {
         setDraft("");
+        pendingFiles.forEach(a => a.previewUrl && URL.revokeObjectURL(a.previewUrl));
+        if (voicePreview?.url) URL.revokeObjectURL(voicePreview.url);
         setPendingFiles([]);
         setVoicePreview(null);
         setSafetyWarning(null);
@@ -345,7 +412,7 @@ export function Inbox({ initialId }: { initialId?: string }) {
 
   const handleSend = (e?: React.FormEvent) => {
     e?.preventDefault();
-    if (!active || !canCompose || sending) return;
+    if (!active || !canCompose || sending || recording) return;
     const hasText = Boolean(draft.trim());
     const hasFiles = pendingFiles.length > 0;
     const hasVoice = Boolean(voicePreview);
@@ -380,9 +447,14 @@ export function Inbox({ initialId }: { initialId?: string }) {
         size: file.size,
         previewUrl: url,
         kind: attachmentKind(file.type, file.name),
+        file,
       });
     });
-    if (next.length) setPendingFiles((p) => [...p, ...next]);
+    if (next.length) setPendingFiles((p) => {
+      const combined = [...p, ...next];
+      combined.slice(4).forEach(a => a.previewUrl && URL.revokeObjectURL(a.previewUrl));
+      return combined.slice(0, 4);
+    });
     if (fileInputRef.current) fileInputRef.current.value = "";
   };
 
@@ -401,16 +473,27 @@ export function Inbox({ initialId }: { initialId?: string }) {
       setVoiceError("Voice notes aren’t supported in this browser.");
       return;
     }
+    const request = ++recordingRequest.current;
+    let stream: MediaStream | undefined;
     try {
-      const stream = await navigator.mediaDevices.getUserMedia({ audio: true });
-      const mr = new MediaRecorder(stream);
+      stream = await navigator.mediaDevices.getUserMedia({ audio: true });
+      if (request !== recordingRequest.current) { stream.getTracks().forEach(t => t.stop()); return; }
+      const mimeType = ["audio/webm;codecs=opus", "audio/mp4", "audio/ogg;codecs=opus"].find(type => MediaRecorder.isTypeSupported(type));
+      const mr = mimeType ? new MediaRecorder(stream, { mimeType }) : new MediaRecorder(stream);
       chunksRef.current = [];
       mr.ondataavailable = (ev) => {
         if (ev.data.size) chunksRef.current.push(ev.data);
       };
       mr.onstop = () => {
-        stream.getTracks().forEach((t) => t.stop());
+        mr.stream.getTracks().forEach((t) => t.stop());
         const blob = new Blob(chunksRef.current, { type: mr.mimeType || "audio/webm" });
+        mediaRecorderRef.current = null;
+        if (!blob.size || blob.size > MAX_FILE_BYTES) {
+          setVoiceError("Recording is empty or exceeds 8 MB."); setRecording(false);
+          if (recordTimerRef.current) window.clearInterval(recordTimerRef.current);
+          recordTimerRef.current = null;
+          return;
+        }
         const url = URL.createObjectURL(blob);
         const duration = Math.max(1, Math.round((Date.now() - recordStartRef.current) / 1000));
         setVoicePreview({ url, duration });
@@ -424,11 +507,14 @@ export function Inbox({ initialId }: { initialId?: string }) {
       recordStartRef.current = Date.now();
       setRecordSecs(0);
       recordTimerRef.current = window.setInterval(() => {
-        setRecordSecs(Math.round((Date.now() - recordStartRef.current) / 1000));
+        const elapsed = Math.round((Date.now() - recordStartRef.current) / 1000);
+        setRecordSecs(elapsed);
+        if (elapsed >= 300 && mr.state === "recording") mr.stop();
       }, 250);
       mr.start();
       setRecording(true);
     } catch {
+      stream?.getTracks().forEach(t => t.stop());
       setVoiceError("Microphone permission denied or unavailable.");
     }
   };
@@ -450,7 +536,7 @@ export function Inbox({ initialId }: { initialId?: string }) {
 
   const canSend =
     canCompose &&
-    !sending &&
+    !sending && !recording &&
     (Boolean(draft.trim()) || pendingFiles.length > 0 || Boolean(voicePreview));
 
   return (
@@ -458,8 +544,8 @@ export function Inbox({ initialId }: { initialId?: string }) {
       className={cn(
         "flex overflow-hidden rounded-2xl border border-border bg-card",
         /* Fill page under app header + mobile bottom nav */
-        "-mx-4 -mt-2 h-[calc(100dvh-4.5rem)] min-h-[24rem] sm:-mx-0 sm:mt-0",
-        "lg:h-[calc(100dvh-5.5rem)]",
+        "h-[calc(100dvh-9rem-env(safe-area-inset-bottom))] min-h-0",
+        "lg:h-[calc(100dvh-5rem)]",
       )}
     >
       {/* —— Inbox —— */}
@@ -525,6 +611,7 @@ export function Inbox({ initialId }: { initialId?: string }) {
                     <button
                       type="button"
                       data-conversation-id={c.id}
+                      disabled={sending}
                       onClick={() => setActiveConversation(c.id, { mobile: true })}
                       className={cn(
                         "flex w-full gap-2.5 border-b border-border/60 px-3 py-2.5 text-left transition-colors",
@@ -586,7 +673,7 @@ export function Inbox({ initialId }: { initialId?: string }) {
           !mobileChat ? "hidden md:flex" : "flex",
         )}
       >
-        {conv && other ? (
+        {conv ? (
           <>
             <header className="flex shrink-0 items-center gap-2 border-b border-border px-3 py-2.5">
               <button
@@ -596,26 +683,27 @@ export function Inbox({ initialId }: { initialId?: string }) {
                   setMobileChat(false);
                   void navigate({ to: pathname.split("?")[0] || messagesBase, search: {} as Record<string, never> });
                 }}
+                disabled={sending}
                 aria-label="Back to inbox"
               >
                 <ChevronLeft className="size-5" />
               </button>
               <Link
                 to="/people/$id"
-                params={{ id: other.id }}
+                params={{ id: other?.id ?? conv.participantIds.find(id => id !== user.id) ?? user.id }}
                 search={{ from: chatDeepLink(conv.id) }}
                 className="flex min-w-0 flex-1 items-center gap-2.5 rounded-lg py-0.5 hover:bg-secondary/50"
               >
                 <img
-                  src={other.avatar}
+                  src={other?.avatar}
                   alt=""
                   className="size-9 shrink-0 rounded-full object-cover"
                 />
                 <div className="min-w-0">
-                  <p className="truncate text-sm font-semibold">{other.displayName}</p>
+                  <p className="truncate text-sm font-semibold">{other?.displayName ?? "Conversation"}</p>
                   <p className="truncate text-[11px] text-muted-foreground">
                     {contextLabel(conv.context)}
-                    {other.role ? ` · ${other.role}` : ""}
+                    {other?.role ? ` · ${other.role}` : ""}
                   </p>
                 </div>
               </Link>
@@ -647,6 +735,7 @@ export function Inbox({ initialId }: { initialId?: string }) {
               </div>
             ) : null}
 
+            {syncError && <p role="status" className="shrink-0 px-3 py-1 text-xs text-destructive">Chat is reconnecting…</p>}
             <ScrollArea className="min-h-0 flex-1 px-3 py-3">
               <div className="mx-auto flex max-w-2xl flex-col gap-1.5">
                 {thread.length === 0 ? (
@@ -710,9 +799,12 @@ export function Inbox({ initialId }: { initialId?: string }) {
                           {m.attachments?.map((a) => (
                             <AttachmentBubble key={a.id} attachment={a} mine={mine} />
                           ))}
-                          {m.body && m.body !== "Voice note" && m.body !== "Attachment" ? (
-                            <p>{m.body}</p>
-                          ) : null}
+                          {m.body ? <p className="whitespace-pre-wrap break-words">{m.body}</p> : null}
+                          {mine && (() => {
+                            const peers = conv.participantIds.filter(id => id !== user.id);
+                            const seen = peers.length > 0 && peers.every(id => Date.parse(conv.peerReads?.[id] ?? "") >= Date.parse(m.createdAt));
+                            return <span className="flex justify-end" aria-label={seen ? "Read" : "Sent"} title={seen ? "Read" : "Sent"}>{seen ? <CheckCheck className="size-4 text-sky-300" /> : <Check className="size-4 opacity-75" />}</span>;
+                          })()}
                         </div>
                         {m.warning ? (
                           <p className="mt-0.5 max-w-[min(85%,24rem)] text-[10px] text-destructive">
@@ -727,6 +819,11 @@ export function Inbox({ initialId }: { initialId?: string }) {
               </div>
             </ScrollArea>
 
+            {!nearBottom && <button type="button" className="mx-auto my-1 rounded-full bg-secondary px-3 py-1 text-xs" onClick={() => {
+              const viewport = bottomRef.current?.closest<HTMLElement>("[data-radix-scroll-area-viewport]");
+              if (viewport) viewport.scrollTop = viewport.scrollHeight;
+              nearBottomRef.current = true; setNearBottom(true);
+            }}>Jump to latest</button>}
             {/* Composer */}
             <div className="shrink-0 border-t border-border bg-card px-3 py-2 pb-[max(0.5rem,env(safe-area-inset-bottom))]">
               {conv?.context === "inspection" &&
@@ -815,7 +912,7 @@ export function Inbox({ initialId }: { initialId?: string }) {
                   type="file"
                   className="hidden"
                   multiple
-                  accept="image/*,.pdf,.txt,.doc,.docx,audio/*"
+                  accept="image/jpeg,image/png,image/gif,image/webp,.pdf,audio/mpeg,audio/mp4,audio/webm,audio/ogg,video/mp4,video/webm"
                   onChange={(e) => onPickFiles(e.target.files)}
                 />
                 <Button
@@ -823,7 +920,7 @@ export function Inbox({ initialId }: { initialId?: string }) {
                   size="icon"
                   variant="ghost"
                   className="size-10 shrink-0"
-                  disabled={!canCompose}
+                  disabled={!canCompose || sending || recording}
                   onClick={() => fileInputRef.current?.click()}
                   aria-label="Attach file"
                 >
@@ -841,14 +938,15 @@ export function Inbox({ initialId }: { initialId?: string }) {
                   rows={1}
                   placeholder={canCompose ? "Write a message…" : "Messaging unavailable"}
                   disabled={!canCompose || sending}
-                  className="max-h-28 min-h-10 flex-1 resize-none rounded-xl border-0 bg-secondary/60 px-3 py-2.5 text-sm shadow-none outline-none focus-visible:ring-1 focus-visible:ring-ring"
+                  aria-label="Write a message"
+                  className="max-h-28 min-h-10 min-w-0 flex-1 resize-none rounded-xl border-0 bg-secondary/60 px-3 py-2.5 text-sm shadow-none outline-none focus-visible:ring-1 focus-visible:ring-ring"
                 />
                 <Button
                   type="button"
                   size="icon"
                   variant="ghost"
                   className="size-10 shrink-0"
-                  disabled={!canCompose || recording}
+                  disabled={!canCompose || sending || recording || Boolean(voicePreview)}
                   onClick={() => (recording ? stopRecording() : startRecording())}
                   aria-label={recording ? "Stop recording" : "Record voice note"}
                 >
@@ -1389,6 +1487,29 @@ function AttachmentBubble({
   attachment: ChatAttachment;
   mine: boolean;
 }) {
+  const [url, setUrl] = useState<string | null>(null);
+  const [loading, setLoading] = useState(false);
+  async function openAttachment() {
+    if (!attachment.messageId || !attachment.conversationId || attachment.attachmentIndex === undefined) return;
+    setLoading(true);
+    try {
+      const result = await messaging.attachmentUrl(attachment.conversationId, attachment.messageId, attachment.attachmentIndex);
+      setUrl(result.url);
+    } catch {
+      toast.error("Could not open attachment. Try again.");
+    } finally { setLoading(false); }
+  }
+  if (attachment.messageId) return (
+    <div className="space-y-2 min-w-0 text-xs">
+      <p className="break-all">{attachment.name} · {formatBytes(attachment.size)}</p>
+      {url && attachment.kind === "audio" ? <audio controls src={url} className="max-w-full w-56" onError={() => setUrl(null)} /> : null}
+      {url && attachment.kind === "image" ? <img src={url} alt={attachment.name} className="max-h-40 rounded-lg object-contain" onError={() => setUrl(null)} /> : null}
+      {url && attachment.kind !== "audio" && attachment.kind !== "image" ? <a href={url} target="_blank" rel="noopener noreferrer" className="underline">Open file</a> : null}
+      <button type="button" disabled={loading} className="underline" onClick={() => void openAttachment()}>
+        {loading ? "Loading…" : url ? "Refresh link" : attachment.kind === "audio" ? "Load voice note" : "Open attachment"}
+      </button>
+    </div>
+  );
   return (
     <div className={cn("flex items-center gap-2 text-xs", mine ? "text-primary-foreground/90" : "")}>
       {attachment.kind === "image" && attachment.previewUrl ? (
@@ -1447,8 +1568,7 @@ function VoiceBubble({
           const a = audioRef.current;
           if (!a) return;
           if (a.paused) {
-            void a.play();
-            setPlaying(true);
+            void a.play().then(() => setPlaying(true)).catch(() => toast.error("Audio could not be played."));
           } else {
             a.pause();
             setPlaying(false);
