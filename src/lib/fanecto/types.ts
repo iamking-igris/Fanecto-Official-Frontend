@@ -637,6 +637,7 @@ export interface Conversation {
   /** Caller's last-read ISO timestamp. Null when they have never opened it. */
   lastReadAt?: string | null;
   peerReads?: Record<string, string | null>;
+  participantNames?: Record<string, string>;
   /** Unread messages for the caller, from the conversation list. */
   unreadCount?: number;
 }
