@@ -124,7 +124,10 @@ export function Inbox({ initialId }: { initialId?: string }) {
   const [replyDraft, setReplyDraft] = useState<MessagePreview | null>(null);
   const [interactionBusy, setInteractionBusy] = useState(false);
   const composerRef = useRef<HTMLTextAreaElement>(null);
-  useEffect(() => setReplyDraft(null), [active]);
+  const [referenceMessage, setReferenceMessage] = useState<ChatMessage | null>(null);
+  const activeRef = useRef(active);
+  activeRef.current = active;
+  useEffect(() => { setReplyDraft(null); setReferenceMessage(null); }, [active]);
   const [sending, setSending] = useState(false);
   const [safetyWarning, setSafetyWarning] = useState<MessageSafetyResult | null>(null);
   const [query, setQuery] = useState("");
@@ -391,10 +394,18 @@ export function Inbox({ initialId }: { initialId?: string }) {
 
   const chatDeepLink = (cid: string) => `${messagesBase}?c=${cid}`;
   const participantName = (id: string) => id === user.id ? "You" : conv?.participantNames?.[id] ?? users.find(u => u.id === id)?.displayName ?? "Chat participant";
-  const jumpTo = (id: string) => {
+  const jumpTo = async (id: string) => {
     const target = document.getElementById(`chat-message-${id}`);
-    if (target) target.scrollIntoView({ block: "center", behavior: "smooth" });
-    else toast.info("This message is outside the loaded history.");
+    if (target) {
+      target.scrollIntoView({ block: "center", behavior: "smooth" });
+      return;
+    }
+    if (!active) return;
+    const conversationId = active;
+    try {
+      const message = messaging.toMessage(await messaging.getMessage(conversationId, id));
+      if (activeRef.current === conversationId && useFanecto.getState().sessionUserId === user.id) setReferenceMessage(message);
+    } catch { toast.error("Could not load the original message."); }
   };
   const startReply = (m: ChatMessage) => {
     setReplyDraft({ id: m.id, senderId: m.senderId, body: (m.body || (m.attachments?.[0]?.kind === "audio" ? "Voice note" : "Attachment")).slice(0, 200), kind: m.kind ?? "text" });
@@ -1079,6 +1090,19 @@ export function Inbox({ initialId }: { initialId?: string }) {
           />
         </ScrollArea>
       </aside>
+
+      <Dialog open={Boolean(referenceMessage)} onOpenChange={open => !open && setReferenceMessage(null)}>
+        <DialogContent className="max-w-md max-h-[80dvh] overflow-y-auto">
+          <DialogHeader>
+            <DialogTitle>Original message</DialogTitle>
+            <DialogDescription>{referenceMessage ? `${participantName(referenceMessage.senderId)} · ${formatDateTime(referenceMessage.createdAt)}` : ""}</DialogDescription>
+          </DialogHeader>
+          {referenceMessage && <div className="space-y-3 rounded-lg bg-secondary/60 p-3 text-sm">
+            {referenceMessage.body && <p className="whitespace-pre-wrap break-words">{referenceMessage.body}</p>}
+            {referenceMessage.attachments?.map(a => <AttachmentBubble key={a.id} attachment={a} mine={false} />)}
+          </div>}
+        </DialogContent>
+      </Dialog>
 
       {/* Mobile details sheet */}
       <Dialog open={Boolean(safetyWarning)} onOpenChange={(o) => !o && setSafetyWarning(null)}>
