@@ -294,7 +294,7 @@ interface FanectoActions {
     relatedRef?: string;
   }) => Promise<{ ok: boolean; id?: string; error?: string }>;
   toggleSave: (propertyId: string) => Promise<{ ok: boolean; error?: string }>;
-  sendMessage: (conversationId: string, body: string, extras?: { attachments?: import("./types").ChatMessage["attachments"]; voiceUrl?: string; voiceDurationSec?: number }) => Promise<{ warned?: string; blocked?: boolean }>;
+  sendMessage: (conversationId: string, body: string, extras?: { attachments?: import("./types").ChatMessage["attachments"]; voiceUrl?: string; voiceDurationSec?: number; replyToId?: string }) => Promise<{ warned?: string; blocked?: boolean }>;
   markConversationRead: (conversationId: string) => void;
   startRentalConversation: (propertyId: string) => Promise<{ ok: boolean; conversationId?: string; error?: string }>;
   bookAndPayInspection: (propertyId: string, inspectorId: string) => string;
@@ -1269,8 +1269,7 @@ export const useFanecto = createWithEqualityFn<FanectoState & FanectoActions>()(
 
         // Client-side circumvention warning still applies (local rule); the
         // message itself is sent to the server, which is authoritative for
-        // delivery. Attachments/voice notes have no backend field yet — only
-        // the text body is transmitted, so nothing extra is fabricated.
+        // delivery. Binary content is uploaded privately before creating the message.
         let warned: string | undefined;
         let circumventionWarnings = conv.circumventionWarnings;
         let restricted: boolean = conv.restricted;
@@ -1284,11 +1283,20 @@ export const useFanecto = createWithEqualityFn<FanectoState & FanectoActions>()(
         }
 
         try {
-          const dto = await svcMessaging.sendMessage(
-            conversationId,
-            body.trim() ||
-              (extras?.voiceUrl ? "Voice note" : extras?.attachments?.length ? "Attachment" : ""),
-          );
+          const attachments: svcMessaging.MessageAttachmentInput[] = [];
+          for (const item of extras?.attachments ?? []) {
+            if (!item.file) throw new Error("Please select the file again.");
+            const upload = await svcUploads.uploadFile(item.file, "chat_attachment");
+            attachments.push({ object_key: upload.object_key, name: item.name, duration: item.duration });
+          }
+          if (extras?.voiceUrl) {
+            const blob = await (await fetch(extras.voiceUrl)).blob();
+            const ext = blob.type.includes("mp4") ? "m4a" : blob.type.includes("ogg") ? "ogg" : "weba";
+            const file = new File([blob], `Voice note.${ext}`, { type: blob.type });
+            const upload = await svcUploads.uploadFile(file, "chat_attachment");
+            attachments.push({ object_key: upload.object_key, name: file.name, duration: extras.voiceDurationSec });
+          }
+          const dto = await svcMessaging.sendMessage(conversationId, body.trim(), attachments, extras?.replyToId);
           const msg = svcMessaging.toMessage(dto);
           set((st) => ({
             messages: mergeServerRows(st.messages, [msg]),
@@ -1298,7 +1306,7 @@ export const useFanecto = createWithEqualityFn<FanectoState & FanectoActions>()(
                 : c,
             ),
           }));
-          return { warned, blocked: restricted && circumventionWarnings >= 3 };
+          return { warned, blocked: false };
         } catch (err) {
           // The server refused (gate, restriction, missing conversation):
           // surface it as a block so the UI never claims delivery.

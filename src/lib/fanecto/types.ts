@@ -636,6 +636,9 @@ export interface Conversation {
   updatedAt: string;
   /** Caller's last-read ISO timestamp. Null when they have never opened it. */
   lastReadAt?: string | null;
+  peerReads?: Record<string, string | null>;
+  participantNames?: Record<string, string>;
+  pinnedMessage?: MessagePreview;
   /** Unread messages for the caller, from the conversation list. */
   unreadCount?: number;
 }
@@ -647,7 +650,19 @@ export interface ChatAttachment {
   size: number;
   /** Local object URL for mock preview only — not a server URL */
   previewUrl?: string;
+  file?: File;
+  duration?: number;
+  messageId?: string;
+  conversationId?: string;
+  attachmentIndex?: number;
   kind: "image" | "document" | "audio" | "other";
+}
+
+export interface MessagePreview {
+  id: string;
+  senderId: string;
+  body: string;
+  kind: string;
 }
 
 export interface ChatMessage {
@@ -667,6 +682,9 @@ export interface ChatMessage {
   /** Structured message kinds for inspection workflow */
   kind?: "text" | "quote" | "system";
   quoteId?: string;
+  replyTo?: MessagePreview;
+  likeCount?: number;
+  likedByMe?: boolean;
 }
 
 export interface Review {

@@ -165,7 +165,7 @@ export function isPublicUploadPurpose(purpose: UploadPurpose): boolean {
 
 /** Property images and walkthrough videos must be confirmed before their URL is stored. */
 export function uploadNeedsComplete(purpose: UploadPurpose): boolean {
-  return purpose === "property_image" || purpose === "property_video";
+  return purpose === "property_image" || purpose === "property_video" || purpose === "chat_attachment";
 }
 
 /**
@@ -227,7 +227,7 @@ export async function uploadFile(
   opts: { maxBytes?: number } = {},
 ): Promise<UploadedFile> {
   const video = purpose === "property_video";
-  const contentType = video ? assertPropertyVideo(file) : file.type || "application/octet-stream";
+  const contentType = video ? assertPropertyVideo(file) : normalizedMime(file.type || "") || "application/octet-stream";
   const slot = await presignUpload({
     purpose,
     content_type: contentType,
@@ -240,7 +240,7 @@ export async function uploadFile(
     bytes: file,
     headers: putHeadersForSlot(slot.provider, slot.headers, contentType),
     auth: slot.provider === "local",
-    timeoutMs: video ? PROPERTY_VIDEO_PUT_TIMEOUT_MS : undefined,
+    timeoutMs: video || purpose === "chat_attachment" ? PROPERTY_VIDEO_PUT_TIMEOUT_MS : undefined,
   });
 
   const completed = uploadNeedsComplete(purpose)

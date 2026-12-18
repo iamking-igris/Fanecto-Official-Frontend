@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import { describe, it } from "node:test";
 
-import { toConversation, type ConversationDto } from "./messaging.ts";
+import { toConversation, toMessage, type ConversationDto } from "./messaging.ts";
 
 function dto(over: Partial<ConversationDto> = {}): ConversationDto {
   return {
@@ -29,4 +29,36 @@ describe("toConversation", () => {
     assert.equal(row.unreadCount, 0);
     assert.equal(row.lastReadAt, null);
   });
+});
+
+it("uses server activity and peer read cursors", () => {
+  const stamp = "2026-12-04T12:00:00Z";
+  const row = toConversation(dto({ updated_at: stamp, peer_reads: { them: stamp } }));
+  assert.equal(row.updatedAt, stamp);
+  assert.equal(row.peerReads?.them, stamp);
+});
+
+it("maps a server attachment to its authorized message reference", () => {
+  const msg = toMessage({
+    id: "m1", conversation_id: "c1", sender_id: "me", body: "", kind: "attachment",
+    created_at: "2026-12-04T12:00:00Z",
+    attachments: [{ object_key: "private-key", name: "voice.weba", mime_type: "audio/webm", size: 123, duration: 5 }],
+  });
+  assert.equal(msg.attachments?.[0]?.kind, "audio");
+  assert.equal(msg.attachments?.[0]?.messageId, "m1");
+  assert.equal(msg.attachments?.[0]?.attachmentIndex, 0);
+  assert.equal(msg.attachments?.[0]?.previewUrl, undefined);
+});
+
+it("maps message interaction data and shared pin", () => {
+  const preview = { id: "first", sender_id: "them", kind: "text", body: "Available?" };
+  const row = toConversation(dto({ pinned_message: preview }));
+  assert.equal(row.pinnedMessage?.id, "first");
+  const msg = toMessage({
+    id: "second", conversation_id: "c1", sender_id: "me", body: "Yes", kind: "text",
+    created_at: "2026-12-04T12:00:00Z", reply_to: preview, like_count: 2, liked_by_me: true,
+  });
+  assert.equal(msg.replyTo?.senderId, "them");
+  assert.equal(msg.likeCount, 2);
+  assert.equal(msg.likedByMe, true);
 });

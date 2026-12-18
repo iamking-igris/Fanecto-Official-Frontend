@@ -362,7 +362,8 @@ export function AppShell({
           </header>
           <div
             className={cn(
-              "page-enter flex-1 px-4 py-6 pb-28 lg:px-8 lg:pb-10",
+              "page-enter flex-1",
+              pathname.replace(/\/$/, "").endsWith("/messages") ? "px-3 py-2 lg:px-5" : "px-4 py-6 pb-28 lg:px-8 lg:pb-10",
               dark && "text-ops-foreground",
             )}
           >
