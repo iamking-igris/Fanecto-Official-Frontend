@@ -6,32 +6,14 @@ export function AuthLayout({ children }: { children: ReactNode }) {
     <main className="mx-auto grid min-h-dvh max-w-screen-2xl bg-background lg:grid-cols-[45%_1fr]">
       <aside className="sticky top-0 hidden h-dvh p-5 lg:block">
         <div className="relative flex h-full items-end overflow-hidden rounded-3xl bg-charcoal p-10 xl:p-14">
-          <svg aria-hidden="true" viewBox="0 0 600 800" preserveAspectRatio="xMidYMid slice" className="absolute inset-0 size-full">
-            <defs>
-              <linearGradient id="auth-sky" x2="0" y2="1">
-                <stop stopColor="#164b50" />
-                <stop offset="1" stopColor="#9bbab0" />
-              </linearGradient>
-              <linearGradient id="auth-wall" x2="1" y2="1">
-                <stop stopColor="#f0e6d2" />
-                <stop offset="1" stopColor="#b4b5a1" />
-              </linearGradient>
-            </defs>
-            <path fill="url(#auth-sky)" d="M0 0h600v800H0z" />
-            <circle cx="460" cy="145" r="85" fill="#f5dfac" opacity=".7" />
-            <path fill="#527a70" d="M0 400 150 280 310 420 470 260 600 370V800H0z" />
-            <path fill="#274d48" d="M0 560 600 490V800H0z" />
-            <path fill="#213b39" d="m72 340 238-146 235 146-25 32-210-125-215 125z" />
-            <path fill="url(#auth-wall)" d="M105 350 310 228 510 350V615H105z" />
-            <path fill="#899b8d" d="M510 350 560 390V590L510 615z" />
-            <path fill="#254e50" d="M140 390h118v105H140zM360 390h115v105H360z" />
-            <path stroke="#e6ddc7" strokeWidth="6" d="M199 390v105m-59-52h118m160-53v105m-58-52h115" />
-            <path fill="#bd8e58" d="M280 456h62v159h-62z" />
-            <circle cx="330" cy="540" r="4" fill="#f9e4b7" />
-            <path fill="#d1c4a9" d="M260 615h100l80 185H180z" />
-            <path fill="#365d50" d="M0 650Q90 550 160 680T320 800H0zM600 600Q500 550 440 710L400 800H600z" />
-          </svg>
-          <div className="absolute inset-0 bg-gradient-to-t from-black/85 via-black/15 to-transparent" />
+          <div
+            aria-hidden="true"
+            className="absolute inset-0 bg-cover bg-[position:61%_center]"
+            style={{
+              backgroundImage:
+                "linear-gradient(to top, rgba(21,12,10,0.92), rgba(21,12,10,0.64) 28%, rgba(21,12,10,0.08) 63%, transparent), url('/og.jpg')",
+            }}
+          />
           <div className="relative text-white">
             <p className="mb-4 text-xs font-semibold tracking-[0.2em]">
               STUDENT HOUSING
