@@ -139,6 +139,7 @@ export function Inbox({ initialId }: { initialId?: string }) {
   const activeRef = useRef(active);
   activeRef.current = active;
   useEffect(() => { setReplyDraft(null); setReferenceMessage(null); }, [active]);
+  const [dismissedNotices, setDismissedNotices] = useState(() => new Set<string>());
   const [sending, setSending] = useState(false);
   const [safetyWarning, setSafetyWarning] = useState<MessageSafetyResult | null>(null);
   const [query, setQuery] = useState("");
@@ -730,14 +731,30 @@ export function Inbox({ initialId }: { initialId?: string }) {
               </button>
             </header>
 
-            {conv.context === "rental" ? (
-              <div className="flex shrink-0 items-center justify-between gap-2 border-b bg-secondary/40 px-3 py-1.5">
-                <span className="text-xs text-muted-foreground">Keep chats and payments on Fanecto to track your rent and reduce the risk of scams.{screened && <span className="block mt-1">We check text, photos and voice notes for off-platform contact and payments. <a href="/terms" className="underline">Rules</a></span>}{screened && user.role==="landlord" && <SafetyButton/>}</span>
+            {conv.context === "rental" && !dismissedNotices.has(conv.id) && (
+              <div className="flex shrink-0 items-center gap-1 border-b bg-secondary/40 py-1 pl-3 pr-1">
+                <p className="min-w-0 flex-1 text-xs text-muted-foreground">
+                  Keep chats and payments on Fanecto to track your rent and reduce the risk of scams.
+                  {screened && <> <a href="/terms" className="underline underline-offset-2">Rules</a></>}
+                </p>
+                <button
+                  type="button"
+                  aria-label="Dismiss rental safety notice"
+                  className="grid size-8 shrink-0 place-items-center rounded-full text-muted-foreground/70 hover:bg-secondary hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring"
+                  onClick={() => setDismissedNotices(previous => new Set(previous).add(conv.id))}
+                >
+                  <X className="size-4" strokeWidth={1.5} aria-hidden="true" />
+                </button>
+              </div>
+            )}
+            {conv.context === "rental" && (
+              <div className="flex shrink-0 items-center justify-between gap-2 border-b px-3 py-1.5 empty:hidden">
+                {screened && user.role === "landlord" && <SafetyButton />}
                 {!conv.restricted && conv.propertyId && other && ["student","seeker"].includes(other.role) &&
                  ["landlord","agent"].includes(user.role) &&
                   <RequestRent key={conv.id} chatId={conv.id} propertyId={conv.propertyId} tenant={peerName} tenantId={other.id}/>}
               </div>
-            ) : null}
+            )}
             {conv.context === "inspection" && inspection && !inspection.paidAt ? (
               <p className="shrink-0 border-b border-border bg-secondary/40 px-3 py-1.5 text-[11px] text-muted-foreground">
                 Keep negotiating and paying through Fanecto so your inspection and payment stay protected.
