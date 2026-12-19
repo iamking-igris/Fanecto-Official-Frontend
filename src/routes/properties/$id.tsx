@@ -11,7 +11,6 @@ import { getProperty, toProperty } from "@/api/services/properties";
 import { ErrorState } from "@/components/fanecto/empty-state";
 import { PropertyTourVideo } from "@/components/fanecto/video-upload";
 import { FanectoVerifiedBadge, IdentityVerifiedBadge, InspectedBadge } from "@/components/fanecto/badges";
-import { CheckoutPanel } from "@/components/fanecto/checkout-panel";
 import { PropertyMap } from "@/components/fanecto/property-map";
 import { Stars } from "@/components/fanecto/stars";
 import { SmartShell } from "@/components/layout/smart-shell";
@@ -29,8 +28,6 @@ import {
   inspectionSplit,
   rentPeriodLabel,
   propertyTypeLabel,
-  rentalFee,
-  rentalTotal,
   unitsAvailabilityLabel,
 } from "@/lib/fanecto/format";
 import { forgetProperty, rememberProperty, useCurrentFanectoUser, useFanecto } from "@/lib/fanecto/store";
@@ -514,8 +511,7 @@ function PropertyDetailPage() {
                 </Button>
               </div>
               <p className="mt-3 text-xs text-muted-foreground">
-                Fanecto fee on rent paid here is 5% of total rent, shown before you pay. Rent is captured by the
-                backend&apos;s payment provider — until one is configured, the server records a mock capture.
+                Agree on rent in chat. Review the dates and any refundable deposit before paying.
               </p>
             </Card>
           </aside>
@@ -628,20 +624,11 @@ function PropertyDetailPage() {
           <DialogHeader>
             <DialogTitle>Pay rent through Fanecto</DialogTitle>
             <DialogDescription>
-              {formatNaira(property.annualRent)} rent · Fanecto fee 5% = {formatNaira(rentalFee(property.annualRent))}.
-              Agent commission is not added unless an agreement specifies it — and Fanecto may only record that
-              agreement.
+              Request an agreement in chat or review a request already sent to you.
             </DialogDescription>
           </DialogHeader>
-          <CheckoutPanel
-            title="Rental payment"
-            lines={[
-              { label: "Annual rent", value: property.annualRent },
-              { label: "Fanecto fee (5%)", value: rentalFee(property.annualRent) },
-            ]}
-            total={rentalTotal(property.annualRent)}
-            disclaimer="Availability is re-checked when a payment is committed. A failed uncaptured payment is not a refund."
-          />
+          <Button asChild><Link to="/payments">My rent requests</Link></Button>
+          <Button variant="outline" disabled={messaging} onClick={()=>void messageLandlord()}>Message landlord</Button>
         </DialogContent>
       </Dialog>
 

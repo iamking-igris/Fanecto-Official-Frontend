@@ -343,6 +343,7 @@ export interface RentalTransaction {
   landlordId: string;
   agentId?: string;
   grossRent: number;
+  test?: boolean;
   fanectoFee: number;
   status: PaymentStatus;
   createdAt: string;
@@ -543,7 +544,19 @@ export interface PaymentRequest {
   totalPayable: number;
   notes?: string;
   dueDate: string;
-  status: "awaiting_payment" | "paid" | "cancelled" | "expired";
+  status: "awaiting_acceptance" | "awaiting_payment" | "paid" | "cancelled" | "declined" | "expired" | "refunded" | "review_required" | "superseded";
+  propertyTitle?: string;
+  providerName?: string;
+  tenantName?: string;
+  months?: number;
+  renewalOf?: string;
+  deposit: number;
+  netRent?: number;
+  acceptedAt?: string;
+  reservedUntil?: string;
+  reference?: string;
+  test: boolean;
+  checkoutMode: "mock" | "paystack_test" | "paystack" | "disabled";
   createdAt: string;
   paidAt?: string;
   paymentId?: string;
@@ -685,7 +698,7 @@ export interface ChatMessage {
   voiceUrl?: string;
   status?: "sending" | "sent" | "failed";
   /** Structured message kinds for inspection workflow */
-  kind?: "text" | "quote" | "system";
+  kind?: "text" | "quote" | "system" | "rent";
   quoteId?: string;
   replyTo?: MessagePreview;
   likeCount?: number;

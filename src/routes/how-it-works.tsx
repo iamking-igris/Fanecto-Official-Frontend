@@ -28,13 +28,13 @@ const STEPS = [
     n: "04",
     icon: Handshake,
     title: "Connect",
-    body: "Rental chats stay on Fanecto because of the 5% platform fee — repeated attempts to move payment off-platform are warned. Inspection chat opens before payment; roommate chat unlocks after the ₦3,000 connection fee.",
+    body: "Keep rental chats and payments on Fanecto — repeated attempts to move payment off-platform are warned. Inspection chat opens before payment; roommate chat unlocks after the ₦3,000 connection fee.",
   },
   {
     n: "05",
     icon: Wallet,
     title: "Transact",
-    body: "Rent paid through Fanecto includes a 5% fee, shown before capture. Roommate posting is free; connecting costs ₦3,000. There are no agent subscription plans.",
+    body: "Review your agreement in chat and pay the agreed total. Roommate posting is free; connecting costs ₦3,000. There are no agent subscription plans.",
   },
   {
     n: "06",
@@ -69,7 +69,7 @@ function HowItWorks() {
 
       <div className="mx-auto max-w-6xl px-4 py-12 sm:py-16">
         <div className="grid gap-3 sm:grid-cols-3">
-          <FeeTile label="Rental through Fanecto" value="5%" hint="Shown before you pay" />
+          <FeeTile label="Rental through Fanecto" value="5%" hint="Deducted from provider earnings" />
           <FeeTile label="Inspection split" value="20 / 80" hint="After a completed visit" />
           <FeeTile label="Roommate connection" value="₦3,000" hint="Paid by the person who connects" />
         </div>

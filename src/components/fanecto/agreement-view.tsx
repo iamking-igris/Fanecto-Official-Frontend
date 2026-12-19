@@ -30,8 +30,14 @@ export function AgreementList({ role }: { role: "landlord" | "agent" | "admin" }
         Both parties must accept before an agreement becomes active. Fanecto records the terms; this frontend does not
         settle commission.
       </p>
+      {role !== "admin" && (
+        <Link to={role === "landlord" ? "/landlord/payments" : "/agent/payments"}
+              className="mb-5 inline-block text-sm font-medium text-primary">
+          View rental agreements and receipts in Payments →
+        </Link>
+      )}
       {agreements.length === 0 ? (
-        <p className="text-sm text-muted-foreground">No agreements yet. Draft terms when both sides are ready.</p>
+        <p className="text-sm text-muted-foreground">No agent agreements yet. Draft terms when both sides are ready.</p>
       ) : (
       <ul className="space-y-3">
         {agreements.map((a) => {

@@ -22,9 +22,9 @@ function PricingPage() {
           <PriceCard
             title="Rental through Fanecto"
             price="5%"
-            unit="of annual rent"
+            unit="of rent, paid by the provider"
             points={[
-              "Itemised before you pay",
+              "No extra charge to the tenant",
               "Listing form shows annual rent only",
               "Agent commission (if any) is separate",
               "No Fanecto wallet or stored balance",

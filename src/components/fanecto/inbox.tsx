@@ -1,3 +1,5 @@
+import { RequestRent } from "./rent-request";
+import { ChatRent, useRentFeed } from "./rent-record";
 import { SwipeMessage } from "./swipe-message";
 import { Loading } from "./loading";
 import { Link, useNavigate, useRouterState } from "@tanstack/react-router";
@@ -283,6 +285,9 @@ export function Inbox({ initialId }: { initialId?: string }) {
         .sort((a, b) => a.createdAt.localeCompare(b.createdAt)),
     [messages, active],
   );
+
+  const rentSignal = thread.filter(m=>m.kind==="rent" || m.kind==="system").at(-1)?.id;
+  useRentFeed(conv?.context==="rental", (active??"")+":"+rentSignal);
 
   const other = useMemo(() => {
     if (!conv || !user) return null;
@@ -719,9 +724,12 @@ export function Inbox({ initialId }: { initialId?: string }) {
             </header>
 
             {conv.context === "rental" ? (
-              <p className="shrink-0 border-b border-border bg-secondary/40 px-3 py-1.5 text-[11px] text-muted-foreground">
-                Keep rental payments on Fanecto (5% platform fee).
-              </p>
+              <div className="flex shrink-0 items-center justify-between gap-2 border-b bg-secondary/40 px-3 py-1.5">
+                <span className="text-xs text-muted-foreground">Keep rent payments on Fanecto.</span>
+                {!conv.restricted && conv.propertyId && other && ["student","seeker"].includes(other.role) &&
+                 ["landlord","agent"].includes(user.role) &&
+                  <RequestRent key={conv.id} chatId={conv.id} propertyId={conv.propertyId} tenant={peerName} tenantId={other.id}/>}
+              </div>
             ) : null}
             {conv.context === "inspection" && inspection && !inspection.paidAt ? (
               <p className="shrink-0 border-b border-border bg-secondary/40 px-3 py-1.5 text-[11px] text-muted-foreground">
@@ -763,6 +771,11 @@ export function Inbox({ initialId }: { initialId?: string }) {
                       !prev ||
                       new Date(m.createdAt).getTime() - new Date(prev.createdAt).getTime() >
                         5 * 60 * 1000;
+                    if (m.kind === "rent" && m.quoteId) {
+                      return <div key={m.id} className={cn("w-full max-w-sm",mine?"ml-auto":"mr-auto")}>
+                        <ChatRent id={m.quoteId} chatId={conv.id}/>
+                      </div>;
+                    }
                     if (m.kind === "system") {
                       return (
                         <div key={m.id} className="flex justify-center py-1">
