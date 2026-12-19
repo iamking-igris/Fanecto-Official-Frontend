@@ -501,8 +501,7 @@ function AvailabilityCenter() {
         <p className="font-medium">Inspection fee (profile)</p>
         <p className="mt-1 text-muted-foreground">
           {user.inspectionFee != null ? formatNaira(user.inspectionFee) + " is listed on older profiles as a single guidance fee." : "No single fixed fee is required — set an optional public range on your profile, then quote each job in chat."} Final amounts are agreed in chat and
-          confirmed on a payment request. After a completed report, Fanecto retains 20% and you receive 80% of the
-          agreed total.
+          confirmed on a payment request. After a completed report, you receive your full quote. Fanecto adds 20% to the student’s bill.
         </p>
       </section>
 

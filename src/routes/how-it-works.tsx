@@ -69,8 +69,8 @@ function HowItWorks() {
 
       <div className="mx-auto max-w-6xl px-4 py-12 sm:py-16">
         <div className="grid gap-3 sm:grid-cols-3">
-          <FeeTile label="Rental through Fanecto" value="5%" hint="Deducted from provider earnings" />
-          <FeeTile label="Inspection split" value="20 / 80" hint="After a completed visit" />
+          <FeeTile label="Rental through Fanecto" value="5%" hint="Added to rent, excluding deposits" />
+          <FeeTile label="Inspection platform fee" value="20%" hint="Added to the student bill" />
           <FeeTile label="Roommate connection" value="₦3,000" hint="Paid by the person who connects" />
         </div>
 

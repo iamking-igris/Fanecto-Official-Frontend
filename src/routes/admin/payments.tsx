@@ -38,7 +38,7 @@ function View() {
         invert
         kicker="Money"
         title="Payments"
-        description="Settlement pending means funds are staged — 20/80 on inspections, 5% on rent — not legal escrow."
+        description="Settlement pending means funds are staged — student fees of 20% on inspections and 5% on rent — not legal escrow."
       />
       <ul className="space-y-2">
         {payments.map((p) => (
@@ -52,7 +52,7 @@ function View() {
               </p>
               <p className="text-xs text-ops-foreground/50">
                 {p.kind === "rental"
-                  ? `${formatNaira(p.grossRent)} + fee ${formatNaira(p.fanectoFee)}`
+                  ? `${formatNaira(p.grossRent)} total · fee ${formatNaira(p.fanectoFee)}`
                   : formatNaira(p.amount)}
                 {p.status === "refunded" ? " · refunded" : ""}
               </p>

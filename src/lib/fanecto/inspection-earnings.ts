@@ -107,10 +107,9 @@ export function selectInspectorEarnings(state: EarningsState, inspectorId: strin
       totalPayable: payment.amount,
       fanectoShare: payment.fanectoShare,
       inspectorShare: payment.inspectorShare,
-      feeBasisNote:
-        quote && quote.transportFee > 0
-          ? "Transport treatment in the split is provisional."
-          : "20% Fanecto · 80% inspector on the agreed total.",
+      feeBasisNote: quote && quote.totalPayable > quote.inspectionFee + quote.transportFee + quote.otherFee
+        ? "The student paid the platform fee on top of your quote."
+        : "Amounts reflect the original payment terms.",
       reportStatus: ins.reportStatus ?? "not_submitted",
       payoutStatus: payout?.status ?? ins.payoutStatus ?? "pending",
       payoutId: payout?.id,

@@ -1,3 +1,4 @@
+import { InspectionPreview } from "@/components/fanecto/inspection-preview";
 import { createFileRoute, Link } from "@tanstack/react-router";
 import { toast } from "sonner";
 import { useMemo, useState } from "react";
@@ -16,7 +17,7 @@ import {
   DialogHeader,
   DialogTitle,
 } from "@/components/ui/dialog";
-import { formatDateTime, formatNaira, formatPlace, inspectionSplit } from "@/lib/fanecto/format";
+import { formatDateTime, formatNaira, formatPlace } from "@/lib/fanecto/format";
 import { useFanecto } from "@/lib/fanecto/store";
 import { INSPECTION_DISCLAIMER, type InspectionReport } from "@/lib/fanecto/types";
 import { cn } from "@/lib/utils";
@@ -99,7 +100,7 @@ function View({ id }: { id: string }) {
     );
   }
 
-  const split = inspectionSplit(inspection.fee);
+  const split = inspection.quotedAmounts;
   const canRespond = ["awaiting_confirmation", "paid"].includes(inspection.status);
   const awaitingAuth = inspection.status === "awaiting_property_authorization";
   const canStart =
@@ -296,16 +297,16 @@ function View({ id }: { id: string }) {
           </p>
           <div className="space-y-2 text-sm">
             <div className="flex justify-between">
-              <span>Inspection price</span>
+              <span>Student total</span>
               <span className="tabular-nums font-medium">{formatNaira(inspection.fee)}</span>
             </div>
             <div className="flex justify-between text-muted-foreground">
-              <span>Fanecto · 20%</span>
-              <span className="tabular-nums">{formatNaira(split.fanecto)}</span>
+              <span>Fanecto fee</span>
+              <span className="tabular-nums">{split ? formatNaira(split.fanecto) : "—"}</span>
             </div>
             <div className="flex justify-between border-t pt-2 font-medium">
               <span>Your estimated amount</span>
-              <span className="tabular-nums">{formatNaira(split.inspector)}</span>
+              <span className="tabular-nums">{split ? formatNaira(split.inspector) : "—"}</span>
             </div>
           </div>
           {inspection.payoutStatus ? (
@@ -429,6 +430,7 @@ function View({ id }: { id: string }) {
               <span className="text-xs text-muted-foreground">Transport (₦)</span>
               <Input inputMode="numeric" value={qTransport} onChange={(e) => setQTransport(e.target.value.replace(/\D/g, ""))} className="min-h-11" />
             </label>
+      <InspectionPreview fee={Number(qFee)} transport={Number(qTransport)} />
             <label className="block space-y-1">
               <span className="text-xs text-muted-foreground">Note</span>
               <Input value={qNote} onChange={(e) => setQNote(e.target.value)} maxLength={200} className="min-h-11" />
@@ -474,8 +476,8 @@ function View({ id }: { id: string }) {
               {inspection.scheduledAt ? formatDateTime(inspection.scheduledAt) : "Time TBC"}
             </p>
             <p>
-              Inspection price {formatNaira(inspection.fee)} · Your amount after Fanecto 20%{" "}
-              {formatNaira(split.inspector)}
+              Student total {formatNaira(inspection.fee)} · You receive{" "}
+              {split ? formatNaira(split.inspector) : "—"}
             </p>
             <p className="text-muted-foreground">
               Accepting does not authorize property access. The landlord or agent must still approve before the

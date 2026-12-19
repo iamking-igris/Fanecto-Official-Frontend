@@ -6,12 +6,12 @@ export const Route = createFileRoute("/faq")({ component: FaqPage });
 
 const FAQS = [
   { q: "Does Fanecto verify legal ownership of a property?", a: "No. Fanecto reviews identity, relevant business documents, and listing evidence. That is not a legal title guarantee. Always complete your own legal and document checks." },
-  { q: "What is the rental platform fee?", a: "Fanecto deducts 5% from the provider’s rental earnings, excluding refundable deposits. It does not appear as a separate service charge on the landlord listing form." },
+  { q: "What is the rental platform fee?", a: "The tenant pays 5% on top of the agreed rent. A ₦500,000 rent costs ₦525,000 before any refundable deposit. Deposits are fee-free." },
   { q: "Do I need an agent to list or rent?", a: "No. Landlords can list directly. Agents are optional and must be verified before publishing. Any agent commission is agreed between landlord and agent and is separate from Fanecto’s 5% fee." },
   { q: "How do roommate connections work?", a: "Posting a roommate listing is free. The person who wants to connect pays ₦3,000 once. After payment, chat unlocks. There are no roommate reviews." },
   { q: "What does a physical inspection cover?", a: "An inspector visits the property and files a structured report on condition, utilities and how the unit compares to the listing. It is not legal title verification or a guarantee of safety or ownership." },
   { q: "When can I message an inspector?", a: "Right after you choose one. Chat is open before payment; you only pay after accepting their payment request." },
-  { q: "How is the inspection fee split?", a: "80% goes to the inspector and 20% to Fanecto. The fee amount is shown before you pay." },
+  { q: "How much does an inspection cost?", a: "You pay the inspector’s quote plus a 20% Fanecto fee. A ₦10,000 quote costs ₦12,000 in total." },
   { q: "Can landlords update availability manually?", a: "Yes. Total units and available units can be updated. Occupied is derived as total minus available. Changes are recorded in availability history." },
 ];
 

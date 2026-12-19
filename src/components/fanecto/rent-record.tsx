@@ -109,6 +109,7 @@ function download(r: Rent, receipt: boolean) {
     "Payment due: " + r.dueDate,
     "Rent: " + money(r.annualRent),
     "Refundable caution deposit: " + money(r.deposit),
+    ...(r.totalPayable > r.annualRent + r.deposit ? ["Fanecto fee (5%): " + money(r.fanectoFee)] : []),
     "Total: " + money(r.totalPayable),
     "Status: " + labels[r.status],
     ...(receipt
@@ -217,6 +218,7 @@ function Review({
         {!!r.deposit && (
           <Pair label="Refundable deposit" value={money(r.deposit)} />
         )}
+        {r.totalPayable > r.annualRent + r.deposit && <Pair label="Fanecto fee (5%)" value={money(r.fanectoFee)} />}
         <div className="border-t pt-2">
           <Pair
             label={r.status === "paid" ? "Total paid" : "Total payable"}
@@ -225,7 +227,7 @@ function Review({
         </div>
         {provider && r.netRent != null && (
           <>
-            <Pair label="Fanecto fee (5%)" value={"−" + money(r.fanectoFee)} />
+            {r.netRent < r.annualRent && <Pair label="Fee deducted (previous terms)" value={"−" + money(r.fanectoFee)} />}
             <Pair label="Net rent" value={money(r.netRent)} />
           </>
         )}
@@ -432,12 +434,9 @@ export function RentCard({ r, chat = false }: { r: Rent; chat?: boolean }) {
       )}
       <div className="space-y-1.5 border-t pt-3">
         {outstanding(r) && <Pair label="Due" value={day(r.dueDate)} />}
-        {!!r.deposit && (
-          <>
-            <Pair label="Rent" value={money(r.annualRent)} />
-            <Pair label="Refundable deposit" value={money(r.deposit)} />
-          </>
-        )}
+        <Pair label="Rent" value={money(r.annualRent)} />
+        {!!r.deposit && <Pair label="Refundable deposit" value={money(r.deposit)} />}
+        {r.totalPayable > r.annualRent + r.deposit && <Pair label="Fanecto fee (5%)" value={money(r.fanectoFee)} />}
         <Pair
           label={paid ? "Total paid" : "Total"}
           value={money(r.totalPayable)}
@@ -563,8 +562,8 @@ export function RentSchedule({ dashboard = false }: { dashboard?: boolean }) {
             value={money(actual.reduce((a, r) => a + r.annualRent, 0))}
           />
           <Pair
-            label="Fanecto fees"
-            value={money(actual.reduce((a, r) => a + r.fanectoFee, 0))}
+            label="Fees paid by tenants"
+            value={money(actual.reduce((a, r) => a + Math.max(0, r.totalPayable - r.annualRent - r.deposit), 0))}
           />
           <Pair
             label="Net rent"

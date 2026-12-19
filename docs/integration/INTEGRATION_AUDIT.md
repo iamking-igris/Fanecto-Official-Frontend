@@ -146,7 +146,7 @@ The frontend now uses these backend additions. The tables below are the 2026-12-
 | Refund requests (user-initiated) | only auto-refund on access decline | — | — | — | refund cards local | **PARTIALLY READY** | request endpoint; status exposure (see D) | honest state |
 | Payout requests | none | — | — | — | demo buttons | **NOT IMPLEMENTED** | — | honest state; remove demo actions |
 | Webhook | exists; **mock path mutates nothing** | `POST /api/v1/payments/webhook` | public | — | n/a to frontend | **PARTIALLY READY** | real provider signature verify (`# TODO` in code) | document; not frontend-facing |
-| Fee display (5% rent, 20/80 inspection, ₦3,000) | server computes `fanecto_fee`, `fanecto_share`, `inspector_share` | in responses | — | — | frontend may preview only | **READY** | — | never compute final amounts client-side |
+| Fee display (5% added to rent, 20% added to inspection, ₦3,000) | server computes `fanecto_fee`, `fanecto_share`, `inspector_share` | in responses | — | — | frontend may preview only | **READY** | — | never compute final amounts client-side |
 
 ## G. Rent
 

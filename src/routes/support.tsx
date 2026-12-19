@@ -19,7 +19,7 @@ const ARTICLES = [
     id: "a-rent-fee",
     category: "Payments",
     title: "What do I pay for rent?",
-    body: "You pay the agreed rent and any refundable deposit on your agreement. No platform fee is added to your rent.",
+    body: "You pay rent plus 5% and any refundable deposit. The deposit is not subject to the fee.",
   },
   {
     id: "a-inspection",

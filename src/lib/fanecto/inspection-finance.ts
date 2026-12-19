@@ -1,11 +1,5 @@
-/**
- * Central inspection fee maths for Fanecto.
- * Locked split: 20% Fanecto / 80% inspector on the inspection fee basis.
- * Transport treatment is PROVISIONAL — product has not locked whether transport
- * enters the 20/80 split. Keep all call sites on this helper so policy can change once.
- */
-
-import { INSPECTION_PLATFORM_RATE } from "./constants";
+/** Student surcharge; existing quotes always use their recorded amounts. */
+import { INSPECTION_PLATFORM_RATE } from "./constants.ts";
 
 export type TransportSplitPolicy = "include_in_split" | "pass_through_inspector";
 
@@ -24,9 +18,9 @@ export interface InspectionFeeBreakdown {
   transportFee: number;
   otherFee: number;
   otherLabel?: string;
-  /** Sum of line items student pays */
+  /** Quoted items plus the student fee */
   totalPayable: number;
-  /** Basis used for 20/80 (depends on TRANSPORT_SPLIT_POLICY) */
+  /** Basis used for the platform fee (depends on TRANSPORT_SPLIT_POLICY) */
   splitBasis: number;
   fanectoShare: number;
   inspectorShare: number;
@@ -47,21 +41,11 @@ export function computeInspectionFees(lines: InspectionLineItems): InspectionFee
   const inspectionFee = intNaira(lines.inspectionFee);
   const transportFee = intNaira(lines.transportFee ?? 0);
   const otherFee = intNaira(lines.otherFee ?? 0);
-  const totalPayable = inspectionFee + transportFee + otherFee;
-
-  let splitBasis = inspectionFee;
-  if (TRANSPORT_SPLIT_POLICY === "include_in_split") {
-    splitBasis = inspectionFee + transportFee + otherFee;
-  }
-  // pass_through_inspector: only inspectionFee is split; transport+other go fully to inspector
-
+  const inspectorShare = inspectionFee + transportFee + otherFee;
+  const splitBasis = TRANSPORT_SPLIT_POLICY === "include_in_split"
+    ? inspectorShare : inspectionFee + otherFee;
   const fanectoShare = intNaira(splitBasis * INSPECTION_PLATFORM_RATE);
-  let inspectorShare: number;
-  if (TRANSPORT_SPLIT_POLICY === "include_in_split") {
-    inspectorShare = totalPayable - fanectoShare;
-  } else {
-    inspectorShare = intNaira(inspectionFee - fanectoShare) + transportFee + otherFee;
-  }
+  const totalPayable = inspectorShare + fanectoShare;
 
   return {
     inspectionFee,

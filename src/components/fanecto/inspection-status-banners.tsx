@@ -72,7 +72,7 @@ export function FundsStatusBanner({
 }) {
   const state = resolveFundsState(inspection);
   const amount = inspection.fee || 0;
-  const inspectorShare = Math.round(amount * 0.8);
+  const inspectorShare = inspection.quotedAmounts?.inspector;
 
   let text = "";
   if (role === "admin") {
@@ -92,7 +92,7 @@ export function FundsStatusBanner({
     if (state === "not_paid") text = "Waiting for payment.";
     else if (state === "held")
       text = `${formatNaira(amount)} is held. You get paid once the inspection is completed.`;
-    else if (state === "released") text = `Paid out: ${formatNaira(inspectorShare)} (your 80%).`;
+    else if (state === "released") text = inspectorShare == null ? "Payment released." : `Paid out: ${formatNaira(inspectorShare)}.`;
     else if (state === "refund_pending") text = "Cancelled. No payout for this job.";
     else text = "Cancelled. Refunded to student.";
   }

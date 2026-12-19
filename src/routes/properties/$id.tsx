@@ -511,7 +511,7 @@ function PropertyDetailPage() {
                 </Button>
               </div>
               <p className="mt-3 text-xs text-muted-foreground">
-                Agree on rent in chat. Review the dates and any refundable deposit before paying.
+                The tenant pays rent plus a 5% fee. Refundable deposits are charged separately without a fee.
               </p>
             </Card>
           </aside>

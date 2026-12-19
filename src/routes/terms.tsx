@@ -28,7 +28,7 @@ function TermsPage() {
             Communication with an inspector unlocks after successful payment of the inspection fee.
           </Section>
           <Section title="6. Payments">
-            Fanecto deducts 5% from the provider’s rent, not the refundable deposit. No rental fee is added to the tenant’s bill. Roommate connection costs ₦3,000 for the person connecting. Inspection fees are shown per job and split 80% inspector / 20% Fanecto. Fanecto does not operate a stored-value wallet.
+            Fanecto adds 5% of the agreed rent to the tenant’s bill. Refundable deposits are exempt. The provider keeps the agreed rent. Roommate connection costs ₦3,000 for the person connecting. Students pay the inspection quote plus a 20% Fanecto fee. The fee applies to all quoted items except any exempt transport. The inspector keeps the full quote. Existing agreements and quotes retain their original totals. Fanecto does not operate a stored-value wallet.
           </Section>
           <Section title="7. Roommates">
             Roommate listings are free to post. Connecting costs ₦3,000. There are no roommate reviews. Use the feature for housing compatibility only.

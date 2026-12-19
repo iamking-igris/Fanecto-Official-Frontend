@@ -224,16 +224,16 @@ function Form({
           />
         </label>
         <div className="space-y-2 rounded-2xl bg-secondary/55 p-4">
-          <Pair label="Tenant pays" value={money(amount + Number(deposit))} />
-          <Pair label="Fanecto fee (5% of rent)" value={"−" + money(fee)} />
+          <Pair label="Tenant pays" value={money(amount + fee + Number(deposit))} />
+          <Pair label="Fanecto fee (5% of rent)" value={money(fee)} />
           <div className="flex flex-wrap items-center justify-between gap-2 border-t pt-2">
             <span>Net rent</span>
             <strong className="text-xl text-primary">
-              {money(amount - fee)}
+              {money(amount)}
             </strong>
           </div>
           <p className="text-xs text-muted-foreground">
-            Deposit excluded from earnings. Only you see this breakdown.
+            The tenant pays the fee. Refundable deposits are excluded from the fee and your earnings.
           </p>
         </div>
         {error && <p role="alert">{error}</p>}
