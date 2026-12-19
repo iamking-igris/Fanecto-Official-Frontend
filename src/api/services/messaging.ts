@@ -178,6 +178,7 @@ export function sendMessage(conversationId: string, body: string, attachments: M
   return api.post<MessageDto>(
     `/api/v1/messages/conversations/${encodeURIComponent(conversationId)}`,
     { body, attachments, reply_to_id: replyToId },
+    attachments.length ? { timeoutMs: 90000 } : {},
   );
 }
 

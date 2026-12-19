@@ -1,3 +1,4 @@
+import {SafetyQueue} from "@/components/fanecto/rental-safety";
 import { createFileRoute } from "@tanstack/react-router";
 import { EmptyState } from "@/components/fanecto/empty-state";
 import { PageHeader } from "@/components/fanecto/page-header";
@@ -23,10 +24,11 @@ function View() {
         invert
         kicker="Access"
         title="Suspensions"
-        description="Restricted accounts cannot publish, inspect or receive new payouts until lifted."
+        description="Review rental flags, read appeals and manage landlord access."
       />
+      <SafetyQueue/>
       {suspensions.length === 0 ? (
-        <EmptyState title="No suspensions yet." body="Suspend a user from the Users queue to record one." />
+        <EmptyState title="No other suspensions recorded here." body="Suspend a user from the Users queue to record one." />
       ) : (
         <ul className="space-y-3">
           {suspensions.map((s) => (

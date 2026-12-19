@@ -1,3 +1,4 @@
+import {SafetyButton} from "./rental-safety";
 import { RequestRent } from "./rent-request";
 import { ChatRent, useRentFeed } from "./rent-record";
 import { SwipeMessage } from "./swipe-message";
@@ -295,6 +296,7 @@ export function Inbox({ initialId }: { initialId?: string }) {
     return peerId ? conv.participantProfiles?.[peerId] ?? users.find(u => u.id === peerId) ?? null : null;
   }, [conv, users, user]);
 
+  const screened = conv?.context === "rental" && ((user?.role === "landlord" && other?.role === "student") || (user?.role === "student" && other?.role === "landlord"));
   const property = conv?.propertyId ? properties.find((p) => p.id === conv.propertyId) : undefined;
   const inspection = conv?.inspectionId
     ? inspections.find((i) => i.id === conv.inspectionId)
@@ -376,10 +378,10 @@ export function Inbox({ initialId }: { initialId?: string }) {
   if (!conversations.length && !inboxReady) return <div className="rounded-2xl border bg-card p-5"><Loading/></div>;
   if (!conversations.length) {
     return (
-      <EmptyState
+      <> {user.role==="landlord" && <SafetyButton/>}<EmptyState
         title="No conversations yet"
         body="Start a rental chat from any property listing, anytime — even before you book an inspection. Roommate chats still open after a connection is accepted."
-      />
+      /></>
     );
   }
 
@@ -476,7 +478,7 @@ export function Inbox({ initialId }: { initialId?: string }) {
         setVoicePreview(null);
         setSafetyWarning(null);
       } else {
-        toast.error(result.warned || "Message not sent. Please try again.");
+        toast.error(result.warned || "Message not sent. Please try again.", {duration:8000});
       }
     } finally {
       setSending(false);
@@ -492,7 +494,7 @@ export function Inbox({ initialId }: { initialId?: string }) {
     if (!hasText && !hasFiles && !hasVoice) return;
 
     // Client-side safety check for student/seeker text (not attachments-only)
-    if (hasText && (user.role === "student" || user.role === "seeker")) {
+    if (!screened && hasText && (user.role === "student" || user.role === "seeker")) {
       const analysis = analyzeMessageSafety(draft);
       if (analysis.requiresWarning) {
         setSafetyWarning(analysis);
@@ -507,6 +509,10 @@ export function Inbox({ initialId }: { initialId?: string }) {
     setFileError(null);
     const next: ChatAttachment[] = [];
     Array.from(files).forEach((file) => {
+      if (screened && !/^(audio|image)\//.test(file.type)) {
+        setFileError("Only photos and voice notes can be checked in this chat.");
+        return;
+      }
       const check = isAllowedFile(file);
       if (!check.ok) {
         setFileError(check.error);
@@ -569,6 +575,7 @@ export function Inbox({ initialId }: { initialId?: string }) {
         <div className="shrink-0 space-y-2 border-b border-border px-3 py-3">
           <div className="flex items-center justify-between">
             <h1 className="text-sm font-semibold tracking-tight">Inbox</h1>
+            {user.role==="landlord" && <SafetyButton/>}
             <span className="text-[11px] text-muted-foreground">{conversations.length}</span>
           </div>
           <div className="relative">
@@ -725,7 +732,7 @@ export function Inbox({ initialId }: { initialId?: string }) {
 
             {conv.context === "rental" ? (
               <div className="flex shrink-0 items-center justify-between gap-2 border-b bg-secondary/40 px-3 py-1.5">
-                <span className="text-xs text-muted-foreground">Keep rent payments on Fanecto.</span>
+                <span className="text-xs text-muted-foreground">Keep chats and payments on Fanecto to track your rent and reduce the risk of scams.{screened && <span className="block mt-1">We check text, photos and voice notes for off-platform contact and payments. <a href="/terms" className="underline">Rules</a></span>}{screened && user.role==="landlord" && <SafetyButton/>}</span>
                 {!conv.restricted && conv.propertyId && other && ["student","seeker"].includes(other.role) &&
                  ["landlord","agent"].includes(user.role) &&
                   <RequestRent key={conv.id} chatId={conv.id} propertyId={conv.propertyId} tenant={peerName} tenantId={other.id}/>}
@@ -872,7 +879,7 @@ export function Inbox({ initialId }: { initialId?: string }) {
                     {draft.trim() && <p className="line-clamp-3 whitespace-pre-wrap text-sm">{draft}</p>}
                     <span className="flex items-center justify-end gap-1.5 text-xs">
                       <Send className="chat-send size-3"/>
-                      {voicePreview ? "Sending voice note…" : pendingFiles.length ? "Uploading…" : "Sending…"}
+                      {screened && (voicePreview || pendingFiles.length) ? "Checking attachment…" : voicePreview ? "Sending voice note…" : pendingFiles.length ? "Uploading…" : "Sending…"}
                     </span>
                   </div>
                 )}
@@ -977,7 +984,7 @@ export function Inbox({ initialId }: { initialId?: string }) {
                     type="file"
                     className="hidden"
                     multiple
-                    accept="image/jpeg,image/png,image/gif,image/webp,.pdf,audio/mpeg,audio/mp4,audio/webm,audio/ogg,video/mp4,video/webm"
+                    accept={screened ? "image/jpeg,image/png,image/gif,image/webp,audio/mpeg,audio/mp4,audio/webm,audio/ogg" : "image/jpeg,image/png,image/gif,image/webp,.pdf,audio/mpeg,audio/mp4,audio/webm,audio/ogg,video/mp4,video/webm"}
                     onChange={(e) => onPickFiles(e.target.files)}
                   />
                   <Button
