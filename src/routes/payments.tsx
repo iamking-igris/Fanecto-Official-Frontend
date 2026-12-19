@@ -1,3 +1,4 @@
+import { PaymentReturn, RentCard, RentSchedule, outstanding, useRentFeed } from "@/components/fanecto/rent-record";
 import { Loading } from "@/components/fanecto/loading";
 import { createFileRoute } from "@tanstack/react-router";
 import { Search } from "lucide-react";
@@ -16,9 +17,7 @@ import {
   DialogTitle,
 } from "@/components/ui/dialog";
 import { Input } from "@/components/ui/input";
-import { formatDate, formatNaira, formatPlace } from "@/lib/fanecto/format";
-import { countdownLabel, daysUntil } from "@/lib/fanecto/rent-schedule";
-import { Link } from "@tanstack/react-router";
+import { formatDate, formatNaira } from "@/lib/fanecto/format";
 import { useCurrentFanectoUser, useFanecto } from "@/lib/fanecto/store";
 import { cn } from "@/lib/utils";
 
@@ -38,10 +37,9 @@ type StatusFilter = "all" | "captured" | "settled" | "settlement_pending" | "fai
 function amountOf(p: {
   kind: string;
   grossRent?: number;
-  fanectoFee?: number;
   amount?: number;
 }) {
-  if (p.kind === "rental") return (p.grossRent ?? 0) + (p.fanectoFee ?? 0);
+  if (p.kind === "rental") return p.grossRent ?? 0;
   return p.amount ?? 0;
 }
 
@@ -56,25 +54,19 @@ function PaymentsPage() {
   const loader=useFanecto(s=>s.loaders.payments);
   useEffect(()=>{
     const s=useFanecto.getState();
-    void s.loadRentRequests();
     void s.loadInspections();
-    void s.loadPayments();
+    void s.loadPayments({force:true});
   },[]);
   const user = useCurrentFanectoUser();
   const payments = useFanecto((s) =>
     s.payments.filter((p) => "payerId" in p && p.payerId === user?.id),
   );
+  useRentFeed();
   const requests = useFanecto((s) =>
-    s.paymentRequests.filter((r) => r.toUserId === user?.id && r.status === "awaiting_payment"),
+    s.paymentRequests.filter((r) => r.toUserId === user?.id && outstanding(r)),
   );
   const properties = useFanecto((s) => s.properties);
   const users = useFanecto((s) => s.users);
-  const tenancies = useFanecto((s) =>
-    s.tenancies.filter((t) => t.tenantId === user?.id && t.status === "active"),
-  );
-  const rentObligations = useFanecto((s) => s.rentObligations);
-  const startRentalConversation = useFanecto((s) => s.startRentalConversation);
-  const refunds = useFanecto((s) => s.inspectionRefunds);
   const inspectionQuotesOpen = useFanecto((s) =>
     s.inspectionQuotes.filter(
       (q) =>
@@ -84,9 +76,7 @@ function PaymentsPage() {
   );
   const respondInspectionQuote = useFanecto((s) => s.respondInspectionQuote);
   const payInspectionQuote = useFanecto((s) => s.payInspectionQuote);
-  const payPaymentRequest = useFanecto((s) => s.payPaymentRequest);
-
-  // No genuine payment integration yet — every pay control stays disabled.
+  // Inspection checkout is separate from hosted rent checkout.
   const paymentReady = isPaymentIntegrationReady();
 
   const openRequestCount = requests.length + inspectionQuotesOpen.length;
@@ -99,8 +89,8 @@ function PaymentsPage() {
   const totalPaid = useMemo(
     () =>
       payments
-        .filter((p) => p.status === "captured" || p.status === "settled")
-        .reduce((sum, p) => sum + amountOf(p as { kind: string; grossRent?: number; fanectoFee?: number; amount?: number }), 0),
+        .filter((p) => (p.status === "captured" || p.status === "settled") && !(p.kind==="rental" && p.test))
+        .reduce((sum, p) => sum + amountOf(p), 0),
     [payments],
   );
 
@@ -134,109 +124,19 @@ function PaymentsPage() {
       <PageHeader
         kicker="Payments"
         title="Payments"
-        description="Rent schedule for confirmed tenancies, open requests, and payment history. The 5% Fanecto fee applies only to rent paid through Fanecto."
+        description="Rent schedule for confirmed tenancies, open requests, and payment history."
       />
 
 
-      {/* Rent schedule — confirmed tenancies only */}
-      <section className="space-y-3">
-        <h2 className="text-sm font-semibold uppercase tracking-[0.12em] text-muted-foreground">
-          Rent schedule
-        </h2>
-        {tenancies.length === 0 ? (
-          <p className="text-sm text-muted-foreground">
-            Your rent schedule appears here once a tenancy is confirmed.
-          </p>
-        ) : (
-          <ul className="space-y-3">
-            {tenancies.map((tn) => {
-              const prop = properties.find((x) => x.id === tn.propertyId);
-              const next = rentObligations
-                .filter(
-                  (o) =>
-                    o.tenancyId === tn.id &&
-                    (o.status === "upcoming" || o.status === "due" || o.status === "overdue"),
-                )
-                .sort((a, b) => a.dueDate.localeCompare(b.dueDate))[0];
-              const days = next ? daysUntil(next.dueDate) : null;
-              const cd = days != null ? countdownLabel(days) : null;
-              return (
-                <li key={tn.id} className="surface flex flex-col gap-3 p-4 sm:flex-row sm:items-center">
-                  {prop?.images?.[0] ? (
-                    <img
-                      src={prop.images[0]}
-                      alt=""
-                      className="size-14 shrink-0 rounded-xl object-cover"
-                    />
-                  ) : (
-                    <div className="size-14 shrink-0 rounded-xl bg-secondary" />
-                  )}
-                  <div className="min-w-0 flex-1">
-                    <p className="font-medium">{prop?.title ?? "Property"}</p>
-                    <p className="text-xs text-muted-foreground">
-                      {formatPlace(prop?.area, prop?.city) || "Not set"} ·{" "}
-                      {tn.frequency === "monthly" ? "Monthly" : "Yearly"} rent{" "}
-                      {formatNaira(tn.frequency === "monthly" ? Math.round(tn.annualRent / 12) : tn.annualRent)}
-                    </p>
-                    {next && cd ? (
-                      <p
-                        className={
-                          cd.tone === "green"
-                            ? "mt-1 text-sm text-emerald-800"
-                            : cd.tone === "yellow"
-                              ? "mt-1 text-sm text-amber-800"
-                              : "mt-1 text-sm text-red-800"
-                        }
-                      >
-                        Next due {formatDate(next.dueDate)} · {cd.text}
-                        <span className="sr-only"> ({cd.tone} urgency)</span>
-                      </p>
-                    ) : (
-                      <p className="mt-1 text-sm text-muted-foreground">No upcoming obligation on file.</p>
-                    )}
-                  </div>
-                  <div className="flex flex-wrap gap-2">
-                    {next && next.status !== "paid" ? (
-                      <Button
-                        size="sm"
-                        onClick={() => {
-                          toast.message(
-                            "Use Review & pay from the landlord payment request or property flow.",
-                          );
-                        }}
-                      >
-                        Review &amp; pay
-                      </Button>
-                    ) : null}
-                    <Button
-                      size="sm"
-                      variant="outline"
-                      onClick={async () => {
-                        if (!prop) return;
-                        const r = await startRentalConversation(prop.id);
-                        if (r.ok && r.conversationId) {
-                          window.location.href = `/messages?c=${r.conversationId}`;
-                        } else {
-                          toast.error(r.error ?? "Could not open conversation");
-                        }
-                      }}
-                    >
-                      Message landlord
-                    </Button>
-                  </div>
-                </li>
-              );
-            })}
-          </ul>
-        )}
-      </section>
+      <PaymentReturn/>
+      <RentSchedule/>
 
       {/* Stats */}
       <div className="grid grid-cols-3 gap-2 sm:gap-3">
         <StatCard
           label="Total paid"
           value={formatNaira(totalPaid)}
-          hint="Captured & settled"
+          hint="Excludes test rent"
         />
         <StatCard label="Transactions" value={String(payments.length)} hint="All records" />
         <StatCard
@@ -363,54 +263,7 @@ function PaymentsPage() {
                 </li>
               );
             })}
-            {requests.map((r) => {
-              const prop = properties.find((p) => p.id === r.propertyId);
-              const from = users.find((u) => u.id === r.fromUserId);
-              return (
-                <li
-                  key={r.id}
-                  className="rounded-2xl border border-primary/20 bg-card p-4 shadow-[var(--shadow-border)]"
-                >
-                  <div className="flex flex-wrap items-start justify-between gap-3">
-                    <div className="min-w-0">
-                      <p className="text-[11px] font-semibold uppercase tracking-wide text-primary">
-                        Rental payment request
-                      </p>
-                      <p className="mt-1 font-medium leading-snug">{prop?.title ?? "Property"}</p>
-                      <p className="mt-0.5 text-sm text-muted-foreground">
-                        {from ? `From ${from.displayName}` : "From landlord / agent"}
-                        {" · "}Due {formatDate(r.dueDate)}
-                      </p>
-                    </div>
-                  </div>
-                  <div className="mt-3 flex flex-wrap items-end justify-between gap-3 border-t border-border pt-3">
-                    <div className="text-sm">
-                      <p className="text-muted-foreground">
-                        Rent {formatNaira(r.annualRent)} + 5% {formatNaira(r.fanectoFee)}
-                      </p>
-                      <p className="text-lg font-semibold tabular-nums">{formatNaira(r.totalPayable)}</p>
-                    </div>
-                    <div className="space-y-2">
-                      <Button
-                        size="sm"
-                        onClick={async () => {
-                          const res = await payPaymentRequest(r.id);
-                          if (!res.ok) {
-                            toast.error(res.error ?? "Payment could not be completed.");
-                            return;
-                          }
-                          if (res.note) toast.message(res.note);
-                          else toast.success("Payment captured.");
-                        }}
-                      >
-                        Pay {formatNaira(r.totalPayable)}
-                      </Button>
-                      {paymentReady ? null : <PaymentPendingNotice compact />}
-                    </div>
-                  </div>
-                </li>
-              );
-            })}
+            {requests.map(r=><li key={r.id}><RentCard r={r}/></li>)}
           </ul>
         )}
       </section>
@@ -484,7 +337,7 @@ function PaymentsPage() {
                   >
                     <div className="min-w-0 flex-1">
                       <div className="flex flex-wrap items-center gap-x-2 gap-y-0.5">
-                        <span className="text-sm font-medium tabular-nums">{p.reference}</span>
+                        <span className="max-w-full truncate text-sm font-medium tabular-nums">{p.kind==="rental"&&p.test?"Test · ":""}{p.reference}</span>
                         <span className="text-xs text-muted-foreground">· {typeLabel(p.kind)}</span>
                       </div>
                       <p className="mt-0.5 truncate text-xs text-muted-foreground">
@@ -494,7 +347,7 @@ function PaymentsPage() {
                     </div>
                     <div className="flex shrink-0 flex-col items-end gap-1">
                       <span className="text-sm font-semibold tabular-nums">
-                        {formatNaira(amountOf(p as { kind: string; grossRent?: number; fanectoFee?: number; amount?: number }))}
+                        {formatNaira(amountOf(p))}
                       </span>
                       <PaymentPill status={p.status} />
                     </div>
@@ -522,37 +375,10 @@ function PaymentsPage() {
                 ) : null}
                 <DetailRow
                   label="Amount"
-                  value={formatNaira(
-                    amountOf(
-                      detail as {
-                        kind: string;
-                        grossRent?: number;
-                        fanectoFee?: number;
-                        amount?: number;
-                      },
-                    ),
-                  )}
+                  value={formatNaira(amountOf(detail))}
                   mono
                 />
-                {detail.kind === "rental" ? (
-                  <>
-                    <DetailRow
-                      label="Rent"
-                      value={formatNaira((detail as { grossRent: number }).grossRent)}
-                      mono
-                    />
-                    <DetailRow
-                      label="Fanecto fee (5%)"
-                      value={formatNaira((detail as { fanectoFee: number }).fanectoFee)}
-                      mono
-                    />
-                  </>
-                ) : null}
-                {detail.kind === "inspection" ? (
-                  <p className="text-xs text-muted-foreground">
-                    Inspection payments do not include the 5% rental fee.
-                  </p>
-                ) : null}
+                {detail.kind==="rental" && detail.test && <DetailRow label="Mode" value="Test · No funds moved"/>}
                 {detail.kind === "roommate" ? (
                   <p className="text-xs text-muted-foreground">
                     Roommate connection fee only — not a guarantee of acceptance.

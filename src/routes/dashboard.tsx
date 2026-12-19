@@ -1,3 +1,4 @@
+import { RentSchedule, useRentFeed } from "@/components/fanecto/rent-record";
 import { Loading } from "@/components/fanecto/loading";
 import { createFileRoute, Link } from "@tanstack/react-router";
 import { toast } from "sonner";
@@ -44,9 +45,7 @@ function StudentDashboard() {
   const prompts = useFanecto((s) =>
     s.reviewPrompts.filter((p) => p.reviewerId === user?.id && !s.dismissedPrompts.includes(p.id)),
   );
-  const paymentRequests = useFanecto((s) =>
-    s.paymentRequests.filter((r) => r.toUserId === user?.id && r.status === "awaiting_payment"),
-  );
+  useRentFeed();
   const inspectionQuoteRequests = useFanecto((s) =>
     s.inspectionQuotes.filter(
       (q) =>
@@ -130,48 +129,7 @@ function StudentDashboard() {
         </section>
       ) : null}
 
-      {/* Actionable: payment requests */}
-      {paymentRequests.length > 0 ? (
-        <section className="space-y-3">
-          <h2 className="font-display text-xl font-medium">Payment requests</h2>
-          <ul className="space-y-3">
-            {paymentRequests.map((r) => {
-              const prop = allProperties.find((p) => p.id === r.propertyId);
-              return (
-                <Card key={r.id} className="p-4 sm:p-5">
-                  <div className="flex flex-wrap items-start justify-between gap-3">
-                    <div className="min-w-0">
-                      <p className="text-xs font-semibold uppercase tracking-[0.12em] text-primary">
-                        Awaiting payment
-                      </p>
-                      <p className="mt-1 font-medium">{prop?.title ?? "Property"}</p>
-                      <p className="text-sm text-muted-foreground">
-                        {prop?.area} · due {r.dueDate}
-                      </p>
-                      <p className="mt-2 text-sm tabular-nums">
-                        Rent {formatNaira(r.annualRent)} + Fanecto 5% {formatNaira(r.fanectoFee)}
-                      </p>
-                      <p className="font-semibold tabular-nums">Total {formatNaira(r.totalPayable)}</p>
-                    </div>
-                    <div className="flex flex-col gap-2">
-                      <Button asChild size="sm">
-                        <Link to="/payments">Review & pay</Link>
-                      </Button>
-                      {prop ? (
-                        <Button asChild size="sm" variant="outline">
-                          <Link to="/properties/$id" params={{ id: prop.id }}>
-                            View property
-                          </Link>
-                        </Button>
-                      ) : null}
-                    </div>
-                  </div>
-                </Card>
-              );
-            })}
-          </ul>
-        </section>
-      ) : null}
+      <RentSchedule dashboard/>
 
       {/* Upcoming inspection */}
       {upcoming ? (

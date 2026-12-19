@@ -18,8 +18,8 @@ const ARTICLES = [
   {
     id: "a-rent-fee",
     category: "Payments",
-    title: "How the 5% rental fee works",
-    body: "When you pay rent through Fanecto, a 5% platform fee is added to the rent amount. This fee does not apply to inspection payments or the ₦3,000 roommate connection fee.",
+    title: "What do I pay for rent?",
+    body: "You pay the agreed rent and any refundable deposit on your agreement. No platform fee is added to your rent.",
   },
   {
     id: "a-inspection",
@@ -37,7 +37,7 @@ const ARTICLES = [
     id: "a-messages",
     category: "Messages",
     title: "Keeping rental chats on Fanecto",
-    body: "For rentals, keep payment on Fanecto so the 5% fee and transaction record stay clear. Mentioning WhatsApp is not automatically a violation, but moving a Fanecto rental payment off-platform can trigger review.",
+    body: "For rentals, keep payment on Fanecto so both sides keep a payment record. Mentioning WhatsApp is not automatically a violation, but moving a Fanecto rental payment off-platform can trigger review.",
   },
   {
     id: "a-verify",

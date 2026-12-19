@@ -15,3 +15,19 @@ describe("rent countdown", () => {
     assert.ok(countdownLabel(-4).text.includes("Overdue"));
   });
 });
+
+import { rentDay, rentExpiry, termProgress } from "./rent-schedule.ts";
+describe("Fanecto tenancy periods", () => {
+  it("uses Nigerian midnight and calendar months", () => {
+    assert.equal(rentDay(new Date("2026-12-31T23:10Z")), "2027-01-01");
+    assert.equal(rentExpiry("2027-11-30", 3), "2028-02-29");
+    assert.equal(rentExpiry("2028-02-29", 12), "2029-02-28");
+  });
+  it("does not count down before move-in and stops at expiry", () => {
+    const term = (day: string) => termProgress("2027-01-01", "2028-01-01", day);
+    assert.equal(term("2026-12-20").percent, 100);
+    assert.equal(term("2027-01-01").remaining, 365);
+    assert.equal(term("2028-01-01").remaining, 0);
+    assert.equal(term("2028-02-01").percent, 0);
+  });
+});

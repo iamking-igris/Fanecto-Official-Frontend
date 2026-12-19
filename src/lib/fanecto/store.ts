@@ -8,7 +8,7 @@ import { shallow } from "zustand/shallow";
 // state until the FastAPI backend supplies real records. The data/ modules
 // remain in the repo only as reusable test fixtures; nothing in `src/` may
 // import them into the store again.
-import { detectCircumvention, inspectionSplit, rentalFee } from "./format";
+import { detectCircumvention, inspectionSplit } from "./format";
 import { isConversationUnread } from "./unread.ts";
 import { clearAccessToken } from "../../api/session.ts";
 import { isApiError } from "../../api/errors.ts";
@@ -169,7 +169,18 @@ async function runLoader(
   load: () => Promise<void>,
 ): Promise<void> {
   const current = get().loaders[key];
-  if (current.loading) return;
+  if (current.loading) {
+    if (opts?.force && (key === "rentRequests" || key === "payments")) {
+      const viewer = get().sessionUserId;
+      setTimeout(() => {
+        if (viewer && viewer === get().sessionUserId) {
+          if (key === "rentRequests") void get().loadRentRequests(opts);
+          else void get().loadPayments(opts);
+        }
+      }, 500);
+    }
+    return;
+  }
   if (current.loaded && !opts?.force) return;
   set((s) => ({ loaders: { ...s.loaders, [key]: { loading: true, loaded: current.loaded, error: null } } }));
   try {
@@ -364,28 +375,6 @@ interface FanectoActions {
     status: Property["status"],
   ) => Promise<{ ok: boolean; error?: string }>;
   updateAvailability: (propertyId: string, availableUnits: number, reason?: string) => Promise<{ ok: boolean; error?: string }>;
-  createPaymentRequest: (input: {
-    propertyId: string;
-    toUserId: string;
-    conversationId?: string;
-    periodStart: string;
-    periodEnd: string;
-    annualRent: number;
-    agentCommission?: number;
-    notes?: string;
-    dueDate: string;
-  }) => Promise<{ ok: boolean; error?: string; id?: string; unsupported?: string[] }>;
-  payPaymentRequest: (
-    id: string,
-  ) => Promise<{
-    ok: boolean;
-    error?: string;
-    paymentId?: string;
-    /** Raw server note — e.g. the backend's own "mock capture" warning. */
-    note?: string;
-    /** True when the server reported a mock (no real provider configured). */
-    mock?: boolean;
-  }>;
   markNotificationsRead: (userId: string) => Promise<{ ok: boolean; error?: string }>;
   fileReport: (report: Omit<UserReport, "id" | "createdAt" | "status">) => Promise<{ ok: boolean; error?: string }>;
   adminSetVerification: (
@@ -642,13 +631,15 @@ export const useFanecto = createWithEqualityFn<FanectoState & FanectoActions>()(
         }),
       loadRentRequests: (opts) =>
         runLoader(set, get, "rentRequests", opts, async () => {
+          const viewer = get().sessionUserId;
           const rows = (await svcPayments.listRentRequests()).map(svcPayments.toPaymentRequest);
-          set((s) => ({ paymentRequests: mergeServerRows(s.paymentRequests, rows) }));
+          if (get().sessionUserId === viewer) set({ paymentRequests: rows });
         }),
       loadPayments: (opts) =>
         runLoader(set, get, "payments", opts, async () => {
+          const viewer = get().sessionUserId;
           const rows = (await svcPayments.listPaymentHistory()).map(svcPayments.toPayment);
-          set((s) => ({ payments: mergeServerRows(s.payments, rows) }));
+          if (get().sessionUserId === viewer) set({ payments: rows });
         }),
       loadTickets: (opts) =>
         runLoader(set, get, "tickets", opts, async () => {
@@ -677,7 +668,7 @@ export const useFanecto = createWithEqualityFn<FanectoState & FanectoActions>()(
         // the token too, so no caller can sign out of the UI while still holding
         // usable credentials.
         clearAccessToken();
-        set({ sessionUserId: null });
+        set({ sessionUserId: null, paymentRequests: [], payments: [], loaders: idleLoaders() });
       },
       // Real identity submission: POST /auth/me/identity-verification sets the
       // server's verification_status to "pending" and returns the new user.
@@ -1737,86 +1728,6 @@ export const useFanecto = createWithEqualityFn<FanectoState & FanectoActions>()(
           return { ok: true };
         } catch (err) {
           return { ok: false, error: apiErrorText(err, "Could not update availability.") };
-        }
-      },
-
-      createPaymentRequest: async (input) => {
-        const s = get();
-        const user = s.currentUser();
-        if (!user) return { ok: false, error: "Sign in first." };
-        if (user.role !== "landlord" && user.role !== "agent") {
-          return { ok: false, error: "Only landlords or agents can send rental payment requests." };
-        }
-        const property = s.properties.find((p) => p.id === input.propertyId);
-        if (!property) return { ok: false, error: "Property not found." };
-        try {
-          // The backend computes fanecto_fee / total_payable from annual_rent —
-          // never computed here. conversationId / agentCommission have no
-          // backend column and are dropped (reported via `unsupported`).
-          const dto = await svcPayments.createRentRequest({
-            property_id: input.propertyId,
-            to_user_id: input.toUserId,
-            annual_rent: Math.max(0, Math.round(input.annualRent)),
-            period_start: input.periodStart,
-            period_end: input.periodEnd,
-            due_date: input.dueDate,
-            ...(input.notes ? { notes: input.notes } : {}),
-          });
-          const row = svcPayments.toPaymentRequest(dto);
-          set((st) => ({ paymentRequests: mergeServerRows(st.paymentRequests, [row]) }));
-          void get().loadRentRequests({ force: true });
-          const unsupported: string[] = [];
-          if (input.conversationId) unsupported.push("conversationId");
-          if (input.agentCommission) unsupported.push("agentCommission");
-          return { ok: true, id: row.id, unsupported: unsupported.length ? unsupported : undefined };
-        } catch (err) {
-          return { ok: false, error: apiErrorText(err, "Could not send the payment request.") };
-        }
-      },
-      payPaymentRequest: async (id) => {
-        const s = get();
-        const user = s.currentUser();
-        if (!user) return { ok: false, error: "Sign in first." };
-        const req = s.paymentRequests.find((r) => r.id === id);
-        if (!req) return { ok: false, error: "Request not found." };
-        if (req.toUserId !== user.id) return { ok: false, error: "This request is not for your account." };
-        if (req.status !== "awaiting_payment") return { ok: false, error: "This request is no longer open." };
-        try {
-          // Server-side capture: the backend verifies with the configured
-          // provider and is authoritative for the result. `provider` is "mock"
-          // when no real payment provider is configured.
-          const res = await svcPayments.payRentRequest(id);
-          // A captured rent payment takes the home off the public market.
-          if (res.status === "captured" || res.status === "paid" || res.status === "successful") {
-            const rentedAt = new Date().toISOString();
-            set((st) => ({
-              properties: st.properties.map((property) =>
-                property.id === req.propertyId
-                  ? {
-                      ...property,
-                      status: "rented",
-                      rentedAt: property.rentedAt ?? rentedAt,
-                      rentedByUserId: property.rentedByUserId ?? user.id,
-                    }
-                  : property,
-              ),
-            }));
-            void get().loadProperties({ force: true });
-          }
-          void get()
-            .loadRentRequests({ force: true })
-            .then(() => get().loadPayments({ force: true }));
-          const mock = !res.provider || res.provider === "mock";
-          return {
-            ok: true,
-            paymentId: res.payment_id,
-            mock,
-            note: mock
-              ? "Captured by the backend's mock payment provider — no real bank transfer occurred."
-              : `Captured via ${res.provider}.`,
-          };
-        } catch (err) {
-          return { ok: false, error: apiErrorText(err, "Payment could not be completed.") };
         }
       },
 

@@ -124,7 +124,7 @@ export function toConversation(dto: ConversationDto): Conversation {
 
 /** Backend `MessageOut` → frontend `ChatMessage`. */
 export function toMessage(dto: MessageDto): ChatMessage {
-  const kind = dto.kind === "quote" || dto.kind === "system" ? dto.kind : "text";
+  const kind = dto.kind === "rent" || dto.kind === "quote" || dto.kind === "system" ? dto.kind : "text";
   return {
     id: dto.id,
     conversationId: dto.conversation_id,

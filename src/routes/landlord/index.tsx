@@ -7,7 +7,7 @@ import { RoleGate } from "@/components/layout/role-gate";
 import { Button } from "@/components/ui/button";
 import { formatNaira } from "@/lib/fanecto/format";
 import { useCurrentFanectoUser, useFanecto } from "@/lib/fanecto/store";
-import type { Payment } from "@/lib/fanecto/types";
+import { useRentFeed } from "@/components/fanecto/rent-record";
 
 export const Route = createFileRoute("/landlord/")({ component: LandlordHome });
 
@@ -35,12 +35,8 @@ function View() {
     s.inspections.filter((i) => properties.some((p) => p.id === i.propertyId)),
   );
   const agreements = useFanecto((s) => s.agreements.filter((a) => a.landlordId === user?.id));
-  const captured = useFanecto((s) =>
-    s.payments.filter(
-      (p): p is Extract<Payment, { kind: "rental" }> => p.kind === "rental" && p.landlordId === user?.id,
-    ),
-  );
-  const gross = captured.reduce((a, p) => a + p.grossRent, 0);
+  useRentFeed();
+  const gross = useFanecto(s=>s.paymentRequests.filter(r=>r.fromUserId===user?.id && r.status==="paid" && !r.test).reduce((sum,r)=>sum+r.annualRent,0));
 
   return (
     <div className="space-y-8">

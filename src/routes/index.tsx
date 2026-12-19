@@ -110,7 +110,7 @@ function HomePage() {
           <TrustTile
             icon={<Wallet className="size-5" />}
             title="Fees shown upfront"
-            body="5% platform fee on rent paid through Fanecto. No surprise service charges at checkout."
+            body="Review the rent and any deposit before you pay. No extra rental fee for students."
           />
         </div>
       </section>
@@ -150,9 +150,9 @@ function HomePage() {
             <PriceCard
               title="Rental through Fanecto"
               price="5%"
-              unit="of annual rent"
+              unit="of rent, paid by the provider"
               points={[
-                "Shown clearly before you pay",
+                "No extra charge to the tenant",
                 "Landlord listing form shows annual rent only",
                 "Agent commission (if any) is separate",
                 "No Fanecto wallet or stored balance",
@@ -215,12 +215,12 @@ function HomePage() {
                 {
                   n: "3",
                   t: "Connect",
-                  d: "Message landlords or agents on-platform. Rental chats stay on Fanecto so the 5% fee isn’t sidestepped.",
+                  d: "Message landlords or agents on-platform. Agree on dates and rent in the property chat.",
                 },
                 {
                   n: "4",
                   t: "Transact",
-                  d: "Pay rent through Fanecto with the 5% fee itemised. Provider settlement is handled separately from your total.",
+                  d: "Accept your agreement, pay and track your tenancy in Payments.",
                 },
               ].map((step) => (
                 <li key={step.n} className="flex gap-4">
@@ -362,7 +362,7 @@ const FAQS = [
   },
   {
     q: "What does the 5% fee cover?",
-    a: "When rent is paid through Fanecto, a 5% platform fee is calculated on the annual rent and shown before you pay. It is not added as a hidden service charge on the landlord’s listing form.",
+    a: "Fanecto deducts 5% from the provider’s rental earnings, excluding refundable deposits. It is not added as a hidden service charge on the landlord’s listing form.",
   },
   {
     q: "Do I have to use an agent?",

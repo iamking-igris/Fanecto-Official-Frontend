@@ -28,7 +28,7 @@ function TermsPage() {
             Communication with an inspector unlocks after successful payment of the inspection fee.
           </Section>
           <Section title="6. Payments">
-            When rent is paid through Fanecto, a 5% platform fee applies and is shown before payment. Roommate connection costs ₦3,000 for the person connecting. Inspection fees are shown per job and split 80% inspector / 20% Fanecto. Fanecto does not operate a stored-value wallet.
+            Fanecto deducts 5% from the provider’s rent, not the refundable deposit. No rental fee is added to the tenant’s bill. Roommate connection costs ₦3,000 for the person connecting. Inspection fees are shown per job and split 80% inspector / 20% Fanecto. Fanecto does not operate a stored-value wallet.
           </Section>
           <Section title="7. Roommates">
             Roommate listings are free to post. Connecting costs ₦3,000. There are no roommate reviews. Use the feature for housing compatibility only.

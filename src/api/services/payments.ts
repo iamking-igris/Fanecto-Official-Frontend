@@ -25,16 +25,29 @@ export interface RentRequestDto {
   from_user_id: string;
   to_user_id: string;
   annual_rent: number;
-  fanecto_fee: number;
+  fanecto_fee?: number;
   total_payable: number;
+  conversation_id?: string;
+  property_title?: string;
+  provider_name?: string;
+  tenant_name?: string;
+  deposit?: number;
+  net_rent?: number;
+  months?: number;
+  renewal_of?: string;
+  accepted_at?: string;
+  reserved_until?: string;
+  checkout_reference?: string;
+  checkout_mode?: PaymentRequest["checkoutMode"];
+  test?: boolean;
   status: string;
   period_start: string;
   period_end: string;
   due_date: string;
-  notes: string | null;
-  payment_id: string | null;
+  notes?: string | null;
+  payment_id?: string | null;
   created_at: string;
-  paid_at: string | null;
+  paid_at?: string | null;
 }
 
 export interface PaymentDto {
@@ -42,14 +55,14 @@ export interface PaymentDto {
   kind: string;
   amount: number;
   status: string;
-  provider: string | null;
-  inspection_id: string | null;
-  property_id: string | null;
-  fanecto_fee: number;
+  provider?: string | null;
+  inspection_id?: string | null;
+  property_id?: string | null;
+  fanecto_fee?: number;
   payer_id: string;
-  provider_reference: string | null;
+  provider_reference?: string | null;
   inspector_share: number;
-  roommate_connection_id: string | null;
+  roommate_connection_id?: string | null;
   created_at: string;
 }
 
@@ -58,29 +71,44 @@ export interface RentRequestCreateInput {
   to_user_id: string;
   annual_rent: number;
   period_start: string;
-  period_end: string;
+  months: number;
+  conversation_id: string;
+  deposit: number;
+  renewal_of?: string;
   due_date: string;
   notes?: string;
 }
 
 export interface RentPayResponseDto {
-  payment_id: string;
+  payment_id?: string;
+  checkout_url?: string;
   status: string;
-  amount: number;
-  provider: string | null;
+  amount?: number;
+  provider?: string | null;
 }
 
 // --- Mapping ---------------------------------------------------------------
 
-const REQUEST_STATUSES: readonly string[] = ["awaiting_payment", "paid", "cancelled", "expired"];
+const REQUEST_STATUSES: readonly string[] = [
+  "awaiting_acceptance",
+  "awaiting_payment",
+  "paid",
+  "cancelled",
+  "declined",
+  "expired",
+  "refunded",
+  "review_required",
+  "superseded",
+];
 const PAYMENT_STATUSES: readonly string[] = [
   "initiated",
-  "pending",
+  "processing",
+  "disputed",
+  "settlement_pending",
   "captured",
   "settled",
   "failed",
   "refunded",
-  "expired",
   "cancelled",
 ];
 
@@ -94,13 +122,26 @@ export function toPaymentRequest(dto: RentRequestDto): PaymentRequest {
     periodStart: dto.period_start,
     periodEnd: dto.period_end,
     annualRent: dto.annual_rent,
-    fanectoFee: dto.fanecto_fee,
+    fanectoFee: dto.fanecto_fee ?? 0,
     totalPayable: dto.total_payable,
+    conversationId: dto.conversation_id,
+    propertyTitle: dto.property_title,
+    providerName: dto.provider_name,
+    tenantName: dto.tenant_name,
+    deposit: dto.deposit ?? 0,
+    netRent: dto.net_rent,
+    months: dto.months,
+    renewalOf: dto.renewal_of,
+    acceptedAt: dto.accepted_at,
+    reservedUntil: dto.reserved_until,
+    reference: dto.checkout_reference,
+    checkoutMode: dto.checkout_mode ?? "disabled",
+    test: !!dto.test,
     notes: dto.notes ?? undefined,
     dueDate: dto.due_date,
     status: (REQUEST_STATUSES.includes(dto.status)
       ? dto.status
-      : "awaiting_payment") as PaymentRequest["status"],
+      : "cancelled") as PaymentRequest["status"],
     createdAt: dto.created_at,
     paidAt: dto.paid_at ?? undefined,
     paymentId: dto.payment_id ?? undefined,
@@ -113,8 +154,15 @@ export function toPaymentRequest(dto: RentRequestDto): PaymentRequest {
  * rentals) fall back to neutral values — the union's discriminating `kind` and
  * every money/status field still come from the server.
  */
-export function toPayment(dto: PaymentDto): RentalTransaction | InspectionPayment | RoommatePayment {
-  const status = (PAYMENT_STATUSES.includes(dto.status) ? dto.status : "initiated") as PaymentStatus;
+export function toPayment(
+  dto: PaymentDto,
+): RentalTransaction | InspectionPayment | RoommatePayment {
+  const status =
+    dto.status === "review_required"
+      ? "disputed"
+      : ((PAYMENT_STATUSES.includes(dto.status)
+          ? dto.status
+          : "initiated") as PaymentStatus);
   const reference = dto.provider_reference ?? dto.id;
   if (dto.kind === "inspection") {
     return {
@@ -124,7 +172,7 @@ export function toPayment(dto: PaymentDto): RentalTransaction | InspectionPaymen
       payerId: dto.payer_id,
       inspectorId: "", // not on the payment payload; never invented
       amount: dto.amount,
-      fanectoShare: dto.fanecto_fee,
+      fanectoShare: dto.fanecto_fee ?? 0,
       inspectorShare: dto.inspector_share,
       status,
       createdAt: dto.created_at,
@@ -149,8 +197,9 @@ export function toPayment(dto: PaymentDto): RentalTransaction | InspectionPaymen
     propertyId: dto.property_id ?? "",
     payerId: dto.payer_id,
     landlordId: "", // not on the payment payload; never invented
-    grossRent: dto.amount - dto.fanecto_fee,
-    fanectoFee: dto.fanecto_fee,
+    grossRent: dto.amount, // charged total, including any refundable deposit
+    test: dto.provider === "mock" || dto.provider === "paystack_test",
+    fanectoFee: dto.fanecto_fee ?? 0,
     status,
     createdAt: dto.created_at,
     reference,
@@ -165,7 +214,9 @@ export function listRentRequests(): Promise<RentRequestDto[]> {
 }
 
 /** POST /api/v1/payments/rent-requests — landlord/agent requests rent. */
-export function createRentRequest(input: RentRequestCreateInput): Promise<RentRequestDto> {
+export function createRentRequest(
+  input: RentRequestCreateInput,
+): Promise<RentRequestDto> {
   return api.post<RentRequestDto>("/api/v1/payments/rent-requests", input);
 }
 
@@ -179,4 +230,21 @@ export function payRentRequest(requestId: string): Promise<RentPayResponseDto> {
 /** GET /api/v1/payments/history — the caller's payment rows (auth). */
 export function listPaymentHistory(): Promise<PaymentDto[]> {
   return api.get<PaymentDto[]>("/api/v1/payments/history");
+}
+
+export function respondRent(
+  id: string,
+  action: "accept" | "decline" | "withdraw",
+) {
+  return api.post<RentRequestDto>(
+    "/api/v1/payments/rent-requests/" + encodeURIComponent(id) + "/respond",
+    { action },
+  );
+}
+export function verifyRent(reference: string) {
+  return api.post<RentPayResponseDto>(
+    "/api/v1/payments/rent-checkout/" +
+      encodeURIComponent(reference) +
+      "/verify",
+  );
 }

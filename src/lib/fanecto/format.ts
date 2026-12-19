@@ -32,7 +32,7 @@ export function rentalFee(grossRent: number) {
 }
 
 export function rentalTotal(grossRent: number) {
-  return grossRent + rentalFee(grossRent);
+  return grossRent;
 }
 
 export { inspectionSplit, computeInspectionFees } from "./inspection-finance";
@@ -218,7 +218,7 @@ const CONTACT_HINT =
 
 export function detectCircumvention(text: string) {
   if (PHONE_RE.test(text) || CONTACT_HINT.test(text)) {
-    return "Sharing contact details in a rental conversation can be used to move the transaction off Fanecto and avoid the 5% platform fee.";
+    return "Sharing contact details in a rental conversation can be used to move the transaction off Fanecto.";
   }
   return null;
 }

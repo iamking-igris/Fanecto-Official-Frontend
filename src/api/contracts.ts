@@ -288,6 +288,8 @@ export const ENDPOINTS: readonly ApiEndpoint[] = [
   { operation: "agreements.end", method: "POST", domain: "agreements", status: "not_agreed" },
 
   // --- Payments & financial ------------------------------------------------
+  { operation: "payments.rent.respond", method: "POST", domain: "payments", status: "agreed", note: "POST /payments/rent-requests/{id}/respond — accept, decline or withdraw" },
+  { operation: "payments.rent.verify", method: "POST", domain: "payments", status: "agreed", note: "POST /payments/rent-checkout/{reference}/verify — hosted payment return" },
   { operation: "payments.rent.pay", method: "POST", domain: "payments", status: "agreed", note: "POST /payments/rent-requests/{id}/pay" },
   { operation: "payments.history", method: "GET", domain: "payments", status: "agreed" },
   { operation: "payments.request.create", method: "POST", domain: "payments", status: "agreed" },
