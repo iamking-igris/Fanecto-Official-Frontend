@@ -9,7 +9,7 @@ function PrivacyPage() {
       <article className="mx-auto max-w-3xl px-4 py-12 sm:py-16">
         <p className="text-xs font-semibold uppercase tracking-[0.16em] text-primary">Legal</p>
         <h1 className="mt-2 font-display text-4xl font-medium tracking-tight">Privacy policy</h1>
-        <p className="mt-3 text-sm text-muted-foreground">Last updated: September 2026. Product-facing privacy summary for the Fanecto frontend; not a certified compliance statement.</p>
+        <p className="mt-3 text-sm text-muted-foreground">Last updated: December 2026. Product-facing privacy summary for the Fanecto frontend; not a certified compliance statement.</p>
         <div className="mt-10 space-y-8 text-sm leading-relaxed">
           <Section title="Information we collect">
             Account details (name, email, phone, role), listing and property information, verification documents (reviewed privately), transaction records, messages on the platform, and support requests.
@@ -19,6 +19,13 @@ function PrivacyPage() {
           </Section>
           <Section title="Verification documents">
             Government ID and related evidence are used for review only. They are not shown on public profiles and are not exposed to other users.
+          </Section>
+          <Section title="Rental chat screening">
+            We automatically check student–landlord rental text, agreement notes and filenames. We read text in
+            photos and transcribe voice notes on our server to detect off-platform contact and payment requests.
+            Blocked content is not delivered. Uploaded files use private storage. The moderation history keeps
+            limited, masked excerpts, identifiers, reasons, decisions and appeals for authorized review, not full
+            transcripts. Checks can miss details or make mistakes. Appeal in Messages or contact Support.
           </Section>
           <Section title="Sharing">
             We share information with payment processors as needed to complete transactions, with inspectors for booked visits, and when required by law. We do not sell personal information.

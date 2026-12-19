@@ -9,7 +9,7 @@ function TermsPage() {
       <article className="mx-auto max-w-3xl px-4 py-12 sm:py-16 prose-sm">
         <p className="text-xs font-semibold uppercase tracking-[0.16em] text-primary">Legal</p>
         <h1 className="mt-2 font-display text-4xl font-medium tracking-tight">Terms of use</h1>
-        <p className="mt-3 text-sm text-muted-foreground">Last updated: September 2026. This is product copy for the Fanecto frontend and has not been legally reviewed.</p>
+        <p className="mt-3 text-sm text-muted-foreground">Last updated: December 2026. This is product copy for the Fanecto frontend and has not been legally reviewed.</p>
         <div className="mt-10 space-y-8 text-sm leading-relaxed text-foreground/90">
           <Section title="1. Introduction">
             Fanecto is a housing marketplace that helps people discover homes, request physical inspections, connect with roommates and complete certain payments. By using Fanecto you agree to these terms.
@@ -34,7 +34,15 @@ function TermsPage() {
             Roommate listings are free to post. Connecting costs ₦3,000. There are no roommate reviews. Use the feature for housing compatibility only.
           </Section>
           <Section title="8. Messaging">
-            Keep rental conversations on Fanecto. Attempts to move rent payments off-platform to avoid the platform fee may result in warnings or restricted threads.
+            Keep rental chats and payments on Fanecto so both parties can track rent and reduce the risk of scams.
+            In student–landlord rental chats, do not exchange phone or WhatsApp numbers, social handles, external links,
+            bank account details or instructions to contact or pay outside Fanecto. We screen messages, rent notes,
+            images and voice notes before delivery. Videos and documents are not accepted in these chats.
+            Blocked student messages carry no strikes. Clear landlord violations can count automatically.
+            Uncertain matches, including extracted media, are blocked pending review without a strike.
+            Four confirmed flags reset the flag counter and suspend landlord activity for 72 hours.
+            The third suspension triggers a ban until an administrator restores access. Records, support and appeals
+            remain accessible. To dispute a decision, open Account standing in Messages.
           </Section>
           <Section title="9. Prohibited use">
             Fraud, impersonation, unauthorized listings, harassment, and misuse of verification materials are prohibited and may lead to suspension.
