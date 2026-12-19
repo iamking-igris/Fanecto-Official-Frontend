@@ -8,7 +8,7 @@ import { shallow } from "zustand/shallow";
 // state until the FastAPI backend supplies real records. The data/ modules
 // remain in the repo only as reusable test fixtures; nothing in `src/` may
 // import them into the store again.
-import { detectCircumvention, inspectionSplit } from "./format";
+import { inspectionSplit } from "./format";
 import { isConversationUnread } from "./unread.ts";
 import { clearAccessToken } from "../../api/session.ts";
 import { isApiError } from "../../api/errors.ts";
@@ -1259,21 +1259,6 @@ export const useFanecto = createWithEqualityFn<FanectoState & FanectoActions>()(
         const hasContent = Boolean(body.trim()) || Boolean(extras?.attachments?.length) || Boolean(extras?.voiceUrl);
         if (!hasContent) return { blocked: true };
 
-        // Client-side circumvention warning still applies (local rule); the
-        // message itself is sent to the server, which is authoritative for
-        // delivery. Binary content is uploaded privately before creating the message.
-        let warned: string | undefined;
-        let circumventionWarnings = conv.circumventionWarnings;
-        let restricted: boolean = conv.restricted;
-        if (conv.context === "rental" && body.trim()) {
-          const hit = detectCircumvention(body);
-          if (hit) {
-            warned = hit;
-            circumventionWarnings += 1;
-            if (circumventionWarnings >= 3) restricted = true;
-          }
-        }
-
         try {
           const attachments: svcMessaging.MessageAttachmentInput[] = [];
           for (const item of extras?.attachments ?? []) {
@@ -1294,11 +1279,11 @@ export const useFanecto = createWithEqualityFn<FanectoState & FanectoActions>()(
             messages: mergeServerRows(st.messages, [msg]),
             conversations: st.conversations.map((c) =>
               c.id === conversationId
-                ? { ...c, circumventionWarnings, restricted, updatedAt: msg.createdAt }
+                ? { ...c, updatedAt: msg.createdAt }
                 : c,
             ),
           }));
-          return { warned, blocked: false };
+          return { blocked: false };
         } catch (err) {
           // The server refused (gate, restriction, missing conversation):
           // surface it as a block so the UI never claims delivery.
