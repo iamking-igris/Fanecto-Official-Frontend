@@ -361,7 +361,11 @@ export async function createGoogleMap(
   const map = new maps.Map(container, {
     center: { lat: latitude, lng: longitude },
     zoom,
-    mapTypeControl: false,
+    // Native map-type controls keep the same pin and allow aerial imagery
+    // (with optional road labels) in both listing editors and read-only maps.
+    mapTypeId: "roadmap",
+    mapTypeControl: true,
+    mapTypeControlOptions: { mapTypeIds: ["roadmap", "satellite", "hybrid"] },
     streetViewControl: false,
     fullscreenControl: false,
     clickableIcons: false,

@@ -124,9 +124,10 @@ export function PropertyMap({
           <div ref={containerRef} className="h-full w-full" />
         )}
       </div>
-      {failed ? (
+      {useEmbed ? (
         <p className="mt-2 text-xs text-muted-foreground">
-          The interactive map could not load. The pin above is still the saved location.
+          {failed ? "The interactive Google map could not load. " : ""}
+          For satellite view, open this same pin in Google Maps.
         </p>
       ) : null}
       <a

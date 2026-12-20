@@ -23,6 +23,7 @@ import {
   hasValidCoordinates,
   isNigeriaCoordinate,
   pinAfterManualMove,
+  propertyDirectionsUrl,
   reverseGeocode,
   subscribeGoogleMapsFailure,
   type AddressSuggestion,
@@ -696,6 +697,25 @@ export function LocationPicker({
             <Move className="mt-px size-3.5 shrink-0" />
             <span>{hint}</span>
           </p>
+          {hasPin ? (
+            <div className="space-y-1">
+              <a
+                href={propertyDirectionsUrl(latitude as number, longitude as number)}
+                target="_blank"
+                rel="noreferrer"
+                className="inline-flex items-center gap-1.5 text-xs font-medium text-primary underline-offset-4 hover:underline"
+              >
+                <MapPin className="size-3.5" />
+                Open this pin in Google Maps
+              </a>
+              <p className="text-xs text-muted-foreground">
+                {mapReady && !googleMapRef.current
+                  ? "Satellite view is available in Google Maps. "
+                  : ""}
+                Move and confirm the pin here to save any location changes.
+              </p>
+            </div>
+          ) : null}
         </div>
       ) : null}
 

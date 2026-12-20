@@ -172,6 +172,71 @@ describe("maps loader contract", () => {
     assert.equal(STREET_LEVEL_ZOOM >= 16, true);
   });
 
+  it("enables street and satellite maps for both editable and read-only pins", async () => {
+    const options: Record<string, unknown>[] = [];
+    const markers: Record<string, unknown>[] = [];
+    const windowDescriptor = Object.getOwnPropertyDescriptor(globalThis, "window");
+    const documentDescriptor = Object.getOwnPropertyDescriptor(globalThis, "document");
+    const previousKey = process.env.VITE_GOOGLE_MAPS_API_KEY;
+    class MapStub {
+      constructor(_element: HTMLElement, config: Record<string, unknown>) {
+        options.push(config);
+      }
+      addListener() {}
+    }
+    class MarkerStub {
+      constructor(config: Record<string, unknown>) {
+        markers.push(config);
+      }
+      addListener() {}
+      setMap() {}
+    }
+    process.env.VITE_GOOGLE_MAPS_API_KEY = "test-key";
+    Object.defineProperty(globalThis, "document", { configurable: true, value: {} });
+    Object.defineProperty(globalThis, "window", {
+      configurable: true,
+      value: {
+        google: {
+          maps: {
+            Map: MapStub,
+            Marker: MarkerStub,
+            Geocoder: class {},
+            places: { AutocompleteSuggestion: {} },
+            importLibrary: async () => ({}),
+          },
+        },
+      },
+    });
+    try {
+      const { createGoogleMap } = await import("./google-maps.ts");
+      const pin = { lat: 6.5095, lng: 3.3712 };
+      const container = {} as HTMLElement;
+      const editable = await createGoogleMap(container, pin.lat, pin.lng, () => {});
+      const readOnly = await createGoogleMap(container, pin.lat, pin.lng);
+      assert.ok(editable && readOnly);
+      for (const config of options) {
+        assert.equal(config.mapTypeId, "roadmap");
+        assert.equal(config.mapTypeControl, true);
+        assert.deepEqual(config.mapTypeControlOptions, {
+          mapTypeIds: ["roadmap", "satellite", "hybrid"],
+        });
+        assert.deepEqual(config.center, pin);
+      }
+      assert.equal(options.length, 2);
+      assert.deepEqual(markers.map((marker) => marker.position), [pin, pin]);
+      assert.deepEqual(markers.map((marker) => marker.draggable), [true, false]);
+      editable.dispose();
+      readOnly.dispose();
+    } finally {
+      if (windowDescriptor) Object.defineProperty(globalThis, "window", windowDescriptor);
+      else Reflect.deleteProperty(globalThis, "window");
+      if (documentDescriptor) Object.defineProperty(globalThis, "document", documentDescriptor);
+      else Reflect.deleteProperty(globalThis, "document");
+      if (previousKey === undefined) delete process.env.VITE_GOOGLE_MAPS_API_KEY;
+      else process.env.VITE_GOOGLE_MAPS_API_KEY = previousKey;
+    }
+  });
+
   it("asks the browser for a fresh high-accuracy fix", () => {
     assert.equal(HIGH_ACCURACY_GEOLOCATION.enableHighAccuracy, true);
     assert.equal(HIGH_ACCURACY_GEOLOCATION.maximumAge, 0);
