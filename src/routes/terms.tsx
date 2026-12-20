@@ -36,10 +36,11 @@ function TermsPage() {
           <Section title="8. Messaging">
             Keep rental chats and payments on Fanecto so both parties can track rent and reduce the risk of scams.
             In student–landlord rental chats, do not exchange phone or WhatsApp numbers, social handles, external links,
-            bank account details or instructions to contact or pay outside Fanecto. We screen messages, rent notes,
-            images and voice notes before delivery. Videos and documents are not accepted in these chats.
+            bank account details or instructions to contact or pay outside Fanecto. We screen message text, rent notes, attachment captions and filenames.
+            Automated image and voice-note content checks are temporarily paused. The same rules apply to all attachments.
+            Videos and documents are not accepted in these chats.
             Blocked student messages carry no strikes. Clear landlord violations can count automatically.
-            Uncertain matches, including extracted media, are blocked pending review without a strike.
+            Uncertain matches are blocked pending review without a strike.
             Four confirmed flags reset the flag counter and suspend landlord activity for 72 hours.
             The third suspension triggers a ban until an administrator restores access. Records, support and appeals
             remain accessible. To dispute a decision, open Account standing in Messages.
