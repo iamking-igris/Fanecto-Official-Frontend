@@ -66,18 +66,17 @@ export interface PaymentDto {
   created_at: string;
 }
 
-export interface RentRequestCreateInput {
+export type RentRequestCreateInput = {
   property_id: string;
   to_user_id: string;
   annual_rent: number;
   period_start: string;
-  months: number;
   conversation_id: string;
   deposit: number;
   renewal_of?: string;
   due_date: string;
   notes?: string;
-}
+} & ({ months: number; period_end?: never } | { period_end: string; months?: never });
 
 export interface RentPayResponseDto {
   payment_id?: string;

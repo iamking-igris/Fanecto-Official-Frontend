@@ -16,7 +16,7 @@ import {
   DialogTitle,
 } from "@/components/ui/dialog";
 import { formatNaira as money } from "@/lib/fanecto/format";
-import { termProgress, rentDay } from "@/lib/fanecto/rent-schedule";
+import { termProgress, rentDay, rentTermLabel } from "@/lib/fanecto/rent-schedule";
 import { useCurrentFanectoUser, useFanecto } from "@/lib/fanecto/store";
 import type { PaymentRequest as Rent } from "@/lib/fanecto/types";
 import { Pair, RequestRent, refreshRent } from "./rent-request";
@@ -106,6 +106,7 @@ function download(r: Rent, receipt: boolean) {
     "Issued: " + time(r.createdAt),
     "Accepted: " + (r.acceptedAt ? time(r.acceptedAt) : "Not accepted"),
     "Rental term: " + r.periodStart + " to " + r.periodEnd + " (expires)",
+    "Duration: " + rentTermLabel(r.periodStart, r.periodEnd),
     "Payment due: " + r.dueDate,
     "Rent: " + money(r.annualRent),
     "Refundable caution deposit: " + money(r.deposit),
@@ -209,6 +210,7 @@ function Review({
         <Pair label="Tenant" value={r.tenantName || "—"} />
         <Pair label="Tenancy starts" value={day(r.periodStart)} />
         <Pair label="Expires" value={day(r.periodEnd)} />
+        {r.months && <Pair label="Duration" value={rentTermLabel(r.periodStart, r.periodEnd)} />}
         <Pair label="Payment due" value={day(r.dueDate)} />
         {r.acceptedAt && <Pair label="Accepted" value={time(r.acceptedAt)} />}
       </div>
@@ -409,7 +411,7 @@ export function RentCard({ r, chat = false }: { r: Rent; chat?: boolean }) {
       </div>
       {r.months && (
         <p className="text-sm text-muted-foreground">
-          {day(r.periodStart)} – {day(r.periodEnd)} · {r.months} months
+          {day(r.periodStart)} – {day(r.periodEnd)} · {rentTermLabel(r.periodStart, r.periodEnd)}
         </p>
       )}
       {schedule && !chat && remaining > 0 && (
