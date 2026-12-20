@@ -176,6 +176,8 @@ describe("maps loader contract", () => {
   it("keeps satellite maps and pins working even when address services are denied", async () => {
     const options: Record<string, unknown>[] = [];
     const markers: Record<string, unknown>[] = [];
+    const mapTypes: string[] = [];
+    const moves: string[] = [];
     const windowDescriptor = Object.getOwnPropertyDescriptor(globalThis, "window");
     const documentDescriptor = Object.getOwnPropertyDescriptor(globalThis, "document");
     const previousKey = process.env.VITE_GOOGLE_MAPS_API_KEY;
@@ -184,6 +186,9 @@ describe("maps loader contract", () => {
         options.push(config);
       }
       addListener() {}
+      setMapTypeId(type: string) { mapTypes.push(type); }
+      setCenter() { moves.push("center"); }
+      setZoom() { moves.push("zoom"); }
     }
     class MarkerStub {
       constructor(config: Record<string, unknown>) {
@@ -191,6 +196,7 @@ describe("maps loader contract", () => {
       }
       addListener() {}
       setMap() {}
+      setPosition() { moves.push("marker"); }
     }
     process.env.VITE_GOOGLE_MAPS_API_KEY = "test-key";
     Object.defineProperty(globalThis, "document", { configurable: true, value: {} });
@@ -228,12 +234,16 @@ describe("maps loader contract", () => {
       assert.ok(editable && readOnly);
       for (const config of options) {
         assert.equal(config.mapTypeId, "roadmap");
-        assert.equal(config.mapTypeControl, true);
-        assert.deepEqual(config.mapTypeControlOptions, {
-          mapTypeIds: ["roadmap", "satellite", "hybrid"],
-        });
+        assert.equal(config.mapTypeControl, false);
         assert.deepEqual(config.center, pin);
       }
+      editable.setMapType("hybrid");
+      editable.setMapType("satellite");
+      editable.setMapType("roadmap");
+      readOnly.setMapType("hybrid");
+      readOnly.setMapType("roadmap");
+      assert.deepEqual(mapTypes, ["hybrid", "satellite", "roadmap", "hybrid", "roadmap"]);
+      assert.deepEqual(moves, [], "switching views must not move the pin, centre or zoom");
       assert.equal(options.length, 2);
       assert.deepEqual(markers.map((marker) => marker.position), [pin, pin]);
       assert.deepEqual(markers.map((marker) => marker.draggable), [true, false]);
