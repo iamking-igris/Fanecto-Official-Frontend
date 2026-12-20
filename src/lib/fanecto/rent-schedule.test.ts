@@ -16,7 +16,7 @@ describe("rent countdown", () => {
   });
 });
 
-import { rentDay, rentExpiry, termProgress } from "./rent-schedule.ts";
+import { rentDay, rentExpiry, rentTermLabel, nextRentExpiry, termProgress } from "./rent-schedule.ts";
 describe("Fanecto tenancy periods", () => {
   it("uses Nigerian midnight and calendar months", () => {
     assert.equal(rentDay(new Date("2026-12-31T23:10Z")), "2027-01-01");
@@ -29,5 +29,24 @@ describe("Fanecto tenancy periods", () => {
     assert.equal(term("2027-01-01").remaining, 365);
     assert.equal(term("2028-01-01").remaining, 0);
     assert.equal(term("2028-02-01").percent, 0);
+  });
+});
+
+describe("custom tenancy durations", () => {
+  it("calculates years and months as calendar months", () => {
+    assert.equal(rentExpiry("2027-01-31", 16), "2028-05-31");
+    assert.equal(rentTermLabel("2027-01-31", "2028-05-31"), "1 year 4 months");
+    assert.equal(rentTermLabel("2027-01-31", "2027-02-28"), "1 month");
+  });
+  it("shows exact partial months and days, including short terms", () => {
+    assert.equal(rentTermLabel("2027-01-15", "2027-05-13"), "3 months 28 days");
+    assert.equal(rentTermLabel("2027-01-15", "2027-01-29"), "14 days");
+    assert.equal(nextRentExpiry("2027-01-15", "2027-05-13"), "2027-09-10");
+  });
+  it("rejects invalid date inputs safely", () => {
+    assert.equal(rentTermLabel("2027-01-01", "2027-01-01"), "");
+    assert.equal(rentExpiry("2027-02-30", 3), "");
+    assert.equal(rentExpiry("2027-01-01", 121), "");
+    assert.equal(rentExpiry("9997-12-31", 120), "");
   });
 });

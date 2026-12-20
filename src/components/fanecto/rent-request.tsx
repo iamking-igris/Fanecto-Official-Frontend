@@ -14,7 +14,7 @@ import {
 import { Input } from "@/components/ui/input";
 import { Textarea } from "@/components/ui/textarea";
 import { formatNaira as money, rentalFee } from "@/lib/fanecto/format";
-import { rentDay, rentExpiry } from "@/lib/fanecto/rent-schedule";
+import { addRentDays, MAX_RENT_MONTHS, nextRentExpiry, rentDay, rentExpiry, rentTermLabel } from "@/lib/fanecto/rent-schedule";
 import { useFanecto } from "@/lib/fanecto/store";
 import type { PaymentRequest } from "@/lib/fanecto/types";
 
@@ -69,6 +69,12 @@ function Form({
   const [rent, setRent] = useState(String(renew?.annualRent ?? ""));
   const [deposit, setDeposit] = useState("");
   const [months, setMonths] = useState(renew?.months ?? 12);
+  const [manualEnd, setManualEnd] = useState<string | null>(() =>
+    renew && rentExpiry(renew.periodStart, renew.months ?? 12) !== renew.periodEnd
+      ? nextRentExpiry(renew.periodStart, renew.periodEnd)
+      : null,
+  );
+  const [custom, setCustom] = useState(manualEnd !== null || ![3, 6, 12].includes(months));
   const today = rentDay();
   const [start, setStart] = useState(renew?.periodEnd ?? today);
   const [due, setDue] = useState(renew?.periodEnd ?? today);
@@ -95,6 +101,16 @@ function Form({
   }, [propertyId, renew]);
   const amount = Number(rent) || 0;
   const fee = rentalFee(amount);
+  const expiry = manualEnd ?? rentExpiry(start, months);
+  const durationLabel = rentTermLabel(start, expiry);
+  const maxExpiry = rentExpiry(start, MAX_RENT_MONTHS) || "9999-12-31";
+  const validTerm = !!durationLabel && expiry <= maxExpiry &&
+    (manualEnd !== null || (months >= 1 && months <= MAX_RENT_MONTHS));
+  const selectDuration = (n: number) => {
+    setMonths(n);
+    setCustom(false);
+    setManualEnd(null);
+  };
   return (
     <DialogContent className="max-h-[92dvh] overflow-y-auto p-4 sm:p-6">
       <DialogHeader>
@@ -109,7 +125,7 @@ function Form({
         className="grid min-w-0 gap-4 text-sm"
         onSubmit={async (e) => {
           e.preventDefault();
-          if (busy || !title) return;
+          if (busy || !title || !validTerm) return;
           setBusy(true);
           try {
             await createRentRequest({
@@ -117,7 +133,7 @@ function Form({
               to_user_id: tenantId,
               conversation_id: chatId,
               annual_rent: amount,
-              months,
+              ...(manualEnd === null ? { months } : { period_end: expiry }),
               period_start: start,
               due_date: due,
               deposit: Number(deposit),
@@ -148,23 +164,69 @@ function Form({
             onChange={(e) => setRent(e.target.value)}
           />
         </label>
-        <fieldset>
+        <fieldset className="space-y-2">
           <legend className="mb-1.5">Duration</legend>
-          <div className="grid grid-cols-3 gap-1.5">
+          <div className="grid grid-cols-2 gap-1.5 sm:grid-cols-4">
             {[3, 6, 12].map((n) => (
               <Button
                 type="button"
                 size="sm"
                 className="px-1"
                 key={n}
-                aria-pressed={months === n}
-                variant={months === n ? "charcoal" : "outline"}
-                onClick={() => setMonths(n)}
+                aria-pressed={!custom && months === n}
+                variant={!custom && months === n ? "charcoal" : "outline"}
+                onClick={() => selectDuration(n)}
               >
                 {n} months
               </Button>
             ))}
+            <Button
+              type="button"
+              size="sm"
+              aria-pressed={custom}
+              variant={custom ? "charcoal" : "outline"}
+              onClick={() => { setCustom(true); setManualEnd(null); }}
+            >
+              Custom
+            </Button>
           </div>
+          {custom && manualEnd === null && (
+            <div className="grid grid-cols-2 gap-3">
+              <label className="grid gap-1.5">
+                Years
+                <select
+                  className="h-10 w-full rounded-md border border-border bg-card px-3"
+                  value={Math.floor(months / 12)}
+                  onChange={(e) => setMonths(Math.min(MAX_RENT_MONTHS, Number(e.target.value) * 12 + months % 12))}
+                >
+                  {Array.from({ length: MAX_RENT_MONTHS / 12 + 1 }, (_, i) => (
+                    <option key={i} value={i}>{i}</option>
+                  ))}
+                </select>
+              </label>
+              <label className="grid gap-1.5">
+                Months
+                <select
+                  className="h-10 w-full rounded-md border border-border bg-card px-3"
+                  value={months % 12}
+                  onChange={(e) => setMonths(Math.floor(months / 12) * 12 + Number(e.target.value))}
+                >
+                  {Array.from({ length: Math.floor(months / 12) === MAX_RENT_MONTHS / 12 ? 1 : 12 }, (_, i) => (
+                    <option key={i} value={i}>{i}</option>
+                  ))}
+                </select>
+              </label>
+            </div>
+          )}
+          {manualEnd !== null && (
+            <div className="flex flex-wrap items-center justify-between gap-2">
+              <span className="text-xs text-muted-foreground">Using exact start and end dates</span>
+              <Button type="button" size="sm" variant="outline" onClick={() => setManualEnd(null)}>
+                Use years and months
+              </Button>
+            </div>
+          )}
+          {durationLabel && <Pair label="Total duration" value={durationLabel} />}
         </fieldset>
         <label className="grid gap-1.5">
           Refundable caution deposit (₦)
@@ -209,9 +271,22 @@ function Form({
             />
           </label>
         </div>
-        {start && (
-          <Pair label="Tenancy expires" value={rentExpiry(start, months)} />
-        )}
+        <label className="grid min-w-0 gap-1.5">
+          Tenancy end date
+          <Input
+            type="date"
+            className="min-w-0"
+            min={addRentDays(start, 1)}
+            max={maxExpiry}
+            required
+            value={expiry}
+            onChange={(e) => { setCustom(true); setManualEnd(e.target.value); }}
+          />
+          <span className="text-xs text-muted-foreground">
+            Adjust this date for semester or seasonal rentals. The tenancy expires on this date.
+          </span>
+        </label>
+        {!validTerm && <p className="text-xs text-destructive" role="alert">Choose a duration longer than zero and no longer than 10 years.</p>}
         <label className="grid gap-1.5">
           Additional terms
           <Textarea
@@ -237,7 +312,7 @@ function Form({
           </p>
         </div>
         {error && <p role="alert">{error}</p>}
-        <Button disabled={busy || !title || !!error}>
+        <Button disabled={busy || !title || !!error || !validTerm}>
           <Send />
           {busy ? "Sending…" : "Send payment request"}
         </Button>
