@@ -10,7 +10,7 @@ export function Loading({
     <div
       role="status"
       aria-label="Loading"
-      className={cards ? "grid gap-5 sm:grid-cols-2 lg:grid-cols-3" : "space-y-4"}
+      className={cards ? "mt-6 grid gap-5 sm:grid-cols-2 sm:gap-6 lg:grid-cols-3" : "space-y-4"}
     >
       {kind === "profile" && (
         <div className="flex items-center gap-4 rounded-2xl border p-5">
@@ -33,15 +33,16 @@ export function Loading({
             }
           />
         ) : (
-          <div key={i} className={cards ? "space-y-3" : "flex items-center gap-3 py-2"}>
+          <div key={i} className={cards ? "overflow-hidden rounded-2xl border border-border bg-card" : "flex items-center gap-3 py-2"}>
             {cards ? (
-              <Skeleton className="aspect-[4/3] w-full rounded-2xl" />
+              <Skeleton className="h-52 w-full rounded-none sm:h-64" />
             ) : kind === "rows" ? (
               <Skeleton className="size-10 shrink-0 rounded-full" />
             ) : null}
-            <div className="flex-1 space-y-2">
+            <div className={cards ? "space-y-3 p-4" : "flex-1 space-y-2"}>
               <Skeleton className={i % 2 ? "h-4 w-1/2" : "h-4 w-2/3"} />
               <Skeleton className="h-3 w-1/3" />
+              {cards && <Skeleton className="h-3 w-3/5" />}
             </div>
           </div>
         ),
