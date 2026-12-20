@@ -34,6 +34,7 @@ export function ProfilePanel() {
   const [city, setCity] = useState("");
   const [saving, setSaving] = useState(false);
   if (!user) return null;
+  const showEducation = user.role !== "landlord";
 
   function startEdit() {
     if (!user) return;
@@ -62,8 +63,7 @@ export function ProfilePanel() {
       lastName: lastName.trim(),
       displayName: (firstName.trim() + " " + lastName.trim()).slice(0, 200),
       bio: bio.trim(),
-      school: school.trim(),
-      campus: campus.trim(),
+      ...(showEducation ? { school: school.trim(), campus: campus.trim() } : {}),
       area: area.trim(),
       city: city.trim(),
     });
@@ -222,16 +222,18 @@ export function ProfilePanel() {
               onChange={(e) => setBio(e.target.value)}
             />
           </div>
-          <div className="grid gap-3 sm:grid-cols-2">
-            <div>
-              <Label htmlFor="school">School</Label>
-              <Input id="school" className="mt-1.5" value={school} onChange={(e) => setSchool(e.target.value)} />
+          {showEducation && (
+            <div className="grid gap-3 sm:grid-cols-2">
+              <div>
+                <Label htmlFor="school">School</Label>
+                <Input id="school" className="mt-1.5" value={school} onChange={(e) => setSchool(e.target.value)} />
+              </div>
+              <div>
+                <Label htmlFor="campus">Campus</Label>
+                <Input id="campus" className="mt-1.5" value={campus} onChange={(e) => setCampus(e.target.value)} />
+              </div>
             </div>
-            <div>
-              <Label htmlFor="campus">Campus</Label>
-              <Input id="campus" className="mt-1.5" value={campus} onChange={(e) => setCampus(e.target.value)} />
-            </div>
-          </div>
+          )}
           <div className="grid gap-3 sm:grid-cols-2">
             <div>
               <Label htmlFor="area">Area</Label>
@@ -263,8 +265,8 @@ export function ProfilePanel() {
           <SettingRow label="Account type" value={ROLE_LABEL[user.role]} />
           <SettingRow label="Location" value={formatPlace(user.area, user.city) || "Not set"} />
           {user.bio ? <SettingRow label="About" value={user.bio} /> : null}
-          {user.school ? <SettingRow label="School" value={user.school} /> : null}
-          {user.campus ? <SettingRow label="Campus" value={user.campus} /> : null}
+          {showEducation && user.school ? <SettingRow label="School" value={user.school} /> : null}
+          {showEducation && user.campus ? <SettingRow label="Campus" value={user.campus} /> : null}
           {user.serviceAreas?.length ? (
             <SettingRow
               label="Service areas"

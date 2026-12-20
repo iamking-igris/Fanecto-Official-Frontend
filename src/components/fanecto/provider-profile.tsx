@@ -212,8 +212,7 @@ export function ProviderDetails({ p, reload }: { p: ProviderProfile; reload: () 
     ["Account type", ROLE_LABEL[p.role]],
     ["Location", [p.area, p.city].filter(Boolean).join(", ")],
     ["About", p.bio],
-    ["School", p.school],
-    ["Campus", p.campus],
+    ...(p.role !== "landlord" ? [["School", p.school], ["Campus", p.campus]] : []),
   ];
   return (
     <>
