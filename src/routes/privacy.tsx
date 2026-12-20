@@ -21,8 +21,9 @@ function PrivacyPage() {
             Government ID and related evidence are used for review only. They are not shown on public profiles and are not exposed to other users.
           </Section>
           <Section title="Rental chat screening">
-            We automatically check student–landlord rental text, agreement notes and filenames. We read text in
-            photos and transcribe voice notes on our server to detect off-platform contact and payment requests.
+            We automatically check student–landlord rental text, agreement notes, attachment captions and filenames
+            to detect off-platform contact and payment requests. Automated photo text extraction and voice-note
+            transcription are temporarily paused.
             Blocked content is not delivered. Uploaded files use private storage. The moderation history keeps
             limited, masked excerpts, identifiers, reasons, decisions and appeals for authorized review, not full
             transcripts. Checks can miss details or make mistakes. Appeal in Messages or contact Support.

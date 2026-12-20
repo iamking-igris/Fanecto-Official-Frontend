@@ -512,7 +512,7 @@ export function Inbox({ initialId }: { initialId?: string }) {
     const next: ChatAttachment[] = [];
     Array.from(files).forEach((file) => {
       if (screened && !/^(audio|image)\//.test(file.type)) {
-        setFileError("Only photos and voice notes can be checked in this chat.");
+        setFileError("Only photos and audio attachments are supported in this chat.");
         return;
       }
       const check = isAllowedFile(file);
@@ -897,7 +897,7 @@ export function Inbox({ initialId }: { initialId?: string }) {
                     {draft.trim() && <p className="line-clamp-3 whitespace-pre-wrap text-sm">{draft}</p>}
                     <span className="flex items-center justify-end gap-1.5 text-xs">
                       <Send className="chat-send size-3"/>
-                      {screened && (voicePreview || pendingFiles.length) ? "Checking attachment…" : voicePreview ? "Sending voice note…" : pendingFiles.length ? "Uploading…" : "Sending…"}
+                      {voicePreview ? "Sending voice note…" : pendingFiles.length ? "Uploading…" : "Sending…"}
                     </span>
                   </div>
                 )}
