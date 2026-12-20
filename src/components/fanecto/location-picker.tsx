@@ -2,6 +2,7 @@ import { useCallback, useEffect, useRef, useState } from "react";
 import { createPortal } from "react-dom";
 import { AlertTriangle, Check, MapPin, Minus, Move, Pencil, Plus, Search } from "lucide-react";
 import { Button } from "@/components/ui/button";
+import { MapViewToggle } from "./map-view-toggle";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { cn } from "@/lib/utils";
@@ -747,6 +748,7 @@ export function LocationPicker({
         <div className="space-y-2">
           <div className="relative">
             <div ref={containerRef} className={CONTAINER_CLASS} />
+            {mapReady && googleMapRef.current && <MapViewToggle map={googleMapRef.current} />}
             <div className="absolute right-2 top-2 flex flex-col gap-1">
               <button
                 type="button"

@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState } from "react";
 import { MapPin } from "lucide-react";
+import { MapViewToggle } from "./map-view-toggle";
 import { formatPlace } from "@/lib/fanecto/format";
 import {
   STREET_LEVEL_ZOOM,
@@ -45,12 +46,14 @@ export function PropertyMap({
   const mapRef = useRef<GoogleMapHandle | null>(null);
   const hasKey = googleMapsApiKey().length > 0;
   const [failed, setFailed] = useState(false);
+  const [mapHandle, setMapHandle] = useState<GoogleMapHandle | null>(null);
 
   useEffect(
     () =>
       subscribeGoogleMapsFailure(() => {
         mapRef.current?.dispose();
         mapRef.current = null;
+        setMapHandle(null);
         setFailed(true);
       }),
     [],
@@ -62,6 +65,7 @@ export function PropertyMap({
     if (!container) return;
     let disposed = false;
     setFailed(false);
+    setMapHandle(null);
     void (async () => {
       try {
         const handle = await createGoogleMap(container, lat, lng, undefined, {
@@ -79,6 +83,7 @@ export function PropertyMap({
         }
         mapRef.current = handle;
         handle.focusPin(lat, lng);
+        setMapHandle(handle);
       } catch {
         if (!disposed) setFailed(true);
       }
@@ -121,7 +126,10 @@ export function PropertyMap({
             src={osmEmbedSrc(lat, lng)}
           />
         ) : (
-          <div ref={containerRef} className="h-full w-full" />
+          <>
+            <div ref={containerRef} className="h-full w-full" />
+            {mapHandle && <MapViewToggle map={mapHandle} />}
+          </>
         )}
       </div>
       {useEmbed ? (

@@ -39,7 +39,10 @@ interface LatLngPoint {
   lng: () => number;
 }
 
+export type GoogleMapType = "roadmap" | "satellite" | "hybrid";
+
 interface GoogleMapInstance {
+  setMapTypeId: (type: GoogleMapType) => void;
   setCenter: (position: { lat: number; lng: number }) => void;
   setZoom: (zoom: number) => void;
   getZoom: () => number | undefined;
@@ -103,6 +106,7 @@ interface GoogleWindow extends Window {
 }
 
 export interface GoogleMapHandle {
+  setMapType: (type: GoogleMapType) => void;
   setPin: (latitude: number, longitude: number) => void;
   /** Centres on the pin and zooms to street level. */
   focusPin: (latitude: number, longitude: number) => void;
@@ -365,11 +369,9 @@ export async function createGoogleMap(
   const map = new maps.Map(container, {
     center: { lat: latitude, lng: longitude },
     zoom,
-    // Native map-type controls keep the same pin and allow aerial imagery
-    // (with optional road labels) in both listing editors and read-only maps.
+    // Shared Fanecto controls switch the existing map instance in place.
     mapTypeId: "roadmap",
-    mapTypeControl: true,
-    mapTypeControlOptions: { mapTypeIds: ["roadmap", "satellite", "hybrid"] },
+    mapTypeControl: false,
     streetViewControl: false,
     fullscreenControl: false,
     clickableIcons: false,
@@ -428,6 +430,7 @@ export async function createGoogleMap(
   };
 
   return {
+    setMapType: (type) => map.setMapTypeId(type),
     setPin,
     focusPin,
     zoomIn: () => {
