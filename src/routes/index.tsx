@@ -110,7 +110,7 @@ function HomePage() {
           <TrustTile
             icon={<Wallet className="size-5" />}
             title="Fees shown upfront"
-            body="Review the rent and any deposit before you pay. No extra rental fee for students."
+            body="Review rent, the 5% fee and any refundable deposit before you pay."
           />
         </div>
       </section>
@@ -150,9 +150,9 @@ function HomePage() {
             <PriceCard
               title="Rental through Fanecto"
               price="5%"
-              unit="of rent, paid by the provider"
+              unit="of rent, paid by the tenant"
               points={[
-                "No extra charge to the tenant",
+                "Added to rent, never to refundable deposits",
                 "Landlord listing form shows annual rent only",
                 "Agent commission (if any) is separate",
                 "No Fanecto wallet or stored balance",
@@ -178,7 +178,7 @@ function HomePage() {
               unit="fee set per inspector"
               points={[
                 "Negotiate in chat, then accept a payment request",
-                "80% to inspector · 20% to Fanecto",
+                "Student pays the quote plus 20%",
                 "Structured report, not a legal title check",
                 "Walk away free if the unit isn’t right",
               ]}
@@ -279,7 +279,7 @@ function HomePage() {
             <AudienceCard
               icon={<ClipboardCheck className="size-5" />}
               title="Inspectors"
-              body="Accept jobs in your service area, submit structured reports, and earn 80% of each inspection fee."
+              body="Accept jobs in your service area, submit structured reports, and keep your full inspection fee."
               to="/register"
             />
           </div>
@@ -362,7 +362,7 @@ const FAQS = [
   },
   {
     q: "What does the 5% fee cover?",
-    a: "Fanecto deducts 5% from the provider’s rental earnings, excluding refundable deposits. It is not added as a hidden service charge on the landlord’s listing form.",
+    a: "The tenant pays 5% on top of the agreed rent. A ₦500,000 rent costs ₦525,000 before any refundable deposit. Deposits are fee-free.",
   },
   {
     q: "Do I have to use an agent?",

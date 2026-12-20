@@ -19,7 +19,7 @@ import {
 } from "@/components/ui/dialog";
 import { Card } from "@/components/ui/card";
 import { Textarea } from "@/components/ui/textarea";
-import { formatDateTime, formatNaira, formatPlace, inspectionSplit } from "@/lib/fanecto/format";
+import { formatDateTime, formatNaira, formatPlace } from "@/lib/fanecto/format";
 import { useCurrentFanectoUser, useFanecto } from "@/lib/fanecto/store";
 import { INSPECTION_DISCLAIMER } from "@/lib/fanecto/types";
 import { cn } from "@/lib/utils";
@@ -234,7 +234,7 @@ function InspectionDetail({
   const inspection = useFanecto((s) => s.inspections.find((i) => i.id === inspectionId)!);
   const property = useFanecto((s) => s.properties.find((p) => p.id === propertyId)!);
   const inspector = useFanecto((s) => s.users.find((u) => u.id === inspectorId));
-  const split = inspectionSplit(inspection.fee);
+  const split = inspection.quotedAmounts;
 
   return (
     <Card className="space-y-4 p-4 sm:p-6">
@@ -276,11 +276,10 @@ function InspectionDetail({
           </p>
         </div>
         <div className="sm:col-span-2">
-          <p className="text-xs text-muted-foreground">Inspection fee</p>
+          <p className="text-xs text-muted-foreground">Student total</p>
           <p className="font-medium tabular-nums">{formatNaira(inspection.fee)}</p>
           <p className="text-xs text-muted-foreground">
-            Client pays {formatNaira(inspection.fee)}. Fanecto 20% ({formatNaira(split.fanecto)}) ·
-            Inspector 80% ({formatNaira(split.inspector)}) after report submission.
+            {split && <>Inspector {formatNaira(split.inspector)} · Fanecto fee {formatNaira(split.fanecto)}</>}
           </p>
         </div>
       </div>

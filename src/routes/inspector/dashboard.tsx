@@ -159,7 +159,7 @@ function View() {
               </h1>
               <p className="mt-1 max-w-xl text-sm text-muted-foreground">
                 Manage inspection requests, send formal quotes, submit reports,
-                and track when your 80% share becomes eligible — after the
+                and track when your inspection earnings becomes eligible — after the
                 report, not before.
               </p>
               <div className="mt-3 flex flex-wrap gap-2">

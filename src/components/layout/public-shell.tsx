@@ -131,7 +131,7 @@ export function SiteFooter() {
         </div>
       </div>
       <div className="border-t border-border px-4 py-4 text-center text-xs text-muted-foreground">
-        © Fanecto · Fees: 5% rental · ₦3,000 roommate connection · Inspection 80/20 split
+        © Fanecto · Fees: 5% rental · ₦3,000 roommate connection · 20% inspection fee added at checkout
       </div>
     </footer>
   );

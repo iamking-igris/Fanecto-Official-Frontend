@@ -29,7 +29,7 @@ function AboutPage() {
 
         <div className="mt-10 grid gap-3 sm:grid-cols-3">
           <Fact label="Rental fee" value="5%" />
-          <Fact label="Inspection split" value="20 / 80" />
+          <Fact label="Inspection platform fee" value="20%" />
           <Fact label="Roommate connect" value="₦3,000" />
         </div>
 

@@ -308,6 +308,7 @@ export interface InspectionReport {
 }
 
 export interface Inspection {
+  quotedAmounts?: { fanecto: number; inspector: number };
   id: string;
   propertyId: string;
   seekerId: string;

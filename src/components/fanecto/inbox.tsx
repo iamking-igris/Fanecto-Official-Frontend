@@ -1,3 +1,4 @@
+import { InspectionPreview } from "@/components/fanecto/inspection-preview";
 import {SafetyButton} from "./rental-safety";
 import { RequestRent } from "./rent-request";
 import { ChatRent, useRentFeed } from "./rent-record";
@@ -1317,6 +1318,7 @@ function ComposerPaymentRequestButton({ inspectionId }: { inspectionId: string }
           className="min-h-11 w-full"
         />
       </label>
+      <InspectionPreview fee={Number(qFee)} transport={Number(qTransport)} />
       <label className="block space-y-1">
         <span className="text-xs text-muted-foreground">Note to student</span>
         <Input
@@ -1354,7 +1356,7 @@ function ComposerPaymentRequestButton({ inspectionId }: { inspectionId: string }
             <p className="mt-1 text-sm text-muted-foreground">
               {pending
                 ? "This replaces your current request. The student must accept the new terms before paying."
-                : "Student pays only after accepting. Totals use Fanecto's 20/80 helper. Transport split is provisional."}
+                : "The student reviews the quote and 20% fee before paying. You keep your full quote."}
             </p>
             <div className="mt-4">{formFields}</div>
             <div className="mt-5 flex flex-col gap-2">
@@ -1375,7 +1377,7 @@ function ComposerPaymentRequestButton({ inspectionId }: { inspectionId: string }
               <DialogDescription>
                 {pending
                   ? "This replaces your current request. The student must accept the new terms before paying."
-                  : "Student pays only after accepting. Totals use Fanecto's 20/80 helper. Transport split is provisional."}
+                  : "The student reviews the quote and 20% fee before paying. You keep your full quote."}
               </DialogDescription>
             </DialogHeader>
             {formFields}

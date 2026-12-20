@@ -81,7 +81,7 @@ function PayoutsPage() {
       <PageHeader
         kicker="Payouts"
         title="Bank account & payouts"
-        description="Add where Fanecto should send your 80% share after a report is submitted. It is stored on this device only — not a real bank transfer or BVN check."
+        description="Add where Fanecto should send your inspection earnings after a report is submitted. It is stored on this device only — not a real bank transfer or BVN check."
       />
 
       <div className="grid gap-3 sm:grid-cols-3">

@@ -129,8 +129,8 @@ function View() {
                 <summary className="cursor-pointer">Breakdown</summary>
                 <div className="mt-1 space-y-0.5">
                   <p>Total paid by client: {formatNaira(r.totalPayable)}</p>
-                  <p>Fanecto 20%: {formatNaira(r.fanectoShare)}</p>
-                  <p>Your 80%: {formatNaira(r.inspectorShare)}</p>
+                  <p>Fanecto fee: {formatNaira(r.fanectoShare)}</p>
+                  <p>Your earnings: {formatNaira(r.inspectorShare)}</p>
                   <p>{r.feeBasisNote}</p>
                 </div>
               </details>

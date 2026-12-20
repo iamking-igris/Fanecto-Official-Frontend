@@ -193,7 +193,9 @@ function PaymentsPage() {
                       <p className="text-muted-foreground">
                         Inspection {formatNaira(iq.inspectionFee)}
                         {iq.transportFee > 0 ? ` + transport ${formatNaira(iq.transportFee)}` : ""}
-                        {" · "}20/80 split after payment
+                        {iq.otherFee > 0 ? ` + other ${formatNaira(iq.otherFee)}` : ""}
+                        {iq.totalPayable > iq.inspectionFee + iq.transportFee + iq.otherFee
+                          ? ` + Fanecto fee (20%) ${formatNaira(iq.fanectoShare)}` : " · Fee included under previous terms"}
                       </p>
                       <p className="text-lg font-semibold tabular-nums">{formatNaira(iq.totalPayable)}</p>
                     </div>
@@ -384,6 +386,11 @@ function PaymentsPage() {
                     Roommate connection fee only — not a guarantee of acceptance.
                   </p>
                 ) : null}
+                {detail.kind === "rental" && detail.fanectoFee > 0 && <DetailRow label="Includes Fanecto fee" value={formatNaira(detail.fanectoFee)} />}
+                {detail.kind === "inspection" && <>
+                  <DetailRow label="Inspector" value={formatNaira(detail.inspectorShare)} />
+                  <DetailRow label="Fanecto fee" value={formatNaira(detail.fanectoShare)} />
+                </>}
                 <DetailRow label="Status" value={detail.status.replace(/_/g, " ")} />
               </dl>
               <p className="text-xs text-muted-foreground">

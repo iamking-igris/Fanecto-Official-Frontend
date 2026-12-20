@@ -151,6 +151,9 @@ export function toInspection(dto: InspectionDto): Inspection {
     seekerId: dto.seeker_id,
     inspectorId: dto.inspector_id,
     fee: dto.fee_total,
+    quotedAmounts: dto.latest_quote && dto.latest_quote.total_payable === dto.fee_total
+      ? { fanecto: dto.latest_quote.fanecto_share, inspector: dto.latest_quote.inspector_share }
+      : undefined,
     status: asEnum<InspectionStatus>(dto.status, INSPECTION_STATUSES, "requested"),
     scheduledAt: dto.scheduled_at ?? undefined,
     paidAt: dto.paid_at ?? undefined,

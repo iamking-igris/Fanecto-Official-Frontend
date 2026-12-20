@@ -5,7 +5,7 @@ import { InspectionPill } from "@/components/fanecto/status-pill";
 import { RoleGate } from "@/components/layout/role-gate";
 import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
-import { formatDateTime, formatNaira, inspectionSplit } from "@/lib/fanecto/format";
+import { formatDateTime, formatNaira } from "@/lib/fanecto/format";
 import { useCurrentFanectoUser, useFanecto } from "@/lib/fanecto/store";
 import type { InspectionStatus } from "@/lib/fanecto/types";
 import { cn } from "@/lib/utils";
@@ -79,7 +79,7 @@ function View() {
           {filtered.map((i) => {
             const p = properties.find((x) => x.id === i.propertyId);
             const client = users.find((u) => u.id === i.seekerId);
-            const split = inspectionSplit(i.fee);
+            const split = i.quotedAmounts;
             return (
               <Card key={i.id} className="p-4">
                 <div className="flex flex-wrap items-start justify-between gap-3">
@@ -95,7 +95,7 @@ function View() {
                       {i.scheduledAt ? formatDateTime(i.scheduledAt) : "Schedule TBC"}
                     </p>
                     <p className="mt-1 text-sm tabular-nums">
-                      {formatNaira(i.fee)} inspection · You {formatNaira(split.inspector)} after 20%
+                      {formatNaira(i.fee)} total {split && <>· You receive {formatNaira(split.inspector)}</>}
                     </p>
                   </div>
                   <Button asChild size="sm">

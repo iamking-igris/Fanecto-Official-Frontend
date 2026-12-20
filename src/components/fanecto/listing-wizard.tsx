@@ -275,7 +275,7 @@ export function ListingWizard({ mode }: { mode: "landlord" | "agent" }) {
               <Label>Annual rent (₦)</Label>
               <Input className="mt-1.5" value={annualRent} onChange={(e) => setAnnualRent(e.target.value)} inputMode="numeric" />
               <p className="mt-1.5 text-xs text-muted-foreground">
-                Show annual rent only. Fanecto&apos;s 5% fee is deducted from rent, not added to the student’s bill.
+                Show annual rent only. Fanecto adds 5% to the tenant’s bill, not to your listing price.
               </p>
             </div>
             <div>
@@ -412,7 +412,7 @@ export function ListingWizard({ mode }: { mode: "landlord" | "agent" }) {
             <p>{images.length} photos{videoUrl.trim() ? " · 1 video" : ""}</p>
             {videoUrl.trim() ? <PropertyTourVideo url={videoUrl} /> : null}
             <p className="text-muted-foreground">
-              Publishing does not mean Fanecto verified legal ownership. Inspection is a separate flow. Fanecto&apos;s 5% fee comes out of rental earnings.
+              Publishing does not mean Fanecto verified legal ownership. Inspection is a separate flow. The tenant pays the 5% fee on top of rent.
             </p>
           </div>
         )}

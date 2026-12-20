@@ -183,6 +183,12 @@ export function InspectionQuoteCard({
             </dd>
           </div>
         ) : null}
+        {quote.totalPayable > quote.inspectionFee + quote.transportFee + quote.otherFee && (
+          <div className="flex justify-between gap-3">
+            <dt>Fanecto fee (20%)</dt>
+            <dd className="tabular-nums">{formatNaira(quote.fanectoShare)}</dd>
+          </div>
+        )}
         <div className="flex justify-between gap-3 border-t border-border pt-1.5">
           <dt className="font-medium">Total payable</dt>
           <dd
@@ -201,21 +207,19 @@ export function InspectionQuoteCard({
         className="text-left text-xs text-muted-foreground underline-offset-2 hover:underline"
         onClick={() => setSplitOpen((v) => !v)}
       >
-        {splitOpen ? "Hide" : "How this is split"}
+        {splitOpen ? "Hide" : "Payment breakdown"}
       </button>
       {splitOpen ? (
         <div className="space-y-0.5 rounded-lg bg-secondary/40 px-2.5 py-2 text-xs text-muted-foreground">
           <div className="flex justify-between gap-2">
-            <span>Fanecto 20%</span>
+            <span>Fanecto fee</span>
             <span className="tabular-nums">{formatNaira(quote.fanectoShare)}</span>
           </div>
           <div className="flex justify-between gap-2">
-            <span>Inspector 80%</span>
+            <span>Inspector receives</span>
             <span className="tabular-nums">{formatNaira(quote.inspectorShare)}</span>
           </div>
-          {quote.transportFee > 0 ? (
-            <p className="pt-1 italic">Transport treatment in the split is provisional.</p>
-          ) : null}
+
         </div>
       ) : null}
 
