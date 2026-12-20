@@ -22,6 +22,7 @@ import {
   googlePlaceIdAfter,
   hasValidCoordinates,
   isNigeriaCoordinate,
+  matchesPinnedAddress,
   pinAfterManualMove,
   propertyDirectionsUrl,
   reverseGeocode,
@@ -29,6 +30,7 @@ import {
   type AddressSuggestion,
   type GoogleMapHandle,
   type PinUpdate,
+  type PinnedAddress,
 } from "@/lib/fanecto/location";
 import "leaflet/dist/leaflet.css";
 
@@ -110,6 +112,11 @@ export function LocationPicker({
   lngRef.current = longitude;
 
   const hasPin = hasValidCoordinates(latitude, longitude);
+  const currentAddressRef = useRef(address);
+  currentAddressRef.current = address;
+  const pinnedAddressRef = useRef<PinnedAddress | null>(
+    confirmed && hasPin ? { address, latitude, longitude: longitude as number } : null,
+  );
   const [mapVisible, setMapVisible] = useState(hasPin);
   const [mapReady, setMapReady] = useState(false);
   const [tileError, setTileError] = useState(false);
@@ -189,6 +196,7 @@ export function LocationPicker({
     setPlaceLabel(null);
     setMoveHint(false);
     const dragged = { latitude: nextLatitude, longitude: nextLongitude };
+    pinnedAddressRef.current = { ...dragged, address: currentAddressRef.current };
     // Clear the suggestion id immediately. Reverse geocoding must not put it back.
     pinChangeRef.current(pinAfterManualMove(dragged, null));
     void reverseGeocode(nextLatitude, nextLongitude)
@@ -201,6 +209,7 @@ export function LocationPicker({
         pinChangeRef.current(pinAfterManualMove(dragged, result));
         if (result.formattedAddress) {
           setPlaceLabel(result.formattedAddress);
+          pinnedAddressRef.current = { ...dragged, address: result.formattedAddress };
           publishAddress(result.formattedAddress);
         } else {
           setPlaceLabel(null);
@@ -392,6 +401,29 @@ export function LocationPicker({
       return;
     }
     abortRef.current?.abort();
+    abortRef.current = null;
+    if (matchesPinnedAddress(pinnedAddressRef.current, query, latRef.current, lngRef.current)) {
+      // The address already has a pin. Re-centering is a map operation, not
+      // another paid/permission-dependent address lookup; keep confirmation.
+      resolveGate.current.next();
+      suggestionGate.current.next();
+      setSearching(false);
+      setSuggestions([]);
+      setSuggestionsOpen(false);
+      setSuggestionsLoading(false);
+      setSearchError(null);
+      setAddressNotice(null);
+      const pin = pinnedAddressRef.current!;
+      setMapVisible(true);
+      if (googleMapRef.current) {
+        googleMapRef.current.focusPin(pin.latitude, pin.longitude);
+      } else if (mapRef.current) {
+        mapRef.current.setView([pin.latitude, pin.longitude], Math.max(mapRef.current.getZoom(), STREET_LEVEL_ZOOM));
+      } else {
+        flyRef.current = { latitude: pin.latitude, longitude: pin.longitude };
+      }
+      return;
+    }
     const controller = new AbortController();
     abortRef.current = controller;
 
@@ -404,6 +436,7 @@ export function LocationPicker({
       const result = await geocodeAddress(query, controller.signal);
       if (!resolveGate.current.isCurrent(seq)) return;
       const canonical = result.formattedAddress || result.label;
+      pinnedAddressRef.current = { address: canonical, latitude: result.latitude, longitude: result.longitude };
       flyRef.current = { latitude: result.latitude, longitude: result.longitude };
       setMapVisible(true);
       setMoveHint(false);
@@ -423,7 +456,13 @@ export function LocationPicker({
       });
     } catch (caught) {
       if (controller.signal.aborted || !resolveGate.current.isCurrent(seq)) return;
-      setSearchError(caught instanceof GeocodeError ? caught.message : ADDRESS_NOT_FOUND);
+      const existingPin = hasValidCoordinates(latRef.current, lngRef.current);
+      const message = caught instanceof GeocodeError ? caught.message : ADDRESS_NOT_FOUND;
+      if (existingPin) {
+        setAddressNotice("Couldn't update the address automatically. Your existing pin is kept. Move it or confirm its location manually.");
+      } else {
+        setSearchError(message);
+      }
       // The landlord can still place the pin by hand, so show the map with a
       // clear "tap to drop the pin" instruction instead of blocking the step.
       setMapVisible(true);
@@ -463,7 +502,8 @@ export function LocationPicker({
     }
     programmaticAddress.current = null;
     const seq = suggestionGate.current.next();
-    if (!googleMapsApiKey() || address.trim().length < MIN_SUGGESTION_CHARS) {
+    if (matchesPinnedAddress(pinnedAddressRef.current, address, latRef.current, lngRef.current) ||
+        !googleMapsApiKey() || address.trim().length < MIN_SUGGESTION_CHARS) {
       setSuggestions([]);
       setSuggestionsOpen(false);
       setSuggestionsLoading(false);
@@ -505,6 +545,7 @@ export function LocationPicker({
       const place = await getPlaceDetails(suggestion.placeId);
       if (!suggestionGate.current.isCurrent(seq)) return;
       const canonical = place.formattedAddress || place.label;
+      pinnedAddressRef.current = { address: canonical, latitude: place.latitude, longitude: place.longitude };
       const placeId = googlePlaceIdAfter("suggestion", suggestion.placeId);
       publishAddress(canonical);
       if (place.city || place.area) {
@@ -826,6 +867,18 @@ export function LocationPicker({
                     // Confirm the actual pin immediately; a late reverse lookup
                     // must not overwrite the address or undo confirmation.
                     resolveGate.current.next();
+                    suggestionGate.current.next();
+                    abortRef.current?.abort();
+                    abortRef.current = null;
+                    setSearching(false);
+                    setSuggestionsLoading(false);
+                    setSuggestions([]);
+                    setSuggestionsOpen(false);
+                    setSearchError(null);
+                    setAddressNotice(null);
+                    if (hasValidCoordinates(latitude, longitude)) {
+                      pinnedAddressRef.current = { address, latitude, longitude: longitude as number };
+                    }
                     onConfirm();
                   }}
                 >

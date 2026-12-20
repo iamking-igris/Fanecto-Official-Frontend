@@ -174,6 +174,28 @@ export function hasValidCoordinates(
   return isNigeriaCoordinate(latitude, longitude);
 }
 
+/** Address associated with a successfully resolved or explicitly placed pin. */
+export interface PinnedAddress {
+  address: string;
+  latitude: number;
+  longitude: number;
+}
+
+export function matchesPinnedAddress(
+  pin: PinnedAddress | null,
+  address: string,
+  latitude?: number | null,
+  longitude?: number | null,
+): boolean {
+  const normalize = (value: string) => value.trim().replace(/\s+/g, " ").toLowerCase();
+  return Boolean(
+    pin && normalize(address) && normalize(pin.address) === normalize(address) &&
+    hasValidCoordinates(latitude, longitude) &&
+    Math.abs(pin.latitude - latitude) < 1e-8 &&
+    Math.abs(pin.longitude - (longitude as number)) < 1e-8,
+  );
+}
+
 export function locationValidationMessage(input: {
   addressText: string;
   pinReady: boolean;

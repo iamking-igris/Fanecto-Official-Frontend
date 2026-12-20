@@ -36,6 +36,7 @@ export {
   hasValidCoordinates,
   isNigeriaCoordinate,
   locationValidationMessage,
+  matchesPinnedAddress,
   normalizePlace,
   osmEmbedSrc,
   pickBestGeocode,
@@ -54,6 +55,7 @@ export type {
   GeocodeResult,
   NormalizedPlace,
   PinUpdate,
+  PinnedAddress,
 } from "./location-model.ts";
 
 export {

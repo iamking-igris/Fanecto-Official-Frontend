@@ -15,6 +15,7 @@ import {
   googleMapsBootstrapParams,
   googlePlaceIdAfter,
   hasValidCoordinates,
+  matchesPinnedAddress,
   normalizePlace,
   pickBestGeocode,
   pinAfterManualMove,
@@ -382,5 +383,26 @@ describe("property location payload", () => {
     });
     assert.throws(() => propertyListGeoParams({ min_lat: 6.4 }), /together/);
     assert.throws(() => propertyListGeoParams({ lat: 6.5, lng: 3.4 }), /together/);
+  });
+});
+
+
+describe("reuse an existing address pin", () => {
+  const pin = { address: "Kwara State University, Kwara", latitude: 8.711, longitude: 4.477 };
+
+  it("reuses the same address and coordinates, ignoring case and spacing", () => {
+    assert.equal(matchesPinnedAddress(pin, "  KWARA State  University, Kwara ", pin.latitude, pin.longitude), true);
+  });
+
+  it("requires a fresh lookup for a changed address or different coordinates", () => {
+    assert.equal(matchesPinnedAddress(pin, "University of Lagos", pin.latitude, pin.longitude), false);
+    assert.equal(matchesPinnedAddress(pin, pin.address, pin.latitude + 0.001, pin.longitude), false);
+  });
+
+  it("never treats absent or invalid pins as resolved", () => {
+    assert.equal(matchesPinnedAddress(null, pin.address, pin.latitude, pin.longitude), false);
+    assert.equal(matchesPinnedAddress(pin, pin.address, undefined, undefined), false);
+    assert.equal(matchesPinnedAddress(pin, pin.address, 0, 0), false);
+    assert.equal(matchesPinnedAddress(pin, "", pin.latitude, pin.longitude), false);
   });
 });
