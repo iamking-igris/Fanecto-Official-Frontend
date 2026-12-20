@@ -48,13 +48,13 @@ export const ADDRESS_NOT_FOUND =
   "We couldn't find that place in Nigeria. Add a street or area, or move the pin on the map.";
 
 export const MAPS_NOT_CONFIGURED =
-  "Google Maps is not configured. Set VITE_GOOGLE_MAPS_API_KEY to enable address suggestions and the map.";
+  "Address search and satellite imagery are unavailable. You can still place a pin on the street map.";
 
 export const MAPS_AUTH_FAILED =
-  "Google Maps rejected the API key. Enable Maps JavaScript API, Places API (New), and Geocoding API, and allow this site in the key's HTTP referrer restrictions.";
+  "Google Maps could not be authorized. You can still use the street map.";
 
 export const MAPS_LOAD_FAILED =
-  "Google Maps could not load. Check the API key, HTTP referrer restriction, and network.";
+  "Google Maps could not load. Check your connection or use the street map.";
 
 export const OUTSIDE_NIGERIA_PIN =
   "That pin is outside Nigeria. Move it back into the country.";
@@ -174,6 +174,28 @@ export function hasValidCoordinates(
   return isNigeriaCoordinate(latitude, longitude);
 }
 
+/** Address associated with a successfully resolved or explicitly placed pin. */
+export interface PinnedAddress {
+  address: string;
+  latitude: number;
+  longitude: number;
+}
+
+export function matchesPinnedAddress(
+  pin: PinnedAddress | null,
+  address: string,
+  latitude?: number | null,
+  longitude?: number | null,
+): boolean {
+  const normalize = (value: string) => value.trim().replace(/\s+/g, " ").toLowerCase();
+  return Boolean(
+    pin && normalize(address) && normalize(pin.address) === normalize(address) &&
+    hasValidCoordinates(latitude, longitude) &&
+    Math.abs(pin.latitude - latitude) < 1e-8 &&
+    Math.abs(pin.longitude - (longitude as number)) < 1e-8,
+  );
+}
+
 export function locationValidationMessage(input: {
   addressText: string;
   pinReady: boolean;
@@ -194,18 +216,21 @@ export function geolocationErrorMessage(code: number | undefined): string {
   return "This browser could not share your current location.";
 }
 
-export function describeMapsFailure(error: unknown): string {
+export function describeMapsFailure(
+  error: unknown,
+  service: "maps" | "places" | "geocoding" = "maps",
+): string {
   const message = error instanceof Error ? error.message : typeof error === "string" ? error : "";
-  if (/referer|referrer|RefererNotAllowed|ApiTargetBlocked|InvalidKey|ExpiredKey/i.test(message)) {
-    return MAPS_AUTH_FAILED;
+  const denied = /referer|referrer|RefererNotAllowed|ApiTargetBlocked|InvalidKey|ExpiredKey|ApiNotActivated|not activated|REQUEST_DENIED|PERMISSION_DENIED|Places API|not authorized/i.test(message);
+  const limited = /OVER_QUERY_LIMIT|RESOURCE_EXHAUSTED|quota|billing/i.test(message);
+  if (service === "places") {
+    return "Address suggestions are temporarily unavailable. Enter the full address or place the pin manually.";
   }
-  if (/ApiNotActivated|not activated|REQUEST_DENIED|Places API/i.test(message)) {
-    return MAPS_AUTH_FAILED;
+  if (service === "geocoding") {
+    return "Address lookup is temporarily unavailable. You can still place or confirm a pin manually.";
   }
-  if (/OVER_QUERY_LIMIT|quota|billing/i.test(message)) {
-    return "Google address search is unavailable. Check billing and quota for this API key.";
-  }
-  if (message && !/key=|AIza/i.test(message)) return message;
+  if (denied) return MAPS_AUTH_FAILED;
+  if (limited) return "Google Maps is temporarily unavailable. You can still use the street map.";
   return MAPS_LOAD_FAILED;
 }
 

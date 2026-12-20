@@ -15,6 +15,7 @@ import {
   googleMapsBootstrapParams,
   googlePlaceIdAfter,
   hasValidCoordinates,
+  matchesPinnedAddress,
   normalizePlace,
   pickBestGeocode,
   pinAfterManualMove,
@@ -172,6 +173,85 @@ describe("maps loader contract", () => {
     assert.equal(STREET_LEVEL_ZOOM >= 16, true);
   });
 
+  it("keeps satellite maps and pins working even when address services are denied", async () => {
+    const options: Record<string, unknown>[] = [];
+    const markers: Record<string, unknown>[] = [];
+    const windowDescriptor = Object.getOwnPropertyDescriptor(globalThis, "window");
+    const documentDescriptor = Object.getOwnPropertyDescriptor(globalThis, "document");
+    const previousKey = process.env.VITE_GOOGLE_MAPS_API_KEY;
+    class MapStub {
+      constructor(_element: HTMLElement, config: Record<string, unknown>) {
+        options.push(config);
+      }
+      addListener() {}
+    }
+    class MarkerStub {
+      constructor(config: Record<string, unknown>) {
+        markers.push(config);
+      }
+      addListener() {}
+      setMap() {}
+    }
+    process.env.VITE_GOOGLE_MAPS_API_KEY = "test-key";
+    Object.defineProperty(globalThis, "document", { configurable: true, value: {} });
+    Object.defineProperty(globalThis, "window", {
+      configurable: true,
+      value: {
+        google: {
+          maps: {
+            Map: MapStub,
+            Marker: MarkerStub,
+            Geocoder: class {
+              geocode(_request: unknown, callback: (results: null, status: string) => void) {
+                callback(null, "REQUEST_DENIED");
+              }
+            },
+            importLibrary: async (name: string) => {
+              if (name === "places") throw new Error("PERMISSION_DENIED");
+              return {};
+            },
+          },
+        },
+      },
+    });
+    try {
+      const { createGoogleMap, getAddressSuggestions, geocodeAddress, reverseGeocode, subscribeGoogleMapsFailure } =
+        await import("./google-maps.ts");
+      const failures: string[] = [];
+      const unsubscribe = subscribeGoogleMapsFailure((message) => failures.push(message));
+      await assert.rejects(getAddressSuggestions("Kwara State University"), /Address suggestions/);
+      await assert.rejects(geocodeAddress("Kwara State University"), /Address lookup/);
+      const pin = { lat: 6.5095, lng: 3.3712 };
+      const container = {} as HTMLElement;
+      const editable = await createGoogleMap(container, pin.lat, pin.lng, () => {});
+      const readOnly = await createGoogleMap(container, pin.lat, pin.lng);
+      assert.ok(editable && readOnly);
+      for (const config of options) {
+        assert.equal(config.mapTypeId, "roadmap");
+        assert.equal(config.mapTypeControl, true);
+        assert.deepEqual(config.mapTypeControlOptions, {
+          mapTypeIds: ["roadmap", "satellite", "hybrid"],
+        });
+        assert.deepEqual(config.center, pin);
+      }
+      assert.equal(options.length, 2);
+      assert.deepEqual(markers.map((marker) => marker.position), [pin, pin]);
+      assert.deepEqual(markers.map((marker) => marker.draggable), [true, false]);
+      await assert.rejects(reverseGeocode(pin.lat, pin.lng), /Address lookup/);
+      assert.deepEqual(failures, []);
+      unsubscribe();
+      editable.dispose();
+      readOnly.dispose();
+    } finally {
+      if (windowDescriptor) Object.defineProperty(globalThis, "window", windowDescriptor);
+      else Reflect.deleteProperty(globalThis, "window");
+      if (documentDescriptor) Object.defineProperty(globalThis, "document", documentDescriptor);
+      else Reflect.deleteProperty(globalThis, "document");
+      if (previousKey === undefined) delete process.env.VITE_GOOGLE_MAPS_API_KEY;
+      else process.env.VITE_GOOGLE_MAPS_API_KEY = previousKey;
+    }
+  });
+
   it("asks the browser for a fresh high-accuracy fix", () => {
     assert.equal(HIGH_ACCURACY_GEOLOCATION.enableHighAccuracy, true);
     assert.equal(HIGH_ACCURACY_GEOLOCATION.maximumAge, 0);
@@ -303,5 +383,26 @@ describe("property location payload", () => {
     });
     assert.throws(() => propertyListGeoParams({ min_lat: 6.4 }), /together/);
     assert.throws(() => propertyListGeoParams({ lat: 6.5, lng: 3.4 }), /together/);
+  });
+});
+
+
+describe("reuse an existing address pin", () => {
+  const pin = { address: "Kwara State University, Kwara", latitude: 8.711, longitude: 4.477 };
+
+  it("reuses the same address and coordinates, ignoring case and spacing", () => {
+    assert.equal(matchesPinnedAddress(pin, "  KWARA State  University, Kwara ", pin.latitude, pin.longitude), true);
+  });
+
+  it("requires a fresh lookup for a changed address or different coordinates", () => {
+    assert.equal(matchesPinnedAddress(pin, "University of Lagos", pin.latitude, pin.longitude), false);
+    assert.equal(matchesPinnedAddress(pin, pin.address, pin.latitude + 0.001, pin.longitude), false);
+  });
+
+  it("never treats absent or invalid pins as resolved", () => {
+    assert.equal(matchesPinnedAddress(null, pin.address, pin.latitude, pin.longitude), false);
+    assert.equal(matchesPinnedAddress(pin, pin.address, undefined, undefined), false);
+    assert.equal(matchesPinnedAddress(pin, pin.address, 0, 0), false);
+    assert.equal(matchesPinnedAddress(pin, "", pin.latitude, pin.longitude), false);
   });
 });
