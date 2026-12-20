@@ -684,36 +684,36 @@ export function ListingEditor({ propertyId }: { propertyId: string }) {
           <LocationPicker
             address={form.addressHint}
             onAddressChange={(value) => {
-              setForm({ ...form, addressHint: value, pinConfirmed: false });
+              setForm((current) => current ? { ...current, addressHint: value, pinConfirmed: false } : current);
               setLocationError(null);
             }}
             latitude={form.latitude}
             longitude={form.longitude}
             confirmed={form.pinConfirmed}
             onPinChange={(coords: PinUpdate) => {
-              setForm({
-                ...form,
+              setForm((current) => current ? {
+                ...current,
                 latitude: coords.latitude,
                 longitude: coords.longitude,
                 formattedAddress:
-                  coords.formattedAddress === null ? undefined : coords.formattedAddress || form.formattedAddress,
-                googlePlaceId: coords.googlePlaceId === null ? undefined : coords.googlePlaceId || form.googlePlaceId,
+                  coords.formattedAddress === null ? undefined : coords.formattedAddress || current.formattedAddress,
+                googlePlaceId: coords.googlePlaceId === null ? undefined : coords.googlePlaceId || current.googlePlaceId,
                 pinConfirmed: false,
-              });
+              } : current);
               setLocationError(null);
             }}
             onConfirm={() => {
-              setForm({ ...form, pinConfirmed: true });
+              setForm((current) => current ? { ...current, pinConfirmed: true } : current);
               setLocationError(null);
             }}
             error={locationError}
             onLocationFieldsChange={(fields) => {
-              setForm({
-                ...form,
+              setForm((current) => current ? {
+                ...current,
                 ...(fields.city ? { city: fields.city } : {}),
                 ...(fields.area ? { area: fields.area } : {}),
                 pinConfirmed: false,
-              });
+              } : current);
             }}
           />
           <div className="grid gap-3 sm:grid-cols-3">

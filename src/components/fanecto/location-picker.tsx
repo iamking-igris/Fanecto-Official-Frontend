@@ -115,6 +115,8 @@ export function LocationPicker({
   const [tileError, setTileError] = useState(false);
   const [searching, setSearching] = useState(false);
   const [searchError, setSearchError] = useState<string | null>(null);
+  const [addressNotice, setAddressNotice] = useState<string | null>(null);
+  const [googleFailed, setGoogleFailed] = useState(false);
   const [moveHint, setMoveHint] = useState(false);
   const [placeLabel, setPlaceLabel] = useState<string | null>(null);
   const [suggestions, setSuggestions] = useState<AddressSuggestion[]>([]);
@@ -133,7 +135,10 @@ export function LocationPicker({
 
   useEffect(() => () => abortRef.current?.abort(), []);
 
-  useEffect(() => subscribeGoogleMapsFailure((message) => setSearchError(message)), []);
+  useEffect(() => subscribeGoogleMapsFailure((message) => {
+    setGoogleFailed(true);
+    setAddressNotice(message);
+  }), []);
 
   const publishAddress = useCallback((value: string) => {
     programmaticAddress.current = value;
@@ -154,8 +159,11 @@ export function LocationPicker({
     (value: string) => {
       abortRef.current?.abort();
       abortRef.current = null;
+      resolveGate.current.next();
+      suggestionGate.current.next();
       setSearching(false);
       setSearchError(null);
+      setAddressNotice(null);
       setPlaceLabel(null);
       setMoveHint(false);
       onAddressChange(value);
@@ -171,7 +179,14 @@ export function LocationPicker({
     }
     const seq = resolveGate.current.next();
     suggestionGate.current.next();
+    setSuggestionsLoading(false);
+    setSuggestionsOpen(false);
+    abortRef.current?.abort();
+    abortRef.current = null;
+    setSearching(false);
     setSearchError(null);
+    setAddressNotice(null);
+    setPlaceLabel(null);
     setMoveHint(false);
     const dragged = { latitude: nextLatitude, longitude: nextLongitude };
     // Clear the suggestion id immediately. Reverse geocoding must not put it back.
@@ -179,8 +194,12 @@ export function LocationPicker({
     void reverseGeocode(nextLatitude, nextLongitude)
       .then((result) => {
         if (!resolveGate.current.isCurrent(seq)) return;
+        if (!result) {
+          setAddressNotice("Automatic address details are unavailable. Your selected pin is kept.");
+          return;
+        }
         pinChangeRef.current(pinAfterManualMove(dragged, result));
-        if (result?.formattedAddress) {
+        if (result.formattedAddress) {
           setPlaceLabel(result.formattedAddress);
           publishAddress(result.formattedAddress);
         } else {
@@ -195,7 +214,7 @@ export function LocationPicker({
       })
       .catch((caught) => {
         if (!resolveGate.current.isCurrent(seq)) return;
-        if (caught instanceof GeocodeError) setSearchError(caught.message);
+        setAddressNotice("Automatic address lookup is unavailable. Your selected pin is kept — you can confirm it manually.");
       });
   }, [publishAddress, snapPinBack]);
 
@@ -273,7 +292,7 @@ export function LocationPicker({
         ? { latitude: startLatitude as number, longitude: startLongitude as number }
         : FALLBACK_CENTER;
 
-      if (googleMapsApiKey()) {
+      if (googleMapsApiKey() && !googleFailed) {
         try {
           const googleHandle = await createGoogleMap(
             containerRef.current as HTMLElement,
@@ -282,14 +301,18 @@ export function LocationPicker({
             handlePinMoved,
             { zoom: hasStart ? STREET_LEVEL_ZOOM : OVERVIEW_ZOOM, draggable: true, gestureHandling: "greedy" },
           );
-          if (!disposed && googleHandle) {
+          if (disposed) {
+            googleHandle?.dispose();
+            return;
+          }
+          if (googleHandle) {
             googleMapRef.current = googleHandle;
             setMapReady(true);
             return;
           }
         } catch (caught) {
           if (!disposed) {
-            setSearchError(caught instanceof Error ? caught.message : "Google Maps could not load.");
+            setAddressNotice(caught instanceof GeocodeError ? caught.message : "Google Maps could not load. Using the street map.");
           }
         }
       }
@@ -298,6 +321,8 @@ export function LocationPicker({
       const L = mod.default ?? mod;
       if (disposed || mapRef.current || !containerRef.current) return;
       leafletRef.current = L;
+      // A failed Google map can leave generated controls inside the container.
+      container.replaceChildren();
 
       const map = L.map(containerRef.current, {
         center: [center.latitude, center.longitude],
@@ -332,7 +357,7 @@ export function LocationPicker({
       googleMapRef.current?.dispose();
       googleMapRef.current = null;
     };
-  }, [mapVisible, attachMarker, handlePinMoved, mountTiles]);
+  }, [mapVisible, googleFailed, attachMarker, handlePinMoved, mountTiles]);
 
   // Keep the pin in step with the address search result. A pending focus
   // (suggestion or search) recentres at street level
@@ -372,9 +397,10 @@ export function LocationPicker({
 
     setSearching(true);
     setSearchError(null);
+    setAddressNotice(null);
+    const seq = resolveGate.current.next();
+    const suggestionSeq = suggestionGate.current.next();
     try {
-      const seq = resolveGate.current.next();
-      suggestionGate.current.next();
       const result = await geocodeAddress(query, controller.signal);
       if (!resolveGate.current.isCurrent(seq)) return;
       const canonical = result.formattedAddress || result.label;
@@ -396,12 +422,29 @@ export function LocationPicker({
         googlePlaceId: googlePlaceIdAfter("manual"),
       });
     } catch (caught) {
-      if (controller.signal.aborted) return;
+      if (controller.signal.aborted || !resolveGate.current.isCurrent(seq)) return;
       setSearchError(caught instanceof GeocodeError ? caught.message : ADDRESS_NOT_FOUND);
       // The landlord can still place the pin by hand, so show the map with a
       // clear "tap to drop the pin" instruction instead of blocking the step.
       setMapVisible(true);
       setPlaceLabel(null);
+      // Places and Geocoding have separate permissions. Offer a selectable
+      // suggestion if text geocoding was denied; never guess a replacement pin.
+      if (googleMapsApiKey()) {
+        try {
+          const items = await getAddressSuggestions(query);
+          if (controller.signal.aborted || !resolveGate.current.isCurrent(seq) ||
+              !suggestionGate.current.isCurrent(suggestionSeq)) return;
+          setSuggestions(items);
+          setSuggestionsOpen(items.length > 0);
+          if (items.length) {
+            setSearchError(null);
+            setAddressNotice("Choose a matching address from the suggestions, or place your pin manually.");
+          }
+        } catch {
+          // Direct map pin placement remains available.
+        }
+      }
     } finally {
       if (abortRef.current === controller) {
         abortRef.current = null;
@@ -439,7 +482,7 @@ export function LocationPicker({
           if (!suggestionGate.current.isCurrent(seq)) return;
           setSuggestions([]);
           setSuggestionsOpen(false);
-          if (caught instanceof GeocodeError) setSearchError(caught.message);
+          setAddressNotice(caught instanceof GeocodeError ? caught.message : "Address suggestions are unavailable. Place the pin manually.");
         })
         .finally(() => {
           if (suggestionGate.current.isCurrent(seq)) setSuggestionsLoading(false);
@@ -457,6 +500,7 @@ export function LocationPicker({
     setSuggestionsOpen(false);
     setSuggestionsLoading(true);
     setSearchError(null);
+    setAddressNotice(null);
     try {
       const place = await getPlaceDetails(suggestion.placeId);
       if (!suggestionGate.current.isCurrent(seq)) return;
@@ -482,6 +526,7 @@ export function LocationPicker({
     } catch (caught) {
       if (!suggestionGate.current.isCurrent(seq)) return;
       setSearchError(caught instanceof GeocodeError ? caught.message : ADDRESS_NOT_FOUND);
+      setMapVisible(true);
     } finally {
       if (suggestionGate.current.isCurrent(seq)) setSuggestionsLoading(false);
     }
@@ -625,6 +670,16 @@ export function LocationPicker({
         </p>
       </div>
 
+      {!mapVisible && (
+        <Button type="button" size="sm" variant="outline" onClick={() => setMapVisible(true)}>
+          <MapPin className="size-4" /> Choose on map
+        </Button>
+      )}
+      {addressNotice && !searchError && (
+        <p role="status" className="rounded-lg border border-border bg-secondary/50 px-3 py-2 text-xs text-muted-foreground">
+          {addressNotice}
+        </p>
+      )}
       {searchError ? (
         <div
           role="alert"
@@ -767,7 +822,12 @@ export function LocationPicker({
                   type="button"
                   size="sm"
                   className="min-w-[8.5rem] flex-1 sm:flex-none"
-                  onClick={onConfirm}
+                  onClick={() => {
+                    // Confirm the actual pin immediately; a late reverse lookup
+                    // must not overwrite the address or undo confirmation.
+                    resolveGate.current.next();
+                    onConfirm();
+                  }}
                 >
                   <Check />
                   Use this pin
@@ -849,7 +909,7 @@ export function LocationPicker({
         >
           <AlertTriangle className="mt-0.5 size-4 shrink-0" />
           <p>
-            Google address search is not configured. Set <span className="font-medium">VITE_GOOGLE_MAPS_API_KEY</span> to enable suggestions and Google Maps.
+            Address search and satellite imagery are unavailable. You can still manually set your pin on the street map.
           </p>
         </div>
       ) : null}

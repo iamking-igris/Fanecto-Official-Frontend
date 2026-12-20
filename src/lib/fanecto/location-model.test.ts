@@ -172,7 +172,7 @@ describe("maps loader contract", () => {
     assert.equal(STREET_LEVEL_ZOOM >= 16, true);
   });
 
-  it("enables street and satellite maps for both editable and read-only pins", async () => {
+  it("keeps satellite maps and pins working even when address services are denied", async () => {
     const options: Record<string, unknown>[] = [];
     const markers: Record<string, unknown>[] = [];
     const windowDescriptor = Object.getOwnPropertyDescriptor(globalThis, "window");
@@ -200,15 +200,26 @@ describe("maps loader contract", () => {
           maps: {
             Map: MapStub,
             Marker: MarkerStub,
-            Geocoder: class {},
-            places: { AutocompleteSuggestion: {} },
-            importLibrary: async () => ({}),
+            Geocoder: class {
+              geocode(_request: unknown, callback: (results: null, status: string) => void) {
+                callback(null, "REQUEST_DENIED");
+              }
+            },
+            importLibrary: async (name: string) => {
+              if (name === "places") throw new Error("PERMISSION_DENIED");
+              return {};
+            },
           },
         },
       },
     });
     try {
-      const { createGoogleMap } = await import("./google-maps.ts");
+      const { createGoogleMap, getAddressSuggestions, geocodeAddress, reverseGeocode, subscribeGoogleMapsFailure } =
+        await import("./google-maps.ts");
+      const failures: string[] = [];
+      const unsubscribe = subscribeGoogleMapsFailure((message) => failures.push(message));
+      await assert.rejects(getAddressSuggestions("Kwara State University"), /Address suggestions/);
+      await assert.rejects(geocodeAddress("Kwara State University"), /Address lookup/);
       const pin = { lat: 6.5095, lng: 3.3712 };
       const container = {} as HTMLElement;
       const editable = await createGoogleMap(container, pin.lat, pin.lng, () => {});
@@ -225,6 +236,9 @@ describe("maps loader contract", () => {
       assert.equal(options.length, 2);
       assert.deepEqual(markers.map((marker) => marker.position), [pin, pin]);
       assert.deepEqual(markers.map((marker) => marker.draggable), [true, false]);
+      await assert.rejects(reverseGeocode(pin.lat, pin.lng), /Address lookup/);
+      assert.deepEqual(failures, []);
+      unsubscribe();
       editable.dispose();
       readOnly.dispose();
     } finally {

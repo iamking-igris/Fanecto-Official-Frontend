@@ -128,7 +128,8 @@ function emitFailure(message: string) {
   for (const listener of failureListeners) listener(message);
 }
 
-let loadPromise: Promise<GoogleMapsNamespace> | null = null;
+type MapsLibrary = (typeof GOOGLE_MAP_LIBRARIES)[number];
+const libraryPromises = new Map<MapsLibrary, Promise<GoogleMapsNamespace>>();
 let sessionToken: object | null = null;
 let placeResolvers = new Map<string, () => GooglePlace>();
 
@@ -192,30 +193,33 @@ function installBootstrap(key: string): void {
   maps.importLibrary = bootstrap;
 }
 
-export async function loadGoogleMaps(): Promise<GoogleMapsNamespace> {
+/** Load each library independently; unavailable Places or geocoding must not disable maps. */
+export async function loadGoogleMaps(library: MapsLibrary = "maps"): Promise<GoogleMapsNamespace> {
   requireBrowser();
   const key = googleMapsApiKey();
   if (!key) throw new GeocodeError(MAPS_NOT_CONFIGURED);
-  if (!loadPromise) {
-    loadPromise = (async () => {
-      installAuthHook();
-      installBootstrap(key);
-      const maps = (window as GoogleWindow).google?.maps;
-      if (!maps?.importLibrary) throw new GeocodeError(MAPS_LOAD_FAILED);
-      await Promise.all(GOOGLE_MAP_LIBRARIES.map((name) => maps.importLibrary!(name)));
-      const loaded = (window as GoogleWindow).google?.maps;
-      if (!loaded?.Map || !loaded.Geocoder || !loaded.places?.AutocompleteSuggestion) {
-        throw new GeocodeError(MAPS_AUTH_FAILED);
-      }
-      return loaded;
-    })().catch((error: unknown) => {
-      loadPromise = null;
-      const wrapped = error instanceof GeocodeError ? error : new GeocodeError(describeMapsFailure(error));
-      emitFailure(wrapped.message);
-      throw wrapped;
-    });
-  }
-  return loadPromise;
+  const existing = libraryPromises.get(library);
+  if (existing) return existing;
+  const pending = (async () => {
+    installAuthHook();
+    installBootstrap(key);
+    const maps = (window as GoogleWindow).google?.maps;
+    if (!maps?.importLibrary) throw new GeocodeError(MAPS_LOAD_FAILED);
+    await maps.importLibrary(library);
+    const loaded = (window as GoogleWindow).google?.maps;
+    if (!loaded || (library === "maps" && (!loaded.Map || !loaded.Marker))) {
+      throw new GeocodeError(MAPS_LOAD_FAILED);
+    }
+    return loaded;
+  })().catch((error: unknown) => {
+    libraryPromises.delete(library);
+    const wrapped = new GeocodeError(describeMapsFailure(error, library));
+    // Address service failures are local to their request, not map failures.
+    if (library === "maps") emitFailure(wrapped.message);
+    throw wrapped;
+  });
+  libraryPromises.set(library, pending);
+  return pending;
 }
 
 function currentSessionToken(maps: GoogleMapsNamespace): object | undefined {
@@ -238,9 +242,9 @@ function placeFromRaw(raw: unknown): GeocodeResult {
 export async function getAddressSuggestions(input: string): Promise<AddressSuggestion[]> {
   const request = buildAutocompleteRequest(input);
   if (!request) return [];
-  const maps = await loadGoogleMaps();
+  const maps = await loadGoogleMaps("places");
   const fetchSuggestions = maps.places?.AutocompleteSuggestion?.fetchAutocompleteSuggestions;
-  if (!fetchSuggestions) throw new GeocodeError(MAPS_AUTH_FAILED);
+  if (!fetchSuggestions) throw new GeocodeError(describeMapsFailure("REQUEST_DENIED", "places"));
   try {
     const { suggestions } = await fetchSuggestions({
       ...request,
@@ -262,21 +266,21 @@ export async function getAddressSuggestions(input: string): Promise<AddressSugge
     return items;
   } catch (error) {
     if (error instanceof GeocodeError) throw error;
-    throw new GeocodeError(describeMapsFailure(error));
+    throw new GeocodeError(describeMapsFailure(error, "places"));
   }
 }
 
 export async function getPlaceDetails(placeId: string): Promise<GeocodeResult> {
-  const maps = await loadGoogleMaps();
+  const maps = await loadGoogleMaps("places");
   const resolve = placeResolvers.get(placeId);
   let place: GooglePlace | null = null;
   if (resolve) place = resolve();
   else if (maps.places?.Place) place = new maps.places.Place({ id: placeId });
-  if (!place) throw new GeocodeError(MAPS_AUTH_FAILED);
+  if (!place) throw new GeocodeError(describeMapsFailure("REQUEST_DENIED", "places"));
   try {
     await place.fetchFields({ fields: [...PLACE_DETAIL_FIELDS] });
   } catch (error) {
-    throw new GeocodeError(describeMapsFailure(error));
+    throw new GeocodeError(describeMapsFailure(error, "places"));
   } finally {
     endSession();
   }
@@ -292,7 +296,7 @@ function geocode(geocoder: GoogleGeocoder, request: Record<string, unknown>): Pr
     geocoder.geocode(request, (results, status) => {
       if (status === "OK") resolve(results ?? []);
       else if (status === "ZERO_RESULTS") resolve([]);
-      else reject(new GeocodeError(describeMapsFailure(status)));
+      else reject(new GeocodeError(describeMapsFailure(status, "geocoding")));
     });
   });
 }
@@ -301,8 +305,8 @@ export async function geocodeAddress(query: string, signal?: AbortSignal): Promi
   if (signal?.aborted) throw new DOMException("Aborted", "AbortError");
   const request = buildGeocodeRequest(query);
   if (!request) throw new GeocodeError("Enter the full address of the property.");
-  const maps = await loadGoogleMaps();
-  if (!maps.Geocoder) throw new GeocodeError(MAPS_AUTH_FAILED);
+  const maps = await loadGoogleMaps("geocoding");
+  if (!maps.Geocoder) throw new GeocodeError(describeMapsFailure("REQUEST_DENIED", "geocoding"));
   if (signal?.aborted) throw new DOMException("Aborted", "AbortError");
   const results = await geocode(new maps.Geocoder(), request);
   if (signal?.aborted) throw new DOMException("Aborted", "AbortError");
@@ -315,8 +319,8 @@ export async function reverseGeocode(latitude: number, longitude: number): Promi
   if (!hasValidCoordinates(latitude, longitude)) return null;
   if (!googleMapsApiKey()) return null;
   try {
-    const maps = await loadGoogleMaps();
-    if (!maps.Geocoder) return null;
+    const maps = await loadGoogleMaps("geocoding");
+    if (!maps.Geocoder) throw new GeocodeError(describeMapsFailure("REQUEST_DENIED", "geocoding"));
     const results = await geocode(new maps.Geocoder(), buildReverseGeocodeRequest(latitude, longitude));
     const best = pickBestGeocode(results.map((item) => normalizePlace(item)).filter((item) => item !== null));
     return best ? toGeocodeResult(best) : null;
