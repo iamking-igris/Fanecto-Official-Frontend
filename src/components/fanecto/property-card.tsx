@@ -18,11 +18,11 @@ export function PropertyCard({ property, featured }: { property: Property; featu
   const unitsLabel = unitsAvailabilityLabel(property);
 
   return (
-    <article className={cn("group relative flex flex-col", featured && "md:col-span-2")}>
+    <article className={cn("group relative flex min-w-0 flex-col rounded-2xl border border-border bg-card shadow-sm", featured && "md:col-span-2")}>
       <Link
         to="/properties/$id"
         params={{ id: property.id }}
-        className="relative block overflow-hidden rounded-2xl bg-secondary"
+        className="relative block overflow-hidden rounded-t-2xl bg-secondary"
       >
         {cover ? (
           <img
@@ -72,7 +72,7 @@ export function PropertyCard({ property, featured }: { property: Property; featu
           )}
         />
       </Button>
-      <div className="flex flex-1 flex-col gap-2 px-0.5 pt-3">
+      <div className="flex flex-1 flex-col gap-2 p-4">
         <p className="text-lg font-semibold tabular-nums tracking-tight">
           {formatNaira(property.annualRent)}
           <span className="ml-1 text-xs font-normal text-muted-foreground">
@@ -82,7 +82,7 @@ export function PropertyCard({ property, featured }: { property: Property; featu
         <Link
           to="/properties/$id"
           params={{ id: property.id }}
-          className="font-display text-xl font-medium leading-snug tracking-tight transition-colors duration-150 hover:text-primary"
+          className="break-words font-display text-xl font-medium leading-snug tracking-tight transition-colors duration-150 hover:text-primary"
         >
           {property.title}
         </Link>

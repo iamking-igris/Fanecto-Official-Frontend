@@ -487,7 +487,7 @@ function PropertyDetailPage() {
                     </Button>
                   )}
                   <Button variant="charcoal" onClick={() => requireSeeker(() => setPayOpen(true))}>
-                    Pay rent through Fanecto
+                    Pay rent
                   </Button>
                 </div>
               )}
@@ -622,12 +622,12 @@ function PropertyDetailPage() {
       <Dialog open={payOpen} onOpenChange={setPayOpen}>
         <DialogContent>
           <DialogHeader>
-            <DialogTitle>Pay rent through Fanecto</DialogTitle>
+            <DialogTitle>Pay rent</DialogTitle>
             <DialogDescription>
-              Request an agreement in chat or review a request already sent to you.
+              Pay securely through Fanecto. Request a rental agreement in chat or review an existing request before paying.
             </DialogDescription>
           </DialogHeader>
-          <Button asChild><Link to="/payments">My rent requests</Link></Button>
+          <Button asChild><Link to="/payments">Review rent requests</Link></Button>
           <Button variant="outline" disabled={messaging} onClick={()=>void messageLandlord()}>Message landlord</Button>
         </DialogContent>
       </Dialog>

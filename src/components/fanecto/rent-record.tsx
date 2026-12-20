@@ -323,8 +323,7 @@ function Review({
                 ? "Please wait…"
                 : started
                   ? "Resume checkout"
-                  : (needsAccept ? "Accept & " : "") +
-                    (test ? "test pay " : "pay ") +
+                  : (test ? "Test pay now · " : "Pay now · ") +
                     money(r.totalPayable)}
             </Button>
           )}

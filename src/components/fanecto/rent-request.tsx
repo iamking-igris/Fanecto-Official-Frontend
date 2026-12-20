@@ -51,7 +51,7 @@ export function RequestRent(props: Props) {
     <Dialog open={open} onOpenChange={setOpen}>
       <Button size="sm" className="shrink-0" onClick={() => setOpen(true)}>
         <ReceiptText />
-        {props.renew ? "Request renewal" : "Request rent"}
+        {props.renew ? "Request renewal" : "Request rent payment"}
       </Button>
       {open && <Form {...props} close={() => setOpen(false)} />}
     </Dialog>
