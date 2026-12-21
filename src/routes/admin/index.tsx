@@ -47,7 +47,7 @@ function View() {
         <StatCard invert label="Suspensions" value={suspensions.length} href="/admin/suspensions" />
         <StatCard invert label="Audit events" value={auditCount} href="/admin/audit-logs" />
       </div>
-      <details><summary className="cursor-pointer font-medium">Test payout approvals</summary><PayoutSettings /></details>
+      <details><summary className="cursor-pointer font-medium">Payout & refund approvals</summary><PayoutSettings /></details>
       <Section title="Recent audit">
         <ul className="space-y-2">
           {audit.map((a) => (
@@ -60,3 +60,4 @@ function View() {
     </div>
   );
 }
+

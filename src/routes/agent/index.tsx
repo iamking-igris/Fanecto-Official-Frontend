@@ -1,4 +1,5 @@
 import { createFileRoute, Link } from "@tanstack/react-router";
+import { useProvider } from "@/components/fanecto/provider-profile";
 import { FanectoVerifiedBadge } from "@/components/fanecto/badges";
 import { PageHeader } from "@/components/fanecto/page-header";
 import { Section, SoftItem, SoftList, StatCard } from "@/components/fanecto/kit";
@@ -18,6 +19,7 @@ export const Route = createFileRoute("/agent/")({
 
 function View() {
   const user = useCurrentFanectoUser();
+  const { data: profile } = useProvider(user?.id);
   const listings = useFanecto((s) => s.properties.filter((p) => p.agentId === user?.id));
   const leads = useFanecto((s) =>
     s.conversations.filter((c) => c.context === "rental" && c.participantIds.includes(user?.id ?? "")),
@@ -53,7 +55,11 @@ function View() {
         <StatCard label="Listings" value={listings.length} href="/agent/properties" />
         <StatCard label="Open leads" value={leads.length} href="/agent/leads" />
         <StatCard label="Agreements" value={agreements.length} href="/agent/agreements" />
+        {profile && <StatCard label="Successful jobs" value={profile.completed} href="/agent/profile" />}
       </div>
+      {profile && (profile.test_completed ?? profile.work.filter(j => j.test).length) > 0 && (
+        <StatCard label="Completed test jobs" value={profile.test_completed ?? profile.work.filter(j => j.test).length} hint="Excluded from real reputation" href="/agent/profile" />
+      )}
 
       <Section
         title="Leads"

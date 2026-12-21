@@ -281,7 +281,9 @@ export function Inbox({ initialId }: { initialId?: string }) {
     return [...list].sort((a, b) => b.updatedAt.localeCompare(a.updatedAt));
   }, [conversations, query, users, user, filter, messages]);
 
-  const thread = useMemo(
+  const rentRequests = useFanecto((s) => s.paymentRequests);
+  const rentLoader = useFanecto((s) => s.loaders.rentRequests);
+  const rawThread = useMemo(
     () =>
       messages
         .filter((m) => m.conversationId === active)
@@ -289,7 +291,14 @@ export function Inbox({ initialId }: { initialId?: string }) {
     [messages, active],
   );
 
-  const rentSignal = thread.filter(m=>m.kind==="rent" || m.kind==="system").at(-1)?.id;
+  const rentSignal = rawThread.filter(m=>m.kind==="rent" || m.kind==="system").at(-1)?.id;
+  // Polling merges the latest 50 messages into older cached history. Remove
+  // stale rent cards using the complete, authoritative rent-request feed.
+  const thread = useMemo(() => {
+    if (!rentLoader.loaded || rentLoader.error) return rawThread;
+    const activeRequests = new Set(rentRequests.map(r => r.id));
+    return rawThread.filter(m => m.kind !== "rent" || !m.quoteId || activeRequests.has(m.quoteId));
+  }, [rawThread, rentRequests, rentLoader.loaded, rentLoader.error]);
   useRentFeed(conv?.context==="rental", (active??"")+":"+rentSignal);
 
   const other = useMemo(() => {

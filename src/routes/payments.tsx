@@ -5,7 +5,8 @@ import { Search } from "lucide-react";
 import { useEffect, useMemo, useState } from "react";
 import { toast } from "sonner";
 import { PageHeader } from "@/components/fanecto/page-header";
-import { PaymentPendingNotice, isPaymentIntegrationReady } from "@/components/fanecto/payment-pending";
+import { PaymentPendingNotice, usePaymentConfig } from "@/components/fanecto/payment-pending";
+import { verifyCheckout } from "@/api/services/payments";
 import { PaymentPill } from "@/components/fanecto/status-pill";
 import { RoleGate } from "@/components/layout/role-gate";
 import { Button } from "@/components/ui/button";
@@ -76,8 +77,8 @@ function PaymentsPage() {
   );
   const respondInspectionQuote = useFanecto((s) => s.respondInspectionQuote);
   const payInspectionQuote = useFanecto((s) => s.payInspectionQuote);
-  // Inspection checkout is separate from hosted rent checkout.
-  const paymentReady = isPaymentIntegrationReady();
+  const paymentConfig = usePaymentConfig();
+  const paymentReady = !!paymentConfig && paymentConfig.mode !== "disabled";
 
   const openRequestCount = requests.length + inspectionQuotesOpen.length;
 
@@ -89,7 +90,7 @@ function PaymentsPage() {
   const totalPaid = useMemo(
     () =>
       payments
-        .filter((p) => (p.status === "captured" || p.status === "settled") && !(p.kind==="rental" && p.test))
+        .filter((p) => (p.status === "captured" || p.status === "settled") && !p.test)
         .reduce((sum, p) => sum + amountOf(p), 0),
     [payments],
   );
@@ -136,7 +137,7 @@ function PaymentsPage() {
         <StatCard
           label="Total paid"
           value={formatNaira(totalPaid)}
-          hint="Excludes test rent"
+          hint="Excludes all test payments"
         />
         <StatCard label="Transactions" value={String(payments.length)} hint="All records" />
         <StatCard
@@ -223,17 +224,14 @@ function PaymentsPage() {
                               }
                               if (!paymentReady) {
                                 toast.message(
-                                  "Quote accepted. Payment stays pending until the backend payment contract is live.",
+                                  "Quote accepted. Online checkout is currently unavailable.",
                                 );
                                 return;
                               }
                               const pay = await payInspectionQuote(iq.id);
                               if (!pay.ok) toast.error(pay.error ?? "Could not pay");
-                              else if (pay.mock)
-                                toast.message(
-                                  pay.note ?? "No payment provider is configured — the server recorded a mock capture.",
-                                );
-                              else toast.success("Inspection payment captured.");
+                              else if (pay.pending) toast.message("Checkout pending. Check payment history if you already paid.");
+                              else toast.success(pay.mock ? "Test payment confirmed" : "Inspection payment confirmed.");
                             }}
                           >
                             {paymentReady ? <>Accept &amp; pay {formatNaira(iq.totalPayable)}</> : "Accept"}
@@ -248,14 +246,11 @@ function PaymentsPage() {
                               if (!paymentReady) return;
                               const pay = await payInspectionQuote(iq.id);
                               if (!pay.ok) toast.error(pay.error ?? "Could not pay");
-                              else if (pay.mock)
-                                toast.message(
-                                  pay.note ?? "No payment provider is configured — the server recorded a mock capture.",
-                                );
-                              else toast.success("Inspection payment captured.");
+                              else if (pay.pending) toast.message("Checkout pending. Check payment history if you already paid.");
+                              else toast.success(pay.mock ? "Test payment confirmed" : "Inspection payment confirmed.");
                             }}
                           >
-                            Pay {formatNaira(iq.totalPayable)}
+                            {paymentConfig?.mode === "paystack_test" || paymentConfig?.mode === "mock" ? "Test pay now" : "Pay now"} · {formatNaira(iq.totalPayable)}
                           </Button>
                           {paymentReady ? null : <PaymentPendingNotice compact />}
                         </>
@@ -339,7 +334,7 @@ function PaymentsPage() {
                   >
                     <div className="min-w-0 flex-1">
                       <div className="flex flex-wrap items-center gap-x-2 gap-y-0.5">
-                        <span className="max-w-full truncate text-sm font-medium tabular-nums">{p.kind==="rental"&&p.test?"Test · ":""}{p.reference}</span>
+                        <span className="max-w-full truncate text-sm font-medium tabular-nums">{p.test?"Test · ":""}{p.reference}</span>
                         <span className="text-xs text-muted-foreground">· {typeLabel(p.kind)}</span>
                       </div>
                       <p className="mt-0.5 truncate text-xs text-muted-foreground">
@@ -380,7 +375,20 @@ function PaymentsPage() {
                   value={formatNaira(amountOf(detail))}
                   mono
                 />
-                {detail.kind==="rental" && detail.test && <DetailRow label="Mode" value="Test · No funds moved"/>}
+                {detail.test && <DetailRow label="Mode" value="Test · No funds moved"/>}
+                {detail.kind !== "rental" && detail.status === "initiated" && (
+                  <Button size="sm" variant="outline" onClick={async () => {
+                    try {
+                      const result = await verifyCheckout(detail.reference);
+                      const store = useFanecto.getState();
+                      await store.loadPayments({ force: true });
+                      void store.loadInspections({ force: true });
+                      void store.loadConnections({ force: true });
+                      void store.loadConversations({ force: true });
+                      toast.message(result.status === "pending" ? "Not yet confirmed." : "Payment status: " + result.status);
+                    } catch (e) { toast.error(e instanceof Error ? e.message : "Could not verify payment"); }
+                  }}>Check payment</Button>
+                )}
                 {detail.kind === "roommate" ? (
                   <p className="text-xs text-muted-foreground">
                     Roommate connection fee only — not a guarantee of acceptance.
@@ -483,3 +491,4 @@ function DetailRow({
     </div>
   );
 }
+

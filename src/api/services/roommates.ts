@@ -5,8 +5,7 @@
  * connect/connection.pay/accept/decline are `agreed`). Update and status share
  * `PATCH /roommates/listings/{id}`.
  *
- * The ₦3,000 connection fee is charged inline by the connect endpoint
- * (server-verified); `ROOMMATE_CONNECTION_FEE` is display-only.
+ * The server sets the connection fee and verifies payment before sending the request; `ROOMMATE_CONNECTION_FEE` is display-only.
  */
 
 import { api } from "../client.ts";
@@ -50,6 +49,11 @@ export interface ConnectionDto {
   paid: boolean;
   chat_unlocked: boolean;
   conversation_id: string | null;
+  checkout_url?: string | null;
+  payment_reference?: string | null;
+  payment_status?: string | null;
+  payment_provider?: string | null;
+  fee?: number | null;
   created_at: string;
 }
 
@@ -221,11 +225,11 @@ export function toRoommateConnection(dto: ConnectionDto): RoommateConnection {
     listingId: dto.listing_id,
     seekerId: dto.seeker_id,
     creatorId: dto.creator_id,
-    fee: 0, // filled by callers from ROOMMATE_CONNECTION_FEE for display
+    fee: dto.fee ?? 0,
     paid: dto.paid,
     chatUnlocked: dto.chat_unlocked,
     status:
-      dto.status === "accepted" || dto.status === "declined" || dto.status === "pending"
+      dto.status === "accepted" || dto.status === "declined" || dto.status === "pending" || dto.status === "payment_pending" || dto.status === "payment_review"
         ? dto.status
         : "pending",
     createdAt: dto.created_at,
@@ -312,3 +316,4 @@ export function decideConnection(
     { accept },
   );
 }
+

@@ -11,7 +11,8 @@ type Account = { bank: string; last4: string; name: string; version: string };
 type Person = { uid: string; profile: string; role: string; mismatch: boolean; account: Account | null };
 type Item = { payment: string; amount: number; kind: string; people: Person[] };
 type RecordRow = { reference: string; payment: string; amount: number; status: string; kind: string; last4: string; created: string };
-type Data = { account?: Account | null; items?: Item[]; history: RecordRow[] };
+type RefundRow = { id: string; payment: string; reference?: string; amount: number; status: string; reason?: string };
+type Data = { mode?: "test" | "live"; account?: Account | null; items?: Item[]; history: RecordRow[]; refunds?: RefundRow[] };
 type Bank = { name: string; code: string };
 type Match = { name: string; bank: string; proof: string };
 const errorText = (e: unknown) => e instanceof Error ? e.message : "Please try again.";
@@ -52,7 +53,10 @@ function Panel({ admin }: { admin: boolean }) {
   }, [admin, refresh]);
   async function action(path: string, body?: unknown) {
     setBusy(true); setError("");
-    try { await api.post(base + path, body); }
+    try {
+      const result = await api.post<{ requires_otp?: boolean }>(base + path, body);
+      if (result?.requires_otp) setError("Approve the transfer OTP in Paystack, then verify here.");
+    }
     catch (e) { setError(errorText(e)); }
     finally { setBusy(false); reload(x => x + 1); }
   }
@@ -61,7 +65,7 @@ function Panel({ admin }: { admin: boolean }) {
       <h2 className="font-semibold">{admin ? "Payout approvals" : "Payout account"}</h2>
       <Button type="button" variant="ghost" size="sm" className="ml-auto" onClick={() => {setError(""); reload(x => x+1);}}>Refresh</Button>
     </div>
-    <p className="text-sm text-muted-foreground">Paystack test mode only. No real money moves.</p>
+    {data && <p className="text-sm text-muted-foreground">{data.mode === "live" ? "Live payouts · Admin approval and verified accounts required." : "Paystack test mode. No real money moves."}</p>}
     {error && <p role="alert" className="text-sm text-destructive">{error}</p>}
     {!data && !error && <p role="status">Loading payout details…</p>}
     {data && !admin && (data.account && !editing ?
@@ -69,24 +73,33 @@ function Panel({ admin }: { admin: boolean }) {
         <strong>{data.account.name}</strong>
         <p>{data.account.bank} · ••••••{data.account.last4}</p>
         <Button type="button" className="mt-3" variant="outline" onClick={() => edit(true)}>Change account</Button>
-      </div> : <Setup existing={!!data.account} cancel={() => edit(false)} saved={account => {
+      </div> : <Setup live={data.mode === "live"} existing={!!data.account} cancel={() => edit(false)} saved={account => {
         setData({...data, account}); edit(false); setError("");
       }} />)}
-    {admin && data?.items?.map(item => <Review key={item.payment + item.people.map(x=>x.account?.version).join()} item={item} busy={busy} action={action} />)}
-    {admin && data && !data.items?.length && <p>No test payments awaiting approval.</p>}
+    {admin && data?.items?.map(item => <Review key={item.payment + item.people.map(x=>x.account?.version).join()} item={item} live={data.mode === "live"} busy={busy} action={action} />)}
+    {admin && data && !data.items?.length && <p>No eligible payments awaiting approval.</p>}
+    {admin && !!data?.refunds?.length && <div className="space-y-3 border-t pt-3"><h3 className="font-medium">Refund requests</h3>
+      {data.refunds.map(r => <div key={r.id} className="rounded-xl border p-3 text-sm space-y-2"><strong>{formatNaira(r.amount)} · {r.status}</strong><p>{r.reason?.replace(/_/g, " ")} · {r.reference}</p>
+        {r.status === "initiated" ? <Button disabled={busy} onClick={() => {
+          if (data.mode !== "live" || window.confirm("Submit this real refund?")) void action("/refunds/"+r.id+"/send");
+        }}>Submit refund</Button> : <Button disabled={busy} variant="outline" onClick={() => void action("/refunds/"+r.id+"/verify")}>Verify refund</Button>}
+      </div>)}
+    </div>}
     {data && <h3 className="font-medium">Payout history</h3>}
     {data && !data.history.length && <p className="text-sm text-muted-foreground">Approved payouts will appear here.</p>}
     {data?.history.map(row => <div className="space-y-1 border-t pt-3 text-sm" key={row.reference}>
       <strong>{formatNaira(row.amount)} · {row.status}</strong>
       <p>{row.kind} · ••••{row.last4} · {new Date(row.created).toLocaleDateString()}</p>
       <p className="break-all text-xs text-muted-foreground">{row.reference}</p>
-      {admin && row.status === "approved" && <Button disabled={busy} onClick={() => void action("/send/"+row.reference)}>Send test transfer</Button>}
+      {admin && row.status === "approved" && <Button disabled={busy} onClick={() => {
+        if (data.mode !== "live" || window.confirm("Send this real bank transfer of " + formatNaira(row.amount) + "?")) void action("/send/"+row.reference);
+      }}>{data.mode === "live" ? "Send live transfer" : "Send test transfer"}</Button>}
       {admin && ["processing","success"].includes(row.status) && <Button disabled={busy} variant="outline" onClick={() => void action("/verify/"+row.reference)}>Verify transfer</Button>}
     </div>)}
   </section>;
 }
 
-function Setup({ existing, saved, cancel }: { existing: boolean; saved: (a:Account)=>void; cancel:()=>void }) {
+function Setup({ live, existing, saved, cancel }: { live: boolean; existing: boolean; saved: (a:Account)=>void; cancel:()=>void }) {
   const [banks, setBanks] = useState<Bank[]>([]);
   const [bank, setBank] = useState("");
   const [number, setNumber] = useState("");
@@ -135,7 +148,7 @@ function Setup({ existing, saved, cancel }: { existing: boolean; saved: (a:Accou
       : bank && number.length===10 && !match && <p role="status">Checking account name…</p>}
     {match && <>
       <div role="status" className="rounded-xl bg-secondary p-4"><p className="text-xs">Name returned by Paystack</p><strong>{match.name}</strong><p>{match.bank} · {number}</p></div>
-      <label className="flex items-start gap-2 text-sm"><input name="consent" type="checkbox" required />I confirm this destination and consent to saving it for test payouts.</label>
+      <label className="flex items-start gap-2 text-sm"><input name="consent" type="checkbox" required />I confirm this destination and consent to saving it for {live ? "live" : "test"} payouts.</label>
       <Input aria-label="Current Fanecto password" name="password" type="password" autoComplete="current-password" required placeholder="Current Fanecto password" />
       <Button disabled={busy} type="submit">{busy ? "Saving…" : "Confirm payout account"}</Button>
     </>}
@@ -143,7 +156,7 @@ function Setup({ existing, saved, cancel }: { existing: boolean; saved: (a:Accou
   </form>;
 }
 
-function Review({item,busy,action}:{item:Item;busy:boolean;action:(path:string,body:unknown)=>Promise<void>}) {
+function Review({item,live,busy,action}:{item:Item;live:boolean;busy:boolean;action:(path:string,body:unknown)=>Promise<void>}) {
   const [fee,setFee]=useState("");
   const shared=item.people.length===2;
   return <form className="space-y-3 rounded-xl border p-3 text-sm" onSubmit={e=>{
@@ -159,6 +172,7 @@ function Review({item,busy,action}:{item:Item;busy:boolean;action:(path:string,b
     {shared && <label className="block">Agreed agent commission (₦)<Input type="number" min={0} max={item.amount-1} step={1} required value={fee} onChange={e=>setFee(e.target.value)}/>
       {fee && <span>Landlord receives {formatNaira(item.amount-Number(fee))}</span>}</label>}
     <label className="block"><input type="checkbox" required /> I checked the job, entitlement, bank names and any commission.</label>
-    <Button type="submit" disabled={busy||item.people.some(p=>!p.account)}>Approve test payout</Button>
+    <Button type="submit" disabled={busy||item.people.some(p=>!p.account)}>{live ? "Approve live payout" : "Approve test payout"}</Button>
   </form>;
 }
+

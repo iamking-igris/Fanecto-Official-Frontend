@@ -62,7 +62,7 @@ export function ProviderLink({ id, from }: { id: string; from: string }) {
       <div className="min-w-0 flex-1">
         <p className="truncate font-semibold">{p.display_name}</p>
         <p className="text-xs text-muted-foreground">
-          {ROLE_LABEL[p.role]} · {p.completed} completed {p.completed === 1 ? "rental" : "rentals"}
+          {ROLE_LABEL[p.role]} · {p.completed} completed {p.role === "inspector" ? (p.completed === 1 ? "inspection" : "inspections") : (p.completed === 1 ? "rental" : "rentals")}
         </p>
         {p.rating != null && <Stars value={p.rating} count={p.review_count} />}
       </div>
@@ -144,10 +144,43 @@ function Feedback({ p, reload }: { p: ProviderProfile; reload: () => void }) {
   );
 }
 
+export function ProfileRating({ p }: { p: ProviderProfile }) {
+  return p.rating != null ? (
+    <Stars value={p.rating} count={p.review_count} />
+  ) : (
+    <p className="text-sm text-muted-foreground">No ratings yet</p>
+  );
+}
+
 export function ProfileRecord({ p, reload }: { p: ProviderProfile; reload: () => void }) {
   const [allJobs, setJobs] = useState(false);
   const [allReviews, setReviews] = useState(false);
+  const [allTests, setTests] = useState(false);
   const kind = p.role === "inspector" ? "Inspection" : "Rental";
+  const liveJobs = p.work.filter((job) => !job.test);
+  const testJobs = p.work.filter((job) => job.test);
+  const liveReviews = p.reviews.filter((review) => !review.test);
+  const testReviews = p.reviews.filter((review) => review.test);
+  const testRating = p.test_rating ?? (testReviews.length
+    ? Math.round(testReviews.reduce((sum, r) => sum + r.rating, 0) / testReviews.length * 10) / 10
+    : null);
+  const jobRows = (jobs: typeof p.work, expanded: boolean) =>
+    jobs.slice(0, expanded ? undefined : 4).map((item, i) => (
+      <div key={i} className="flex justify-between gap-2 border-t pt-3 text-sm">
+        <span>{kind} completed</span>
+        <span className="text-muted-foreground">{formatDate(item.date)}</span>
+      </div>
+    ));
+  const reviewRows = (reviews: typeof p.reviews, expanded: boolean) =>
+    reviews.slice(0, expanded ? undefined : 4).map((r, i) => (
+      <div key={i} className="space-y-2 border-t pt-3">
+        <div className="flex flex-wrap justify-between gap-2">
+          <Stars value={r.rating} />
+          <span className="text-xs text-muted-foreground">{formatDate(r.date)}</span>
+        </div>
+        {r.comment && <p className="whitespace-pre-wrap text-sm">{r.comment}</p>}
+      </div>
+    ));
   return (
     <>
       {p.reviewable.length > 0 && (
@@ -155,52 +188,42 @@ export function ProfileRecord({ p, reload }: { p: ProviderProfile; reload: () =>
       )}
       <Card className="space-y-3 p-5">
         <h2 className="flex items-center justify-between font-semibold">
-          Successful jobs{" "}
-          <span className="rounded-full bg-primary/10 px-3 py-1 text-sm text-primary">
-            {p.completed}
-          </span>
+          Successful jobs
+          <span className="rounded-full bg-primary/10 px-3 py-1 text-sm text-primary">{p.completed}</span>
         </h2>
-        {!p.work.length && (
+        {!liveJobs.length && (
           <p className="text-sm text-muted-foreground">No completed {kind.toLowerCase()}s yet.</p>
         )}
-        {p.work.slice(0, allJobs ? undefined : 4).map((item, i) => (
-          <div key={i} className="flex justify-between gap-2 border-t pt-3 text-sm">
-            <span>
-              {item.test ? "Test · " : ""}
-              {kind} completed
-            </span>
-            <span className="text-muted-foreground">{formatDate(item.date)}</span>
-          </div>
-        ))}
-        {p.work.length > 4 && (
-          <Button variant="ghost" onClick={() => setJobs(!allJobs)}>
-            {allJobs ? "Show less" : "Show all jobs"}
-          </Button>
+        {jobRows(liveJobs, allJobs)}
+        {liveJobs.length > 4 && (
+          <Button variant="ghost" onClick={() => setJobs(!allJobs)}>{allJobs ? "Show less" : "Show all jobs"}</Button>
         )}
       </Card>
       <Card className="space-y-4 p-5">
         <h2 className="flex flex-wrap items-center justify-between gap-2 font-semibold">
           Reviews {p.rating != null && <Stars value={p.rating} count={p.review_count} />}
         </h2>
-        {!p.reviews.length && <p className="text-sm text-muted-foreground">No reviews yet</p>}
-        {p.reviews.slice(0, allReviews ? undefined : 4).map((r, i) => (
-          <div key={i} className="space-y-2 border-t pt-3">
-            <div className="flex flex-wrap justify-between gap-2">
-              <Stars value={r.rating} />
-              <span className="text-xs text-muted-foreground">
-                {r.test ? "Test · " : ""}
-                {formatDate(r.date)}
-              </span>
-            </div>
-            {r.comment && <p className="whitespace-pre-wrap text-sm">{r.comment}</p>}
-          </div>
-        ))}
-        {p.reviews.length > 4 && (
-          <Button variant="ghost" onClick={() => setReviews(!allReviews)}>
-            {allReviews ? "Show less" : "Show all reviews"}
-          </Button>
+        {!liveReviews.length && <p className="text-sm text-muted-foreground">No reviews yet</p>}
+        {reviewRows(liveReviews, allReviews)}
+        {liveReviews.length > 4 && (
+          <Button variant="ghost" onClick={() => setReviews(!allReviews)}>{allReviews ? "Show less" : "Show all reviews"}</Button>
         )}
       </Card>
+      {(testJobs.length > 0 || testReviews.length > 0) && (
+        <Card className="space-y-3 border-dashed p-5">
+          <h2 className="font-semibold">Test history</h2>
+          <p className="text-xs text-muted-foreground">Test transactions and feedback do not count toward real jobs or ratings.</p>
+          <div className="flex flex-wrap items-center justify-between gap-2 text-sm">
+            <span>{p.test_completed ?? testJobs.length} completed test jobs</span>
+            {testRating != null && <Stars value={testRating} count={p.test_review_count ?? testReviews.length} />}
+          </div>
+          {jobRows(testJobs, allTests)}
+          {reviewRows(testReviews, allTests)}
+          {(testJobs.length > 4 || testReviews.length > 4) && (
+            <Button variant="ghost" onClick={() => setTests(!allTests)}>{allTests ? "Show less" : "Show all test history"}</Button>
+          )}
+        </Card>
+      )}
     </>
   );
 }
@@ -228,11 +251,7 @@ export function ProviderDetails({ p, reload }: { p: ProviderProfile; reload: () 
             )}
             <FanectoVerifiedBadge user={{ role: p.role, fanectoVerified: p.fanecto_verified }} />
           </div>
-          {p.rating != null ? (
-            <Stars value={p.rating} count={p.review_count} />
-          ) : (
-            <p className="text-sm text-muted-foreground">No ratings yet</p>
-          )}
+          <ProfileRating p={p} />
           <p className="text-xs text-muted-foreground">Member since {formatDate(p.created_at)}</p>
         </div>
       </Card>

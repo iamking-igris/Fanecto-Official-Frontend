@@ -56,6 +56,9 @@ export interface PaymentDto {
   amount: number;
   status: string;
   provider?: string | null;
+  test?: boolean;
+  inspector_id?: string | null;
+  quote_id?: string | null;
   inspection_id?: string | null;
   property_id?: string | null;
   fanecto_fee?: number;
@@ -157,7 +160,7 @@ export function toPayment(
   dto: PaymentDto,
 ): RentalTransaction | InspectionPayment | RoommatePayment {
   const status =
-    dto.status === "review_required"
+    ["review_required", "refund_pending"].includes(dto.status)
       ? "disputed"
       : ((PAYMENT_STATUSES.includes(dto.status)
           ? dto.status
@@ -169,7 +172,9 @@ export function toPayment(
       kind: "inspection",
       inspectionId: dto.inspection_id ?? "",
       payerId: dto.payer_id,
-      inspectorId: "", // not on the payment payload; never invented
+      inspectorId: dto.inspector_id ?? "",
+      quoteId: dto.quote_id ?? undefined,
+      test: dto.test ?? (dto.provider === "mock" || dto.provider === "paystack_test"),
       amount: dto.amount,
       fanectoShare: dto.fanecto_fee ?? 0,
       inspectorShare: dto.inspector_share,
@@ -183,6 +188,7 @@ export function toPayment(
       id: dto.id,
       kind: "roommate",
       connectionId: dto.roommate_connection_id ?? "",
+      test: dto.test ?? (dto.provider === "mock" || dto.provider === "paystack_test"),
       payerId: dto.payer_id,
       amount: dto.amount,
       status,
@@ -197,7 +203,7 @@ export function toPayment(
     payerId: dto.payer_id,
     landlordId: "", // not on the payment payload; never invented
     grossRent: dto.amount, // charged total, including any refundable deposit
-    test: dto.provider === "mock" || dto.provider === "paystack_test",
+    test: dto.test ?? (dto.provider === "mock" || dto.provider === "paystack_test"),
     fanectoFee: dto.fanecto_fee ?? 0,
     status,
     createdAt: dto.created_at,
@@ -246,4 +252,21 @@ export function verifyRent(reference: string) {
       encodeURIComponent(reference) +
       "/verify",
   );
+}
+
+
+export type CheckoutConfig = { mode: "mock" | "paystack_test" | "paystack" | "disabled"; roommate_connection_fee: number };
+
+export function getCheckoutConfig() {
+  return api.get<CheckoutConfig>("/api/v1/payments/config");
+}
+
+export function verifyCheckout(reference: string) {
+  return api.post<RentPayResponseDto>("/api/v1/payments/checkout/" + encodeURIComponent(reference) + "/verify");
+}
+
+/** Navigate only to the server-provided, HTTPS Paystack host. */
+export function redirectCheckout(url: string) {
+  if (new URL(url).origin !== "https://checkout.paystack.com") throw new Error("Invalid checkout URL");
+  window.location.assign(url);
 }

@@ -7,9 +7,10 @@ export const Route = createFileRoute("/inspector/payouts")({
   component: () => (
     <RoleGate allow={["inspector"]}>
       <div className="mx-auto max-w-2xl space-y-6">
-        <PageHeader kicker="Inspection earnings" title="Bank account & payouts" description="Completed reports are reviewed before test payouts are released." />
+        <PageHeader kicker="Inspection earnings" title="Bank account & payouts" description="Completed reports are reviewed before payouts are released." />
         <PayoutSettings />
       </div>
     </RoleGate>
   ),
 });
+
