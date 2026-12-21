@@ -34,7 +34,7 @@ export function ProfilePanel() {
   const [city, setCity] = useState("");
   const [saving, setSaving] = useState(false);
   if (!user) return null;
-  const showEducation = user.role !== "landlord";
+  const showEducation = user.role === "student" || user.role === "seeker";
 
   function startEdit() {
     if (!user) return;

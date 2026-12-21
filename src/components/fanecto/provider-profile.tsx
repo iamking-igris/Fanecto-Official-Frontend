@@ -89,14 +89,14 @@ function Feedback({ p, reload }: { p: ProviderProfile; reload: () => void }) {
       <h2 className="font-semibold">Review your {p.role}</h2>
       {p.reviewable.length > 1 && (
         <select
-          aria-label="Completed job"
+          aria-label={p.role === "landlord" ? "Completed rental" : "Completed job"}
           className="w-full rounded-lg border bg-card p-2"
           value={index}
           onChange={(e) => choose(Number(e.target.value))}
         >
           {p.reviewable.map((item, i) => (
             <option key={item.id} value={i}>
-              {formatDate(item.date)} · Job {i + 1}
+              {formatDate(item.date)} · {p.role === "landlord" ? "Rental" : "Job"} {i + 1}
             </option>
           ))}
         </select>
@@ -184,7 +184,7 @@ export function ProfileRecord({ p, reload }: { p: ProviderProfile; reload: () =>
       )}
       <Card className="space-y-3 p-5">
         <h2 className="flex items-center justify-between font-semibold">
-          Successful jobs
+          {p.role === "landlord" ? "Successful rentals" : "Successful jobs"}
           <span className="rounded-full bg-primary/10 px-3 py-1 text-sm text-primary">{p.completed}</span>
         </h2>
         {!jobs.length && (
@@ -192,7 +192,7 @@ export function ProfileRecord({ p, reload }: { p: ProviderProfile; reload: () =>
         )}
         {jobRows(jobs, allJobs)}
         {jobs.length > 4 && (
-          <Button variant="ghost" onClick={() => setJobs(!allJobs)}>{allJobs ? "Show less" : "Show all jobs"}</Button>
+          <Button variant="ghost" onClick={() => setJobs(!allJobs)}>{allJobs ? "Show less" : p.role === "landlord" ? "Show all rentals" : "Show all jobs"}</Button>
         )}
       </Card>
       <Card className="space-y-4 p-5">
@@ -216,7 +216,6 @@ export function ProviderDetails({ p, reload }: { p: ProviderProfile; reload: () 
     ["Account type", ROLE_LABEL[p.role]],
     ["Location", [p.area, p.city].filter(Boolean).join(", ")],
     ["About", p.bio],
-    ...(p.role !== "landlord" ? [["School", p.school], ["Campus", p.campus]] : []),
   ];
   return (
     <>

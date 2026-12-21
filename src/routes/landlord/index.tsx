@@ -170,7 +170,7 @@ function View() {
         <StatCard label="Enquiries" value={enquiries.length} href="/landlord/messages" />
         <StatCard label="Inspections" value={inspectionFeed.loaded ? inspectionFeed.jobs.length : "—"} hint={pendingAccess.length > 0 ? `${pendingAccess.length} awaiting access approval` : undefined} href="/landlord/inspections" />
         <StatCard label="Rent captured" value={formatNaira(gross)} hint="From your payment requests" href="/landlord/payments" />
-        {record && <StatCard label="Successful jobs" value={record.completed} href="/landlord/profile" />}
+        {record && <StatCard label="Successful rentals" value={record.completed} href="/landlord/profile" />}
       </div>
       <Section
         title="Your listings"
