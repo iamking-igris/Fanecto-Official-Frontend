@@ -18,7 +18,17 @@ type Bank = { name: string; code: string };
 type Match = { name: string; bank: string; proof: string };
 function errorText(e: unknown, stage?: "settings" | "banks" | "resolve" | "save") {
   if (isApiError(e)) {
-    if (e.status === 429) return "Too many attempts. Wait a minute, then try again.";
+    if (e.status === 429) return "Too many verification attempts. Wait a few minutes, then try again.";
+    if (stage === "resolve" || stage === "save") {
+      // Interpret only our backend's fixed diagnostic identifiers.
+      const detail = (e.raw as { detail?: { code?: unknown } } | null)?.detail;
+      const code = detail && typeof detail === "object" ? detail.code : undefined;
+      if (code === "payout_resolve_timeout") return "Paystack took too long to verify the account, even after retrying. Try again shortly.";
+      if (code === "payout_resolve_upstream") return "Paystack's bank verification service returned a temporary error. Try again shortly.";
+      if (code === "payout_resolve_network") return "Fanecto could not reach Paystack account verification. Try again shortly.";
+      if (code === "payout_resolve_response") return "Paystack did not return a valid verified account name. No account was saved. Try again shortly.";
+      if (e.status === 504) return "Account verification timed out. Try again shortly.";
+    }
     if (e.status === 503 && stage) return "Payout setup is unavailable. Contact Fanecto support to check the Paystack configuration.";
     if (e.status === 502 && stage === "banks") return "Paystack could not load the bank list. Try again shortly.";
     if (e.status === 502 && stage === "resolve") return "Paystack account verification is unavailable. Try again shortly.";
@@ -137,11 +147,12 @@ function Setup({ live, existing, saved, cancel }: { live: boolean; existing: boo
   useEffect(() => {
     let active = true;
     if (!bank || number.length !== 10) return;
+    const controller = new AbortController();
     const timer = setTimeout(() => {
-      void api.post<Match>(base+"/resolve",{bank,number},{timeoutMs: 45_000}).then(result => {if(active) setMatch(result);})
+      void api.post<Match>(base+"/resolve",{bank,number},{timeoutMs: 55_000, signal: controller.signal}).then(result => {if(active) setMatch(result);})
         .catch(e => {if(active) setError(errorText(e, "resolve"));});
     }, 400);
-    return () => {active=false; clearTimeout(timer);};
+    return () => {active=false; clearTimeout(timer); controller.abort();};
   }, [bank, number, retry]);
   function reset() { setMatch(undefined); setError(""); }
   return <form className="space-y-4" onSubmit={async e => {
@@ -151,7 +162,7 @@ function Setup({ live, existing, saved, cancel }: { live: boolean; existing: boo
     const form = new FormData(target);
     setBusy(true); setError("");
     try {
-      saved(await api.put<Account>(base+"/account", {bank,number,proof:match.proof,password:form.get("password"),consent:form.has("consent")}, { timeoutMs: 45_000 }));
+      saved(await api.put<Account>(base+"/account", {bank,number,proof:match.proof,password:form.get("password"),consent:form.has("consent")}, { timeoutMs: 75_000 }));
     } catch(e) {
       setError(isApiError(e) && e.kind === "timeout" ? "Saving took too long. Refresh payout details to check whether the account was saved before retrying." : errorText(e, "save"));
       // An expired/mismatched verification must be repeated. A wrong password
