@@ -1,0 +1,164 @@
+import { useEffect, useState } from "react";
+import { Landmark } from "lucide-react";
+import { api } from "@/api/client";
+import { useCurrentFanectoUser } from "@/lib/fanecto/store";
+import { Button } from "@/components/ui/button";
+import { Input } from "@/components/ui/input";
+import { formatNaira } from "@/lib/fanecto/format";
+
+const base = "/api/v1/payouts";
+type Account = { bank: string; last4: string; name: string; version: string };
+type Person = { uid: string; profile: string; role: string; mismatch: boolean; account: Account | null };
+type Item = { payment: string; amount: number; kind: string; people: Person[] };
+type RecordRow = { reference: string; payment: string; amount: number; status: string; kind: string; last4: string; created: string };
+type Data = { account?: Account | null; items?: Item[]; history: RecordRow[] };
+type Bank = { name: string; code: string };
+type Match = { name: string; bank: string; proof: string };
+const errorText = (e: unknown) => e instanceof Error ? e.message : "Please try again.";
+
+export function useSandboxAccount() {
+  const user = useCurrentFanectoUser();
+  const [saved, setSaved] = useState<string>();
+  useEffect(() => {
+    let active = true;
+    if (user?.role === "inspector") {
+      void api.get<Data>(base + "/me").then(data => {
+        if (active && data.account) setSaved(user.id);
+      }).catch(() => {});
+    }
+    return () => { active = false; };
+  }, [user?.id, user?.role]);
+  return !!user && saved === user.id;
+}
+
+export function PayoutSettings() {
+  const user = useCurrentFanectoUser();
+  if (!user || !["landlord", "inspector", "agent", "admin"].includes(user.role)) return null;
+  return <Panel key={user.id} admin={user.role === "admin"} />;
+}
+
+function Panel({ admin }: { admin: boolean }) {
+  const [data, setData] = useState<Data>();
+  const [refresh, reload] = useState(0);
+  const [error, setError] = useState("");
+  const [busy, setBusy] = useState(false);
+  const [editing, edit] = useState(false);
+  useEffect(() => {
+    let active = true;
+    void api.get<Data>(base + (admin ? "/review" : "/me")).then(result => {
+      if (active) setData(result);
+    }).catch(e => { if (active) setError(errorText(e)); });
+    return () => { active = false; };
+  }, [admin, refresh]);
+  async function action(path: string, body?: unknown) {
+    setBusy(true); setError("");
+    try { await api.post(base + path, body); }
+    catch (e) { setError(errorText(e)); }
+    finally { setBusy(false); reload(x => x + 1); }
+  }
+  return <section className="space-y-4 rounded-2xl border bg-card p-4 text-card-foreground sm:p-6">
+    <div className="flex items-center gap-3"><Landmark className="size-5 text-primary" />
+      <h2 className="font-semibold">{admin ? "Payout approvals" : "Payout account"}</h2>
+      <Button type="button" variant="ghost" size="sm" className="ml-auto" onClick={() => {setError(""); reload(x => x+1);}}>Refresh</Button>
+    </div>
+    <p className="text-sm text-muted-foreground">Paystack test mode only. No real money moves.</p>
+    {error && <p role="alert" className="text-sm text-destructive">{error}</p>}
+    {!data && !error && <p role="status">Loading payout details…</p>}
+    {data && !admin && (data.account && !editing ?
+      <div className="rounded-xl bg-secondary/60 p-4">
+        <strong>{data.account.name}</strong>
+        <p>{data.account.bank} · ••••••{data.account.last4}</p>
+        <Button type="button" className="mt-3" variant="outline" onClick={() => edit(true)}>Change account</Button>
+      </div> : <Setup existing={!!data.account} cancel={() => edit(false)} saved={account => {
+        setData({...data, account}); edit(false); setError("");
+      }} />)}
+    {admin && data?.items?.map(item => <Review key={item.payment + item.people.map(x=>x.account?.version).join()} item={item} busy={busy} action={action} />)}
+    {admin && data && !data.items?.length && <p>No test payments awaiting approval.</p>}
+    {data && <h3 className="font-medium">Payout history</h3>}
+    {data && !data.history.length && <p className="text-sm text-muted-foreground">Approved payouts will appear here.</p>}
+    {data?.history.map(row => <div className="space-y-1 border-t pt-3 text-sm" key={row.reference}>
+      <strong>{formatNaira(row.amount)} · {row.status}</strong>
+      <p>{row.kind} · ••••{row.last4} · {new Date(row.created).toLocaleDateString()}</p>
+      <p className="break-all text-xs text-muted-foreground">{row.reference}</p>
+      {admin && row.status === "approved" && <Button disabled={busy} onClick={() => void action("/send/"+row.reference)}>Send test transfer</Button>}
+      {admin && ["processing","success"].includes(row.status) && <Button disabled={busy} variant="outline" onClick={() => void action("/verify/"+row.reference)}>Verify transfer</Button>}
+    </div>)}
+  </section>;
+}
+
+function Setup({ existing, saved, cancel }: { existing: boolean; saved: (a:Account)=>void; cancel:()=>void }) {
+  const [banks, setBanks] = useState<Bank[]>([]);
+  const [bank, setBank] = useState("");
+  const [number, setNumber] = useState("");
+  const [match, setMatch] = useState<Match>();
+  const [error, setError] = useState("");
+  const [busy, setBusy] = useState(false);
+  const [retry, setRetry] = useState(0);
+  useEffect(() => {
+    let active = true;
+    void api.get<Bank[]>(base+"/banks").then(rows => { if(active) setBanks(rows); })
+      .catch(e => { if(active) setError(errorText(e)); });
+    return () => { active = false; };
+  }, [retry]);
+  useEffect(() => {
+    let active = true;
+    if (!bank || number.length !== 10) return;
+    const timer = setTimeout(() => {
+      void api.post<Match>(base+"/resolve",{bank,number}).then(result => {if(active) setMatch(result);})
+        .catch(e => {if(active) setError(errorText(e));});
+    }, 400);
+    return () => {active=false; clearTimeout(timer);};
+  }, [bank, number, retry]);
+  function reset() { setMatch(undefined); setError(""); }
+  return <form className="space-y-4" onSubmit={async e => {
+    e.preventDefault();
+    if (!match || busy) return;
+    const form = new FormData(e.currentTarget);
+    setBusy(true);
+    try {
+      saved(await api.put<Account>(base+"/account", {bank,number,proof:match.proof,password:form.get("password"),consent:form.has("consent")}));
+    } catch(e) {setError(errorText(e)); setMatch(undefined);}
+    finally {setBusy(false);}
+  }}>
+    <label className="block text-sm">Bank
+      <select required disabled={busy} className="mt-1 block h-11 w-full rounded-xl border bg-background px-3" value={bank}
+        onChange={e=>{reset();setBank(e.target.value);}}>
+        <option value="">Select your bank</option>
+        {banks.map(b=><option key={b.code} value={b.code}>{b.name}</option>)}
+      </select>
+    </label>
+    <label className="block text-sm">Account number
+      <Input className="mt-1" autoComplete="off" inputMode="numeric" disabled={busy} maxLength={10} value={number}
+        onChange={e=>{reset();setNumber(e.target.value.replace(/\D/g,""));}} placeholder="10 digits" />
+    </label>
+    {error ? <div role="alert" className="text-sm text-destructive">{error} <button type="button" className="underline" onClick={()=>{reset();setRetry(x=>x+1);}}>Retry</button></div>
+      : bank && number.length===10 && !match && <p role="status">Checking account name…</p>}
+    {match && <>
+      <div role="status" className="rounded-xl bg-secondary p-4"><p className="text-xs">Name returned by Paystack</p><strong>{match.name}</strong><p>{match.bank} · {number}</p></div>
+      <label className="flex items-start gap-2 text-sm"><input name="consent" type="checkbox" required />I confirm this destination and consent to saving it for test payouts.</label>
+      <Input aria-label="Current Fanecto password" name="password" type="password" autoComplete="current-password" required placeholder="Current Fanecto password" />
+      <Button disabled={busy} type="submit">{busy ? "Saving…" : "Confirm payout account"}</Button>
+    </>}
+    {existing && <Button type="button" disabled={busy} variant="ghost" onClick={cancel}>Cancel</Button>}
+  </form>;
+}
+
+function Review({item,busy,action}:{item:Item;busy:boolean;action:(path:string,body:unknown)=>Promise<void>}) {
+  const [fee,setFee]=useState("");
+  const shared=item.people.length===2;
+  return <form className="space-y-3 rounded-xl border p-3 text-sm" onSubmit={e=>{
+    e.preventDefault();
+    void action("/review/"+item.payment,{versions:item.people.map(p=>p.account?.version),commission:shared?Number(fee):null,reviewed:true});
+  }}>
+    <strong>{item.kind} · {formatNaira(item.amount)}</strong>
+    <p className="break-all">{item.payment}</p>
+    {item.people.map(p=><div key={p.uid}><p>{p.role} · {p.profile}</p>
+      {p.account ? <p>{p.account.name} · {p.account.bank} · ••••{p.account.last4}</p> : <p>No payout account</p>}
+      {p.mismatch && <p className="text-destructive">Names differ. Check authorization before approval.</p>}
+    </div>)}
+    {shared && <label className="block">Agreed agent commission (₦)<Input type="number" min={0} max={item.amount-1} step={1} required value={fee} onChange={e=>setFee(e.target.value)}/>
+      {fee && <span>Landlord receives {formatNaira(item.amount-Number(fee))}</span>}</label>}
+    <label className="block"><input type="checkbox" required /> I checked the job, entitlement, bank names and any commission.</label>
+    <Button type="submit" disabled={busy||item.people.some(p=>!p.account)}>Approve test payout</Button>
+  </form>;
+}
