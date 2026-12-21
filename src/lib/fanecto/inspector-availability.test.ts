@@ -25,6 +25,11 @@ describe("inspector availability", () => {
     assert.equal(cfg.week.fri.mode, "unconfigured");
   });
 
+  it("explicitly empty saved service areas do not restore stale areas", () => {
+    const u = { id: "x", serviceAreas: ["Yaba"], availability: emptyAvailabilityConfig([]) } as User;
+    assert.deepEqual(resolveAvailability(u).serviceAreas, []);
+  });
+
   it("rejects overlapping slots", () => {
     const existing = [{ id: "1", start: "09:00", end: "12:00" }];
     const bad = validateSlot("11:00", "13:00", existing);
@@ -38,3 +43,4 @@ describe("inspector availability", () => {
     assert.equal(canOpenAvailability(cfg).ok, false);
   });
 });
+

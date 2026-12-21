@@ -1,4 +1,5 @@
 import { api } from "../client.ts";
+import type { User, InspectorAvailabilityStatus } from "@/lib/fanecto/types";
 
 type Job = { date: string; test: boolean };
 export interface ProviderProfile {
@@ -17,6 +18,10 @@ export interface ProviderProfile {
   identity_verified: boolean;
   fanecto_verified: boolean;
   completed: number;
+  availability_status?: InspectorAvailabilityStatus | null;
+  service_areas?: string[];
+  inspector_fee_min?: number | null;
+  inspector_fee_max?: number | null;
   include_test_history?: boolean;
   test_completed?: number;
   test_review_count?: number;
@@ -38,3 +43,19 @@ export function submitFeedback(id: string, workId: string, rating: number, comme
   return api.post<{ rating: number }>(path(id) + "/reviews", { work_id: workId, rating, comment });
 }
 
+
+
+export type DirectoryInspector = User & { directoryStatus?: InspectorAvailabilityStatus | null };
+export async function listInspectors(): Promise<DirectoryInspector[]> {
+  const rows = await api.get<ProviderProfile[]>("/api/v1/profiles/inspectors");
+  return rows.map<DirectoryInspector>(p => ({
+    id: p.id, role: "inspector", firstName: p.first_name ?? "", lastName: p.last_name ?? "",
+    displayName: p.display_name, avatar: p.avatar_url ?? "", city: p.city ?? "",
+    area: p.area ?? "", bio: p.bio ?? "", email: "", phone: "", accountStatus: "active",
+    verificationStatus: p.identity_verified ? "verified" : "unverified",
+    fanectoVerified: p.fanecto_verified, joinedAt: p.created_at,
+    completedInspections: p.completed, rating: p.rating ?? undefined, reviewCount: p.review_count,
+    serviceAreas: p.service_areas ?? [], directoryStatus: p.availability_status,
+    feeRangeMin: p.inspector_fee_min ?? undefined, feeRangeMax: p.inspector_fee_max ?? undefined,
+  }));
+}

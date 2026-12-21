@@ -306,3 +306,11 @@ export function submitReport(
 }
 
 
+
+export function startVisit(id: string): Promise<InspectionDto> {
+  return api.post<InspectionDto>(`/api/v1/inspections/${encodeURIComponent(id)}/start`);
+}
+
+export function declineInquiry(id: string): Promise<InspectionDto> {
+  return api.post<InspectionDto>(`/api/v1/inspections/${encodeURIComponent(id)}/decline`);
+}

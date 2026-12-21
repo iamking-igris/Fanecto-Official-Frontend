@@ -186,12 +186,12 @@ export const ENDPOINTS: readonly ApiEndpoint[] = [
   { operation: "inspections.quote.withdraw", method: "POST", domain: "inspections", status: "not_agreed" },
   { operation: "inspections.quote.pay", method: "POST", domain: "inspections", status: "agreed", note: "server verifies with provider (mock until PAYMENT_* configured)" },
   { operation: "inspections.accept", method: "POST", domain: "inspections", status: "agreed", note: "quote respond action=accept" },
-  { operation: "inspections.decline", method: "POST", domain: "inspections", status: "agreed", note: "quote respond action=decline" },
+  { operation: "inspections.decline", method: "POST", domain: "inspections", status: "agreed", note: "POST /inspections/{id}/decline (unquoted request); student quote decline uses quote respond" },
   { operation: "inspections.schedule", method: "POST", domain: "inspections", status: "not_agreed" },
   { operation: "inspections.suggestTime", method: "POST", domain: "inspections", status: "agreed", note: "access decision decision=suggest_time" },
   { operation: "inspections.access.approve", method: "POST", domain: "inspections", status: "agreed" },
   { operation: "inspections.access.decline", method: "POST", domain: "inspections", status: "agreed" },
-  { operation: "inspections.start", method: "POST", domain: "inspections", status: "not_agreed" },
+  { operation: "inspections.start", method: "POST", domain: "inspections", status: "agreed", note: "POST /inspections/{id}/start" },
   { operation: "inspections.report.saveDraft", method: "PUT", domain: "inspections", status: "not_agreed", note: "drafts stay local until a draft endpoint exists" },
   {
     operation: "inspections.report.get",
@@ -211,8 +211,8 @@ export const ENDPOINTS: readonly ApiEndpoint[] = [
   { operation: "inspections.notCompleted", method: "POST", domain: "inspections", status: "not_agreed" },
   { operation: "inspections.rate", method: "POST", domain: "inspections", status: "not_agreed" },
   { operation: "inspections.refund.start", method: "POST", domain: "inspections", status: "not_agreed", note: "server auto-creates refund on access decline only" },
-  { operation: "inspections.availability.get", method: "GET", domain: "inspections", status: "not_agreed" },
-  { operation: "inspections.availability.save", method: "PUT", domain: "inspections", status: "not_agreed" },
+  { operation: "inspections.availability.get", method: "GET", domain: "inspections", status: "agreed", note: "GET /auth/me includes inspector_availability" },
+  { operation: "inspections.availability.save", method: "PUT", domain: "inspections", status: "agreed", note: "PUT /inspections/availability" },
 
   // --- Messaging -----------------------------------------------------------
   { operation: "conversations.list", method: "GET", domain: "messaging", status: "agreed" },
