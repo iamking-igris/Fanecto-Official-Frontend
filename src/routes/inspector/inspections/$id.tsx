@@ -1,3 +1,6 @@
+import { Loading } from "@/components/fanecto/loading";
+import { inspectionProperty, inspectionDisplay } from "@/lib/fanecto/inspection-display";
+import { useInspectionDetail } from "@/lib/fanecto/use-inspection-detail";
 import { InspectionPreview } from "@/components/fanecto/inspection-preview";
 import { createFileRoute, Link } from "@tanstack/react-router";
 import { toast } from "sonner";
@@ -27,7 +30,7 @@ export const Route = createFileRoute("/inspector/inspections/$id")({
     const { id } = Route.useParams();
     return (
       <RoleGate allow={["inspector"]}>
-        <View id={id} />
+        <View key={id} id={id} />
       </RoleGate>
     );
   },
@@ -61,8 +64,9 @@ function emptyReport(): InspectionReport {
 }
 
 function View({ id }: { id: string }) {
-  const inspection = useFanecto((s) => s.inspections.find((i) => i.id === id));
-  const property = useFanecto((s) => s.properties.find((p) => p.id === inspection?.propertyId));
+  const detail = useInspectionDetail(id);
+  const inspection = useFanecto((s) => s.inspections.find((i) => i.id === id && i.inspectorId === s.sessionUserId));
+  const cachedProperty = useFanecto((s) => s.properties.find((p) => p.id === inspection?.propertyId));
   const client = useFanecto((s) => s.users.find((u) => u.id === inspection?.seekerId));
   const conversations = useFanecto((s) => s.conversations);
   const acceptInspection = useFanecto((s) => s.acceptInspection);
@@ -89,10 +93,12 @@ function View({ id }: { id: string }) {
     [conversations, id],
   );
 
-  if (!inspection || !property) {
+  if (detail.loading) return <Loading />;
+  if (detail.error || !inspection) {
     return (
       <div className="space-y-4">
-        <p className="text-sm text-muted-foreground">Inspection not found.</p>
+        <p className="text-sm text-muted-foreground">{detail.error ?? "Inspection unavailable."}</p>
+        <Button variant="outline" onClick={detail.retry}>Try again</Button>
         <Button asChild variant="outline">
           <Link to="/inspector/inspections">Back to jobs</Link>
         </Button>
@@ -100,7 +106,9 @@ function View({ id }: { id: string }) {
     );
   }
 
-  const split = inspection.quotedAmounts;
+  const property = inspectionProperty(inspection, cachedProperty);
+  const { quote, total, split, when, proposed } = inspectionDisplay(inspection, existingQuotes);
+  const conversationId = inspection.conversationId ?? conv?.id;
   const canRespond = ["awaiting_confirmation", "paid"].includes(inspection.status);
   const awaitingAuth = inspection.status === "awaiting_property_authorization";
   const canStart =
@@ -270,17 +278,17 @@ function View({ id }: { id: string }) {
           <div className="grid gap-3 sm:grid-cols-2">
             <div>
               <p className="text-xs text-muted-foreground">Client</p>
-              <p className="font-medium">{client?.displayName ?? "Client"}</p>
-              <p className="text-sm text-muted-foreground capitalize">{client?.role}</p>
+              <p className="font-medium">{inspection.seekerName ?? client?.displayName ?? "Student"}</p>
+              <p className="text-sm text-muted-foreground capitalize">{client?.role ?? "Student"}</p>
             </div>
             <div>
-              <p className="text-xs text-muted-foreground">Appointment</p>
+              <p className="text-xs text-muted-foreground">{proposed ? "Proposed appointment" : "Appointment"}</p>
               <p className="font-medium">
-                {inspection.scheduledAt ? formatDateTime(inspection.scheduledAt) : "To confirm"}
+                {when ? formatDateTime(when) : "To confirm"}
               </p>
             </div>
           </div>
-          <Button asChild variant="outline" size="sm">
+          {property.listingAvailable ? <Button asChild variant="outline" size="sm">
             <Link
               to="/properties/$id"
               params={{ id: property.id }}
@@ -288,7 +296,7 @@ function View({ id }: { id: string }) {
             >
               View property
             </Link>
-          </Button>
+          </Button> : null}
         </Card>
 
         <Card className="space-y-3 p-4">
@@ -297,8 +305,8 @@ function View({ id }: { id: string }) {
           </p>
           <div className="space-y-2 text-sm">
             <div className="flex justify-between">
-              <span>Student total</span>
-              <span className="tabular-nums font-medium">{formatNaira(inspection.fee)}</span>
+              <span>{!inspection.paidAt && quote ? "Quoted student total" : "Student total"}</span>
+              <span className="tabular-nums font-medium">{total != null ? formatNaira(total) : "Not quoted"}</span>
             </div>
             <div className="flex justify-between text-muted-foreground">
               <span>Fanecto fee</span>
@@ -318,14 +326,14 @@ function View({ id }: { id: string }) {
         </Card>
       </div>
 
-      {inspection.status === "requested" && !inspection.chatUnlocked ? (
+      {["requested", "payment_pending"].includes(inspection.status) && !inspection.chatUnlocked ? (
         <Card className="space-y-3 p-4">
-          <p className="font-medium">Send a quote</p>
+          <p className="font-medium">{quote ? "Quote sent" : "Send a quote"}</p>
           <p className="text-sm text-muted-foreground">
             Set your inspection fee, transport cost, and appointment time. The student sees the full total and pays before chat opens.
           </p>
-          {existingQuotes.some((q) => q.status === "awaiting_student") ? (
-            <p className="text-sm text-muted-foreground">A quote is already waiting for the student.</p>
+          {quote ? (
+            <p className="text-sm text-muted-foreground">{quote.status === "awaiting_student" ? "Waiting for the student to accept your quote." : "Waiting for payment confirmation."}</p>
           ) : (
             <Button size="sm" onClick={() => setQuoteOpen(true)}>
               Send quote
@@ -359,7 +367,7 @@ function View({ id }: { id: string }) {
         </Card>
       ) : null}
 
-      {canSubmitReport || isDone || canStart ? (
+      {canSubmitReport || isDone || canStart || (conversationId && inspection.chatUnlocked) ? (
         <Card className="flex flex-wrap gap-2 p-4">
           {canStart ? (
             <Button
@@ -385,13 +393,13 @@ function View({ id }: { id: string }) {
             </Button>
           ) : null}
           {isDone && inspection.report ? (
-            <Button variant="outline" onClick={() => setShowReport(true)}>
+            <Button variant="outline" onClick={() => { setReport(inspection.report!); setShowReport(true); setSection(0); }}> 
               View report
             </Button>
           ) : null}
-          {conv && inspection.chatUnlocked ? (
+          {conversationId && inspection.chatUnlocked ? (
             <Button asChild variant="outline">
-              <Link to="/inspector/messages" search={{ c: conv.id }}>
+              <Link to="/inspector/messages" search={{ c: conversationId }}>
                 Message client
               </Link>
             </Button>
@@ -399,8 +407,9 @@ function View({ id }: { id: string }) {
         </Card>
       ) : null}
 
+      {detail.reportError ? <Card className="p-4 space-y-2"><p role="alert">{detail.reportError}</p><Button variant="outline" onClick={detail.retry}>Retry report</Button></Card> : null}
       {!inspection.chatUnlocked && inspection.status !== "declined" ? (
-        <LockedChatBanner role="inspector" hasQuote={inspection.status !== "requested"} />
+        <LockedChatBanner role="inspector" hasQuote={!!quote} />
       ) : null}
       <FundsStatusBanner inspection={inspection} role="inspector" />
 
@@ -928,3 +937,4 @@ function View({ id }: { id: string }) {
     </div>
   );
 }
+

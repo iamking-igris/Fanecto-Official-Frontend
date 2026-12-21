@@ -62,6 +62,16 @@ export interface InspectionDto {
   refund_status?: string | null;
   conversation_id?: string | null;
   latest_quote?: QuoteDto | null;
+  property_summary?: {
+    id: string;
+    title: string;
+    area: string;
+    city: string;
+    cover_url?: string | null;
+    listing_available: boolean;
+  } | null;
+  seeker_name?: string | null;
+  inspector_name?: string | null;
 }
 
 export interface ReportResponseDto {
@@ -153,6 +163,18 @@ export function toInspection(dto: InspectionDto): Inspection {
     seekerId: dto.seeker_id,
     inspectorId: dto.inspector_id,
     fee: dto.fee_total,
+    propertySummary: dto.property_summary ? {
+      id: dto.property_summary.id,
+      title: dto.property_summary.title,
+      area: dto.property_summary.area,
+      city: dto.property_summary.city,
+      images: dto.property_summary.cover_url ? [dto.property_summary.cover_url] : [],
+      listingAvailable: dto.property_summary.listing_available,
+    } : undefined,
+    seekerName: dto.seeker_name ?? undefined,
+    inspectorName: dto.inspector_name ?? undefined,
+    conversationId: dto.conversation_id ?? undefined,
+    latestQuoteId: dto.latest_quote?.id,
     quotedAmounts: dto.latest_quote && dto.latest_quote.total_payable === dto.fee_total
       ? { fanecto: dto.latest_quote.fanecto_share, inspector: dto.latest_quote.inspector_share }
       : undefined,
@@ -282,4 +304,5 @@ export function submitReport(
     { body },
   );
 }
+
 
