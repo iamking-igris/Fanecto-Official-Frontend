@@ -1,5 +1,7 @@
 import { createFileRoute, useNavigate } from "@tanstack/react-router";
-import { useState } from "react";
+import { useEffect, useState } from "react";
+import { getPresenceSettings, savePresenceSettings } from "@/api/services/presence";
+import { Switch } from "@/components/ui/switch";
 import { toast } from "sonner";
 import { changePassword } from "@/api/services/auth";
 import { isApiError, parseFieldErrors } from "@/api/errors";
@@ -24,6 +26,31 @@ function SecuritySettings() {
   const [nextPassword, setNextPassword] = useState("");
   const [confirmPassword, setConfirmPassword] = useState("");
   const [saving, setSaving] = useState(false);
+
+  const [presenceVisible, setPresenceVisible] = useState<boolean | null>(null);
+  const [presenceBusy, setPresenceBusy] = useState(false);
+  const [presenceError, setPresenceError] = useState(false);
+  const [presenceRetry, setPresenceRetry] = useState(0);
+  const sessionId = useFanecto(s => s.sessionUserId);
+  useEffect(() => {
+    let cancelled = false;
+    setPresenceVisible(null);
+    setPresenceError(false);
+    if (!sessionId) return;
+    getPresenceSettings().then(value => { if (!cancelled) setPresenceVisible(value.visible); })
+      .catch(() => { if (!cancelled) setPresenceError(true); });
+    return () => { cancelled = true; };
+  }, [sessionId, presenceRetry]);
+
+  async function updatePresence(visible: boolean) {
+    setPresenceBusy(true);
+    try {
+      const value = await savePresenceSettings(visible);
+      setPresenceVisible(value.visible);
+      toast.success(value.visible ? "Chat presence visible" : "Chat presence hidden");
+    } catch { toast.error("Could not save chat privacy. Try again."); }
+    finally { setPresenceBusy(false); }
+  }
 
   async function onChangePassword(e: React.FormEvent) {
     e.preventDefault();
@@ -104,6 +131,17 @@ function SecuritySettings() {
           <Button disabled={saving}>{saving ? "Updating…" : "Update password"}</Button>
         </form>
       </SettingsSection>
+      <SettingsSection title="Chat privacy" description="Choose whether people in your chats can see your activity.">
+        <div className="flex items-center justify-between gap-4 p-4">
+          <div>
+            <Label htmlFor="presence-visible">Show online status and last seen</Label>
+            <p className="mt-1 text-xs text-muted-foreground">Turning this off also hides your typing and recording indicators, and other users’ presence from you.</p>
+          </div>
+          {presenceError ? <Button size="sm" variant="outline" onClick={() => setPresenceRetry(n => n + 1)}>Retry</Button> :
+            <Switch id="presence-visible" disabled={presenceVisible === null || presenceBusy}
+              checked={presenceVisible === true} onCheckedChange={value => void updatePresence(value)} />}
+        </div>
+      </SettingsSection>
       <SettingsSection
         title="Current session"
         description="Log out when you finish using a shared device."
@@ -134,3 +172,4 @@ function SecuritySettings() {
     </div>
   );
 }
+

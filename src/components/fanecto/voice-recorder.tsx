@@ -9,12 +9,17 @@ type RecorderProps = {
   onReady: (draft: VoiceDraft) => void;
   onCancel: () => void;
   onError: (message: string) => void;
+  onRecordingChange?: (recording: boolean) => void;
 };
 
 // Only mounted for an active recording. Each attempt owns its stream, timer
 // and chunks, even if a permission dialog outlives the original conversation.
-export function VoiceRecorder({ onReady, onCancel, onError }: RecorderProps) {
+export function VoiceRecorder({ onReady, onCancel, onError, onRecordingChange }: RecorderProps) {
   const [phase, setPhase] = useState<"starting" | "recording" | "paused" | "finishing">("starting");
+  useEffect(() => {
+    onRecordingChange?.(phase === "recording");
+    return () => onRecordingChange?.(false);
+  }, [phase, onRecordingChange]);
   const [seconds, setSeconds] = useState(0);
   const [levels, setLevels] = useState<number[]>([]);
   const controls = useRef<{ stop: () => void; toggle: () => void } | null>(null);
@@ -198,3 +203,4 @@ export function VoiceRecorder({ onReady, onCancel, onError }: RecorderProps) {
     </div>
   );
 }
+

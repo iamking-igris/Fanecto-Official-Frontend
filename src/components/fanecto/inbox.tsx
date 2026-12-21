@@ -31,6 +31,8 @@ import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { AttachmentBubble, VoiceBubble } from "./chat-media";
 import { VoiceRecorder, type VoiceDraft } from "./voice-recorder";
 import { PersonAvatar } from "./person-avatar";
+import { usePresence } from "@/lib/fanecto/presence";
+import type { ChatActivity, PeerPresence } from "@/api/services/presence";
 import { EmptyState } from "@/components/fanecto/empty-state";
 import { InspectionQuoteCard } from "@/components/fanecto/inspection-quote-card";
 import { LockedChatBanner } from "@/components/fanecto/inspection-status-banners";
@@ -97,8 +99,24 @@ function isAllowedFile(file: File) {
   return { ok: true as const };
 }
 
+function OnlineDot() {
+  return <span role="img" aria-label="Online" title="Online" className="absolute bottom-0 right-0 size-3 rounded-full bg-emerald-600 ring-2 ring-card" />;
+}
+
+function PresenceLabel({ peer, activity }: { peer?: PeerPresence; activity?: ChatActivity }) {
+  if (activity) return <span className="flex items-center gap-1 text-primary" role="status">
+    {activity === "recording" ? <><Mic className="size-3 motion-safe:animate-pulse" /> Recording voice note…</> :
+      <>Typing<span aria-hidden="true" className="flex gap-0.5">{[0, 1, 2].map(i => <span key={i} className="size-1 rounded-full bg-current motion-safe:animate-bounce" style={{ animationDelay: `${i * 120}ms` }} />)}</span></>}
+  </span>;
+  if (peer?.online) return <span className="text-emerald-700 dark:text-emerald-400">Online</span>;
+  if (peer?.last_seen) return <span>Last seen {relativeTime(peer.last_seen)}</span>;
+  return null;
+}
+
 export function Inbox({ initialId }: { initialId?: string }) {
   const user = useCurrentFanectoUser();
+  const presence = usePresence();
+  const { activity: publishActivity } = presence;
   const navigate = useNavigate();
   const pathname = useRouterState({ select: (s) => s.location.pathname });
 
@@ -366,6 +384,10 @@ export function Inbox({ initialId }: { initialId?: string }) {
   // History navigation and the mobile back button can hide a thread without
   // unmounting Inbox. Never carry a microphone session or voice draft across.
   const visibleThread = canCompose && (desktop || mobileChat) ? active : undefined;
+  useEffect(() => () => publishActivity(), [visibleThread, publishActivity]);
+  const onRecordingChange = useCallback((isRecording: boolean) => {
+    publishActivity(isRecording ? visibleThread : undefined, isRecording ? "recording" : undefined);
+  }, [visibleThread, publishActivity]);
   useEffect(() => {
     setRecording(false);
     setVoicePreview(null);
@@ -418,6 +440,9 @@ export function Inbox({ initialId }: { initialId?: string }) {
 
   const peerName = other?.displayName || conv?.participantNames?.[conv.participantIds.find(id => id !== user.id) ?? ""] || "Chat participant";
   const chatDeepLink = (cid: string) => `${messagesBase}?c=${cid}`;
+  const activePeerId = conv?.participantIds.find(id => id !== user.id) ?? "";
+  const activePresence = conv?.restricted ? undefined : presence.peers[activePeerId];
+  const activeActivity = conv?.restricted ? undefined : presence.activities[conv?.id ?? ""]?.[activePeerId];
   const participantName = (id: string) => id === user.id ? "You" : conv?.participantNames?.[id] ?? users.find(u => u.id === id)?.displayName ?? "Chat participant";
   const jumpTo = async (id: string) => {
     const target = document.getElementById(`chat-message-${id}`);
@@ -470,6 +495,7 @@ export function Inbox({ initialId }: { initialId?: string }) {
     const hasVoice = Boolean(voicePreview);
     if (!hasText && !hasFiles && !hasVoice) return;
 
+    publishActivity();
     nearBottomRef.current = true;
     setNearBottom(true);
     setSending(true);
@@ -637,6 +663,8 @@ export function Inbox({ initialId }: { initialId?: string }) {
                   .sort((a, b) => b.createdAt.localeCompare(a.createdAt))[0];
                 const isActive = (desktop || mobileChat) && c.id === active;
                 const unread = isConversationUnread(c, user.id, messages);
+                const peerPresence = c.restricted ? undefined : presence.peers[peerId];
+                const peerActivity = c.restricted ? undefined : presence.activities[c.id]?.[peerId];
                 return (
                   <li key={c.id}>
                     <button
@@ -651,6 +679,7 @@ export function Inbox({ initialId }: { initialId?: string }) {
                     >
                       <div className="relative shrink-0">
                         <PersonAvatar name={peerName} src={o?.avatar} />
+                        {peerPresence?.online && <OnlineDot />}
                         {unread ? (
                           <span className="absolute -right-0.5 -top-0.5 size-2 rounded-full bg-primary ring-2 ring-card" />
                         ) : null}
@@ -678,7 +707,7 @@ export function Inbox({ initialId }: { initialId?: string }) {
                             unread ? "text-foreground" : "text-muted-foreground",
                           )}
                         >
-                          {last
+                          {peerActivity ? <PresenceLabel activity={peerActivity} /> : last
                             ? `${last.senderId === user.id ? "You: " : ""}${last.body || (last.attachments?.[0]?.kind === "audio" ? "Voice note" : last.attachments?.[0]?.kind === "image" ? "Photo" : "Attachment")}`
                             : c.title}
                         </p>
@@ -722,13 +751,19 @@ export function Inbox({ initialId }: { initialId?: string }) {
                 search={{ from: chatDeepLink(conv.id) }}
                 className="flex min-w-0 flex-1 items-center gap-2.5 rounded-lg py-0.5 hover:bg-secondary/50"
               >
-                <PersonAvatar name={peerName} src={other?.avatar} />
+                <div className="relative shrink-0">
+                  <PersonAvatar name={peerName} src={other?.avatar} />
+                  {activePresence?.online && <OnlineDot />}
+                </div>
                 <div className="min-w-0">
                   <p className="truncate text-sm font-semibold">{peerName}</p>
                   <p className="truncate text-[11px] text-muted-foreground">
                     {contextLabel(conv.context)}
                     {other?.role ? ` · ${other.role}` : ""}
                   </p>
+                  {(activeActivity || activePresence?.online || activePresence?.last_seen) && (
+                    <div className="truncate text-[11px] text-muted-foreground"><PresenceLabel peer={activePresence} activity={activeActivity} /></div>
+                  )}
                 </div>
               </Link>
               <button
@@ -987,6 +1022,7 @@ export function Inbox({ initialId }: { initialId?: string }) {
 
               {recording && visibleThread ? (
                 <VoiceRecorder key={visibleThread}
+                  onRecordingChange={onRecordingChange}
                   onReady={voice => { setRecording(false); setVoicePreview(voice); }}
                   onCancel={cancelVoice}
                   onError={message => { setRecording(false); setVoiceError(message); }} />
@@ -1028,7 +1064,11 @@ export function Inbox({ initialId }: { initialId?: string }) {
                   <textarea
                     ref={composerRef}
                     value={draft}
-                    onChange={(e) => setDraft(e.target.value)}
+                    onChange={(e) => {
+                      setDraft(e.target.value);
+                      publishActivity(e.target.value.trim() ? visibleThread : undefined, e.target.value.trim() ? "typing" : undefined);
+                    }}
+                    onBlur={() => publishActivity()}
                     onKeyDown={(e) => {
                       if (e.key === "Enter" && !e.shiftKey && !e.nativeEvent.isComposing) {
                         e.preventDefault();
@@ -1593,3 +1633,4 @@ function DetailsBody({
     </div>
   );
 }
+

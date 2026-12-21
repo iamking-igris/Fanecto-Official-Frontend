@@ -1,6 +1,7 @@
 import { createRootRoute, HeadContent, Outlet, Scripts, useRouter } from "@tanstack/react-router";
 import { useEffect, useState } from "react";
 import { toast } from "sonner";
+import { PresenceProvider } from "@/lib/fanecto/presence";
 import { PaymentMonitor } from "@/components/fanecto/payment-monitor";
 import { AuthProvider } from "@/lib/auth/provider";
 import { BackendStatusNotice } from "@/components/backend-status-notice";
@@ -54,10 +55,12 @@ function Root() {
         <SessionBootstrap setReady={setReady} />
         <AuthProvider ready={ready}>
           <PaymentMonitor ready={ready} />
+          <PresenceProvider ready={ready}>
           <TooltipProvider delayDuration={200}>
             <Outlet />
             <Toaster richColors position="top-center" />
           </TooltipProvider>
+          </PresenceProvider>
         </AuthProvider>
         <Scripts />
       </body>
@@ -133,4 +136,5 @@ function SessionBootstrap({ setReady }: { setReady: (value: boolean) => void }) 
 
   return null;
 }
+
 
