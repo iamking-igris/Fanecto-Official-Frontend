@@ -1,11 +1,12 @@
+import { useSandboxAccount } from "@/components/fanecto/payout-settings";
 import { createFileRoute, Link } from "@tanstack/react-router";
 import { useMemo, useState } from "react";
-import { toast } from "sonner";
+
 import { EmptyState } from "@/components/fanecto/empty-state";
 import { PageHeader } from "@/components/fanecto/page-header";
 import { StatCard } from "@/components/fanecto/kit";
 import { RoleGate } from "@/components/layout/role-gate";
-import { Button } from "@/components/ui/button";
+
 import { formatDate, formatNaira } from "@/lib/fanecto/format";
 import {
   selectInspectorEarnings,
@@ -32,10 +33,7 @@ function View() {
   const quotes = useFanecto((s) => s.inspectionQuotes);
   const payouts = useFanecto((s) => s.payouts);
   const properties = useFanecto((s) => s.properties);
-  const requestPayout = useFanecto((s) => s.requestPayout);
-  const hasAccount = useFanecto((s) =>
-    Boolean(user && s.payoutAccounts.some((a) => a.userId === user.id)),
-  );
+  const hasAccount = useSandboxAccount();
 
   const rows = useMemo(() => {
     if (!user) return [] as EarningRecord[];
@@ -134,31 +132,7 @@ function View() {
                   <p>{r.feeBasisNote}</p>
                 </div>
               </details>
-              {r.bucket === "eligible" ? (
-                <Button
-                  size="sm"
-                  onClick={async () => {
-                    const res = await requestPayout(r.inspectionId);
-                    if (!res.ok) toast.error(res.error ?? "Could not request payout.");
-                    else toast.success("Payout requested.");
-                  }}
-                >
-                  Request payout
-                </Button>
-              ) : null}
-              {r.bucket === "failed" ? (
-                <Button
-                  size="sm"
-                  variant="outline"
-                  onClick={async () => {
-                    const res = await requestPayout(r.inspectionId);
-                    if (!res.ok) toast.error(res.error ?? "Could not retry payout.");
-                    else toast.message("Retry submitted.");
-                  }}
-                >
-                  Retry payout
-                </Button>
-              ) : null}
+              <Link className="text-sm underline" to={"/inspector/payouts" as never}>View test payout history</Link>
             </li>
           ))}
         </ul>

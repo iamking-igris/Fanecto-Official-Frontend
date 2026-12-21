@@ -1,3 +1,4 @@
+import { PayoutSettings } from "@/components/fanecto/payout-settings";
 import { ReplayTour } from "@/components/layout/dashboard-tour";
 import { createFileRoute } from "@tanstack/react-router";
 import { PageHeader } from "@/components/fanecto/page-header";
@@ -44,6 +45,12 @@ function SettingsHome() {
           hint="Manage your session"
         />
       </nav>
+      {["landlord","agent","inspector"].includes(user.role) && (
+        <details className="rounded-2xl border bg-card p-4">
+          <summary className="cursor-pointer font-medium">Bank account &amp; payouts</summary>
+          <div className="mt-4"><PayoutSettings /></div>
+        </details>
+      )}
       <h2 className="text-sm font-semibold">Resources and tools</h2>
       <nav className="overflow-hidden rounded-2xl border border-border bg-card">
         {user.role === "inspector" ? (
@@ -60,11 +67,7 @@ function SettingsHome() {
               title="Availability"
               hint="Working hours and service areas"
             />
-            <SettingsLink
-              to="/inspector/payouts"
-              title="Payout account"
-              hint="Bank details for eligible earnings"
-            />
+
           </>
         ) : null}
         {isStudent ? (

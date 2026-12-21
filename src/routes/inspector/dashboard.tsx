@@ -1,3 +1,4 @@
+import { useSandboxAccount } from "@/components/fanecto/payout-settings";
 import { createFileRoute, Link } from "@tanstack/react-router";
 import { useMemo } from "react";
 import {
@@ -45,7 +46,7 @@ function View() {
     s.inspections.filter((i) => i.inspectorId === user?.id),
   );
   const quotes = useFanecto((s) => s.inspectionQuotes);
-  const payoutAccounts = useFanecto((s) => s.payoutAccounts);
+  const hasPayout = useSandboxAccount();
   const dismissGuide = useFanecto((s) => s.dismissOnboardingGuide);
   const newInquiries = inspections.filter((i) => {
     if (i.status !== "requested") return false;
@@ -104,12 +105,12 @@ function View() {
   });
 
   const onboarding = user
-    ? getInspectorOnboarding(user, payoutAccounts, true)
+    ? getInspectorOnboarding(user, hasPayout ? [{userId:user.id,status:"verified"}] : [], true)
     : null;
   const avail = user ? resolveAvailability(user) : null;
   const openAvail = user ? availabilityOpen(user) : false;
   const idStatus = user ? identityStatus(user) : "not_started";
-  const hasPayout = payoutAccounts.some((a) => a.userId === user?.id);
+
 
   const nextAction = useMemo(() => {
     if (!user || !onboarding) return null;
