@@ -18,13 +18,16 @@ import {
 import { ROOMMATE_CONNECTION_FEE } from "@/lib/fanecto/constants";
 import { formatDate, formatNaira } from "@/lib/fanecto/format";
 import {
-  hasActiveRoommateReservation,
   isRoommateListingAvailableForConnection,
+  canAccessRoommateChat,
 } from "@/lib/fanecto/roommate-logic";
 import { useCurrentFanectoUser, useFanecto } from "@/lib/fanecto/store";
 import { cn } from "@/lib/utils";
 
 export const Route = createFileRoute("/roommates/")({
+  validateSearch: (search: Record<string, unknown>): { tab?: "mine" | "requests" | "sent" } => ({
+    tab: search.tab === "mine" || search.tab === "requests" || search.tab === "sent" ? search.tab : undefined,
+  }),
   component: () => (
     <RoleGate allow={["student", "seeker"]}>
       <View />
@@ -47,6 +50,8 @@ function View() {
   const user = useCurrentFanectoUser();
   const loader=useFanecto(s=>s.loaders.roommates);
   const loadRoommates = useFanecto((s) => s.loadRoommates);
+  const loadConnections = useFanecto(s => s.loadConnections);
+  const payConnection = useFanecto(s => s.payRoommateConnection);
   const listings = useFanecto((s) => s.roommateListings);
   const connections = useFanecto((s) => s.roommateConnections);
   const users = useFanecto((s) => s.users);
@@ -55,7 +60,9 @@ function View() {
   const setStatus = useFanecto((s) => s.setRoommateListingStatus);
   const [busyId, setBusyId] = useState<string | null>(null);
 
-  const [tab, setTab] = useState<"browse" | "mine" | "requests">("browse");
+  const search = Route.useSearch();
+  const [tab, setTab] = useState<"browse" | "mine" | "requests" | "sent">(search.tab ?? "browse");
+  useEffect(() => setTab(search.tab ?? "browse"), [search.tab]);
   const [q, setQ] = useState("");
   const [gender, setGender] = useState<"all" | "male" | "female">("all");
   const [housing, setHousing] = useState("");
@@ -73,8 +80,12 @@ function View() {
   }, [listings, q, gender, housing]);
 
   useEffect(() => {
-    void loadRoommates();
-  }, [loadRoommates]);
+    const refresh = () => { void loadRoommates({ force: true }); void loadConnections({ force: true }); };
+    refresh();
+    const interval = window.setInterval(refresh, 30_000);
+    window.addEventListener("focus", refresh);
+    return () => { window.clearInterval(interval); window.removeEventListener("focus", refresh); };
+  }, [loadRoommates, loadConnections]);
 
   async function changeStatus(id: string, status: "active" | "paused" | "closed", success: string) {
     setBusyId(id);
@@ -85,7 +96,12 @@ function View() {
   }
 
   const mine = listings.filter((l) => l.creatorId === user?.id);
-  const incoming = connections.filter((c) => c.creatorId === user?.id && c.status === "pending");
+  const incoming = connections.filter((c) => c.creatorId === user?.id);
+  const pendingCount = incoming.filter(c => c.status === "pending").length;
+  const outgoing = connections.filter(c => c.seekerId === user?.id);
+  const payableCount = outgoing.filter(c => c.status === "approved" || c.status === "checkout_pending").length;
+  const labels = { pending: "Awaiting approval", approved: "Approved · awaiting payment", checkout_pending: "Checkout pending", payment_pending: "Previous checkout pending", payment_review: "Payment under review", accepted: "Connected", declined: "Declined", expired: "Expired" };
+
 
   const filterControls = (
     <div className="space-y-4">
@@ -136,7 +152,8 @@ function View() {
           [
             ["browse", "Browse"],
             ["mine", "My posts"],
-            ["requests", `Requests${incoming.length ? ` (${incoming.length})` : ""}`],
+            ["requests", `Requests${pendingCount ? ` (${pendingCount})` : ""}`],
+            ["sent", `Sent${payableCount ? ` (${payableCount})` : ""}`],
           ] as const
         ).map(([id, label]) => (
           <button
@@ -196,7 +213,6 @@ function View() {
               {active.map((l) => {
                 const cover = l.images?.[0];
                 const available = isRoommateListingAvailableForConnection(l, connections);
-                const pending = hasActiveRoommateReservation(l.id, connections);
                 return (
                   <li key={l.id}>
                     <Link
@@ -224,7 +240,7 @@ function View() {
                         </p>
                         <p className="text-xs text-muted-foreground">Move-in {formatDate(l.moveIn)}</p>
                         <p className="text-[11px] font-medium uppercase tracking-[0.08em] text-muted-foreground">
-                          {available ? "Available" : pending ? "Request pending" : "Unavailable"}
+                          {available ? "Available" : "Unavailable"}
                         </p>
 
                         {l.amenities?.length ? (
@@ -279,7 +295,7 @@ function View() {
         mine.length === 0 ? (
           <EmptyState
             title="You haven't posted yet"
-            body={`Posting is free. Others pay ${formatNaira(ROOMMATE_CONNECTION_FEE)} to request a connection.`}
+            body={`Posting and requesting are free. Students only pay ${formatNaira(ROOMMATE_CONNECTION_FEE)} once you approve.`}
             action={
               <Button asChild>
                 <Link to="/roommates/new">Create a post</Link>
@@ -305,6 +321,8 @@ function View() {
                         {l.status}
                         {reqCount ? ` · ${reqCount} pending request${reqCount > 1 ? "s" : ""}` : ""}
                       </p>
+                      {l.status === "active" && l.availabilityConfirmedAt && <p className="mt-1 text-xs text-muted-foreground">Confirm by {new Date(new Date(l.availabilityConfirmedAt).getTime() + 8 * 86400000).toLocaleDateString()}</p>}
+                      {l.availabilityRemindedAt && l.status === "active" && <p className="text-xs font-medium text-primary">Please confirm you're still looking.</p>}
                     </div>
                   </div>
                   <div className="flex flex-wrap gap-2 border-t px-3 py-2">
@@ -313,6 +331,7 @@ function View() {
                         View
                       </Link>
                     </Button>
+                    {l.status === "active" && <Button size="sm" disabled={busyId === l.id} onClick={() => void changeStatus(l.id, "active", "Availability confirmed for another week")}>Still available</Button>}
                     {l.status === "active" ? (
                       <Button
                         size="sm"
@@ -323,14 +342,14 @@ function View() {
                         Pause
                       </Button>
                     ) : null}
-                    {l.status === "paused" ? (
+                    {l.status !== "active" ? (
                       <Button
                         size="sm"
                         variant="outline"
                         disabled={busyId === l.id}
                         onClick={() => void changeStatus(l.id, "active", "Listing resumed")}
                       >
-                        Resume
+                        Mark available
                       </Button>
                     ) : null}
                     {l.status !== "closed" ? (
@@ -354,8 +373,8 @@ function View() {
       {tab === "requests" ? (
         incoming.length === 0 ? (
           <EmptyState
-            title="No pending requests"
-            body="When someone pays the connection fee on your post, their request appears here. Chat stays locked until you accept."
+            title="No incoming requests"
+            body="Free availability requests appear here. Approve a request and the student can pay to unlock chat."
           />
         ) : (
           <ul className="space-y-3 max-w-2xl">
@@ -366,28 +385,31 @@ function View() {
                 <Card key={c.id} className="flex flex-col gap-3 p-4 sm:flex-row sm:items-center">
                   <div className="flex min-w-0 flex-1 items-center gap-3">
                     <div className="flex size-12 shrink-0 items-center justify-center rounded-full bg-secondary text-sm font-medium">
-                      {(seeker?.displayName ?? "?").slice(0, 1)}
+                      {(c.seekerName ?? seeker?.displayName ?? "?").slice(0, 1)}
                     </div>
                     <div className="min-w-0">
                       <p className="text-xs font-semibold uppercase tracking-[0.1em] text-primary">
-                        ₦3,000 paid · Decision pending
+                        {labels[c.status]}{c.paid ? " · fee paid" : ""}
                       </p>
-                      <p className="font-medium">{seeker?.displayName ?? "Student"}</p>
+                      <p className="font-medium">{c.seekerName ?? seeker?.displayName ?? "Student"}</p>
                       <p className="truncate text-sm text-muted-foreground">
-                        {listing?.title} · {formatNaira(c.fee)}
+                        {listing?.title ?? c.listingTitle ?? "Roommate listing"}
                       </p>
                       <p className="text-xs text-muted-foreground">
-                        Payment succeeded. You can accept or decline this request.
+                        {c.status === "pending" ? (c.paid ? "Previously paid request." : "No payment taken. Respond within 48 hours.") : c.expiresAt ? `Expires ${new Date(c.expiresAt).toLocaleString()}` : ""}
                       </p>
                     </div>
                   </div>
-                  <div className="flex shrink-0 gap-2">
+                  {c.status === "pending" ? <div className="flex shrink-0 gap-2">
                     <Button
+                      disabled={busyId === c.id}
                       size="sm"
                       onClick={async () => {
+                        setBusyId(c.id);
                         const r = await accept(c.id);
+                        setBusyId(null);
                         if (!r.ok) toast.error(r.error ?? "Could not accept");
-                        else toast.success("Accepted — chat unlocked");
+                        else toast.success(c.paid ? "Accepted — chat unlocked" : "Approved — student can now pay");
                       }}
                     >
                       Accept
@@ -395,21 +417,51 @@ function View() {
                     <Button
                       size="sm"
                       variant="outline"
+                      disabled={busyId === c.id}
                       onClick={async () => {
+                        setBusyId(c.id);
                         const r = await decline(c.id);
+                        setBusyId(null);
                         if (!r.ok) toast.error(r.error ?? "Could not decline");
                         else toast.success("Declined");
                       }}
                     >
                       Decline
                     </Button>
-                  </div>
+                  </div> : canAccessRoommateChat(c) && c.conversationId ? <Button asChild size="sm"><Link to="/messages" search={{ c: c.conversationId }}>Open chat</Link></Button> : null}
                 </Card>
               );
             })}
           </ul>
         )
       ) : null}
+
+      {tab === "sent" && (outgoing.length === 0 ? <EmptyState title="No requests sent" body="Find a roommate and send a free request to confirm availability." /> : (
+        <ul className="max-w-2xl space-y-3">
+          {outgoing.map(c => (
+            <Card key={c.id} className="space-y-3 p-4">
+              <div><p className="font-medium">{listings.find(l => l.id === c.listingId)?.title ?? c.listingTitle ?? "Roommate listing"}</p>
+                <p className="text-sm text-muted-foreground">{labels[c.status]}</p>
+                {c.expiresAt && ["pending", "approved", "checkout_pending"].includes(c.status) && <p className="text-xs text-muted-foreground">Expires {new Date(c.expiresAt).toLocaleString()}</p>}
+              </div>
+              {c.status === "approved" || c.status === "checkout_pending" ? <Button disabled={busyId === c.id} onClick={async () => {
+                setBusyId(c.id);
+                try {
+                  const r = await payConnection(c.id);
+                  if (!r.ok) toast.error(r.error ?? "Could not open checkout");
+                  else if (r.pending) toast.message("Payment pending. We'll verify automatically.");
+                  else toast.success("Payment confirmed — chat unlocked");
+                } finally { setBusyId(null); }
+              }}>{c.status === "checkout_pending" ? "Resume checkout" : `Pay now · ${formatNaira(c.fee || ROOMMATE_CONNECTION_FEE)}`}</Button>
+              : canAccessRoommateChat(c) && c.conversationId ? <Button asChild><Link to="/messages" search={{ c: c.conversationId }}>Open chat</Link></Button>
+              : c.status === "expired" && c.paymentStatus ? <Button asChild variant="outline"><Link to="/payments">Check previous payment</Link></Button>
+              : null}
+              {c.status === "payment_review" && <p className="text-sm text-muted-foreground">Do not pay again. Check your payment history or contact support.</p>}
+              {listings.some(l => l.id === c.listingId && l.status === "active") && <Button asChild variant="outline" size="sm"><Link to="/roommates/$id" params={{id: c.listingId}}>View listing</Link></Button>}
+            </Card>
+          ))}
+        </ul>
+      ))}
     </div>
   );
 }

@@ -31,7 +31,7 @@ const baseListing: RoommateListing = {
 };
 
 describe("roommate flow logic", () => {
-  it("permits chat immediately after payment succeeds and blocks it after decline", () => {
+  it("requires both approval and payment and blocks declined requests", () => {
     const pending: RoommateConnection = {
       id: "rc-1",
       listingId: "rm-1",
@@ -44,13 +44,15 @@ describe("roommate flow logic", () => {
       createdAt: "2026-01-02T00:00:00.000Z",
     };
 
-    assert.equal(canAccessRoommateChat(pending), true);
+    assert.equal(canAccessRoommateChat(pending), false);
+    assert.equal(canAccessRoommateChat({ ...pending, status: "approved", paid: false, chatUnlocked: false }), false);
+    assert.equal(canAccessRoommateChat({ ...pending, status: "accepted" }), true);
 
     const declined: RoommateConnection = { ...pending, status: "declined", chatUnlocked: false };
     assert.equal(canAccessRoommateChat(declined), false);
   });
 
-  it("reserves the listing while a paid request is pending and prevents parallel requests", () => {
+  it("keeps listings open for parallel requests until the owner pauses or closes", () => {
     const pending: RoommateConnection = {
       id: "rc-2",
       listingId: "rm-1",
@@ -63,7 +65,10 @@ describe("roommate flow logic", () => {
       createdAt: "2026-01-02T00:00:00.000Z",
     };
 
-    assert.equal(isRoommateListingAvailableForConnection(baseListing, [pending]), false);
+    assert.equal(isRoommateListingAvailableForConnection(baseListing, [pending]), true);
+    assert.equal(isRoommateListingAvailableForConnection(baseListing, [{ ...pending, status: "accepted" }]), true);
+    assert.equal(isRoommateListingAvailableForConnection({ ...baseListing, status: "paused" }, [pending]), false);
+    assert.equal(isRoommateListingAvailableForConnection({ ...baseListing, status: "closed" }, []), false);
     assert.equal(
       getActiveRoommateConnection("rm-1", "seeker-1", [pending])?.seekerId,
       "seeker-1",

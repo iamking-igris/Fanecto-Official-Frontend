@@ -319,7 +319,7 @@ export function Inbox({ initialId }: { initialId?: string }) {
     conv?.roommateListingId && user
       ? roommateConnections.find(
           (c) =>
-            c.listingId === conv.roommateListingId &&
+            c.conversationId === conv.id &&
             c.paid &&
             (c.seekerId === user.id || c.creatorId === user.id),
         )
@@ -391,7 +391,7 @@ export function Inbox({ initialId }: { initialId?: string }) {
     return (
       <> {user.role==="landlord" && <SafetyButton/>}<EmptyState
         title="No conversations yet"
-        body="Start a rental chat from any property listing, anytime — even before you book an inspection. Roommate chats still open after a connection is accepted."
+        body="Start a rental chat from any property listing, anytime — even before you book an inspection. Roommate chats open after approval and verified payment."
       /></>
     );
   }

@@ -1,5 +1,5 @@
 import { createFileRoute, Link, useNavigate } from "@tanstack/react-router";
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { usePaymentConfig } from "@/components/fanecto/payment-pending";
 import { toast } from "sonner";
 import { SmartShell } from "@/components/layout/smart-shell";
@@ -10,7 +10,6 @@ import { formatDate, formatNaira } from "@/lib/fanecto/format";
 import {
   canAccessRoommateChat,
   getActiveRoommateConnection,
-  hasActiveRoommateReservation,
   isRoommateListingAvailableForConnection,
 } from "@/lib/fanecto/roommate-logic";
 import { useCurrentFanectoUser, useFanecto } from "@/lib/fanecto/store";
@@ -29,21 +28,40 @@ function Detail() {
   );
   const conversations = useFanecto((s) => s.conversations);
   const [active, setActive] = useState(0);
-  const [pay, setPay] = useState(false);
   const [paying, setPaying] = useState(false);
   const config = usePaymentConfig();
   const fee = config?.roommate_connection_fee ?? ROOMMATE_CONNECTION_FEE;
   const ready = !!config && config.mode !== "disabled";
   const test = config?.mode === "mock" || config?.mode === "paystack_test";
   const payConnection = useFanecto(s => s.payRoommateConnection);
-  async function checkout() {
-    if (!ready || paying) return;
+  const requestConnection = useFanecto(s => s.requestRoommateConnection);
+  const loadConnections = useFanecto(s => s.loadConnections);
+  const loadRoommates = useFanecto(s => s.loadRoommates);
+  useEffect(() => {
+    const refresh = () => { void loadConnections({ force: true }); void loadRoommates({ force: true }); };
+    refresh();
+    const interval = window.setInterval(refresh, 30_000);
+    window.addEventListener("focus", refresh);
+    return () => { window.clearInterval(interval); window.removeEventListener("focus", refresh); };
+  }, [loadConnections, loadRoommates, id]);
+  async function request() {
+    if (paying) return;
+    if (!user) { void navigate({ to: "/login" }); return; }
     setPaying(true);
     try {
-      const result = await payConnection(id);
+      const result = await requestConnection(id);
+      if (!result.ok) toast.error(result.error ?? "Could not send request");
+      else toast.success("Request sent. No payment taken.");
+    } finally { setPaying(false); }
+  }
+  async function checkout() {
+    if (!ready || paying || !connection) return;
+    setPaying(true);
+    try {
+      const result = await payConnection(connection.id);
       if (!result.ok) toast.error(result.error ?? "Could not start checkout");
       else if (result.pending) toast.message("Checkout pending. We check automatically; do not pay again if you already paid.");
-      else { toast.success("Connection fee paid"); setPay(false); }
+      else toast.success("Payment confirmed — chat unlocked");
     } finally { setPaying(false); }
   }
 
@@ -53,7 +71,7 @@ function Detail() {
         <div className="mx-auto max-w-lg py-16">
           <h1 className="font-display text-2xl">Post not found</h1>
           <Button asChild className="mt-4" variant="outline">
-            <Link to="/roommates">Back to roommates</Link>
+            <Link to="/roommates" search={{ tab: "sent" }}>My roommate requests</Link>
           </Button>
         </div>
       </SmartShell>
@@ -65,19 +83,14 @@ function Detail() {
   const conv = conversations.find(
     (c) =>
       c.context === "roommate" &&
-      c.roommateListingId === id &&
+      c.id === connection?.conversationId &&
       user &&
       c.participantIds.includes(user.id),
   );
   const chatOpen = canAccessRoommateChat(connection);
   const isListingUnavailable = !isRoommateListingAvailableForConnection(listing, connections);
-  const hasReservation = hasActiveRoommateReservation(id, connections);
-  const canRequest =
-    !isOwner &&
-    !paying &&
-    listing.status === "active" &&
-    isRoommateListingAvailableForConnection(listing, connections) &&
-    !(connection && (connection.status === "pending" || connection.status === "accepted"));
+  const canRequest = !isOwner && !paying && !isListingUnavailable &&
+    (!connection || connection.status === "expired");
 
   return (
     <SmartShell allow={["student", "seeker"]}>
@@ -153,7 +166,7 @@ function Detail() {
               <Info label="Contribution" value={`${formatNaira(listing.budget)}/yr`} />
               <Info
                 label="Spaces"
-                value={`${listing.roommatesWanted} available`}
+                value={`${listing.roommatesWanted} wanted`}
               />
               <Info label="Move-in" value={formatDate(listing.moveIn)} />
             </div>
@@ -226,95 +239,59 @@ function Detail() {
                 <>
                   <p className="font-medium">Your post</p>
                   <p className="text-sm text-muted-foreground">
-                    Free to post. Review requests from Roommates → Requests. Chat opens only after you accept.
+                    Free to post. Accept or decline availability requests. Chat opens after the approved student pays.
                   </p>
                   <Button asChild variant="outline" className="w-full">
-                    <Link to="/roommates">Manage requests</Link>
+                    <Link to="/roommates" search={{ tab: "requests" }}>Manage requests</Link>
                   </Button>
                 </>
               ) : chatOpen ? (
                 <>
-                  <p className="font-medium text-primary">{connection?.status === "accepted" ? "Connection accepted" : "Request pending"}</p>
+                  <p className="font-medium text-primary">Connection accepted</p>
                   <p className="text-sm text-muted-foreground">
-                    {connection?.status === "accepted"
-                      ? "The post owner has accepted your roommate request."
-                      : "Your connection request has been sent. You can now chat while they decide whether to accept or decline."}
+                    Your request was approved and payment confirmed. You can now chat.
                   </p>
                   <Button asChild className="w-full">
-                    <Link to="/messages" search={conv ? { c: conv.id } : undefined}>
+                    <Link to="/messages" search={connection?.conversationId ? { c: connection.conversationId } : conv ? { c: conv.id } : undefined}>
                       Open chat
                     </Link>
                   </Button>
                 </>
               ) : connection?.status === "payment_review" ? (
                 <><p className="font-medium">Payment under review</p><p className="text-sm text-muted-foreground">Do not pay again. Check your payment history.</p><Button asChild variant="outline"><Link to="/payments">View payments</Link></Button></>
+              ) : connection?.status === "approved" || connection?.status === "checkout_pending" ? (
+                <>
+                  <p className="font-medium text-primary">Request approved</p>
+                  <p className="text-sm text-muted-foreground">The owner confirmed availability. Pay within 24 hours of approval to unlock chat.</p>
+                  {connection.expiresAt && <p className="text-xs text-muted-foreground">Pay by {new Date(connection.expiresAt).toLocaleString()}</p>}
+                  <p className="text-3xl font-semibold tabular-nums">{formatNaira(connection.fee || fee)}</p>
+                  {test && <p className="text-xs text-muted-foreground">Test checkout · no real funds move.</p>}
+                  <Button className="w-full" disabled={!ready || paying} onClick={() => void checkout()}>
+                    {paying ? "Opening checkout…" : connection.status === "checkout_pending" ? "Resume checkout" : "Pay now"}
+                  </Button>
+                  {connection.status === "checkout_pending" && <Button asChild variant="outline" className="w-full"><Link to="/payments">Check payment</Link></Button>}
+                  {!ready && <p className="text-xs text-muted-foreground">Online checkout is currently unavailable.</p>}
+                </>
               ) : connection?.status === "payment_pending" ? (
-                <><p className="font-medium">Checkout pending</p><p className="text-sm text-muted-foreground">Payment must be confirmed before your request is sent.</p><Button disabled={!ready || paying} onClick={() => void checkout()}>Resume checkout</Button><Button asChild variant="outline"><Link to="/payments">Check payment</Link></Button></>
+                <><p className="font-medium">Previous checkout pending</p><Button asChild variant="outline"><Link to="/payments">Check payment</Link></Button></>
               ) : connection?.status === "pending" ? (
                 <>
-                  <p className="font-medium">Request pending</p>
-                  <p className="text-sm text-muted-foreground">
-                    Your connection request is being reviewed. A pending request reserves this listing while the owner decides.
-                  </p>
-                  <Button asChild variant="outline" className="w-full">
-                    <Link to="/roommates">
-                      Back to roommates
-                    </Link>
-                  </Button>
+                  <p className="font-medium">Awaiting owner approval</p>
+                  <p className="text-sm text-muted-foreground">{connection.paid ? "Your prior payment is confirmed. The owner needs to respond." : "Your request is free. The owner has 48 hours to respond. You'll be notified."}</p>
+                  {connection.expiresAt && <p className="text-xs text-muted-foreground">Expires {new Date(connection.expiresAt).toLocaleString()}</p>}
                 </>
               ) : connection?.status === "declined" ? (
-                <>
-                  <p className="font-medium">Request declined</p>
-                  <p className="text-sm text-muted-foreground">
-                    The post owner has declined your request. You can continue browsing other roommate listings.
-                  </p>
-                </>
-              ) : listing.status !== "active" || hasReservation || isListingUnavailable ? (
-                <>
-                  <p className="font-medium">Listing unavailable</p>
-                  <p className="text-sm text-muted-foreground">
-                    {hasReservation
-                      ? "Someone is currently reviewing a roommate connection request for this listing."
-                      : "This post is not available for new connection requests right now."}
-                  </p>
-                </>
+                <><p className="font-medium">Request declined</p><p className="text-sm text-muted-foreground">{connection.paid ? "Your earlier payment is under refund review." : "No payment was taken. You can browse other listings."}</p></>
+              ) : isListingUnavailable ? (
+                <><p className="font-medium">Listing unavailable</p><p className="text-sm text-muted-foreground">This post is not accepting new requests.</p></>
               ) : (
                 <>
-                  <p className="text-xs font-semibold uppercase tracking-[0.12em] text-muted-foreground">
-                    Connection fee
-                  </p>
-                  <p className="text-3xl font-semibold tabular-nums">
-                    {formatNaira(fee)}
-                  </p>
-                  <p className="text-sm text-muted-foreground">
-                    The connection fee sends a request to the listing owner. Chat unlocks only after they accept.
-                  </p>
-                  {pay ? (
-                    <div>
-                      {test && <p className="mb-2 text-sm text-muted-foreground">Test checkout · no real funds move.</p>}
-                      <Button className="w-full" disabled={!ready || paying} onClick={() => void checkout()}>
-                        {paying ? "Opening checkout…" : "Pay now · " + formatNaira(fee)}
-                      </Button>
-                      {!ready && <p className="mt-2 text-xs text-muted-foreground">Online checkout is currently unavailable.</p>}
-                      <Button variant="ghost" className="mt-2 w-full" onClick={() => setPay(false)} disabled={paying}>
-                        Cancel
-                      </Button>
-                    </div>
-                  ) : (
-                    <Button
-                      className="w-full"
-                      disabled={!canRequest || paying}
-                      onClick={() => {
-                        if (!user) {
-                          void navigate({ to: "/login" });
-                          return;
-                        }
-                        setPay(true);
-                      }}
-                    >
-                      {paying ? "Processing payment…" : "Connect — " + formatNaira(fee)}
-                    </Button>
-                  )}
+                  {connection?.status === "expired" && <p className="text-sm text-muted-foreground">Your previous request expired. You can send a new one. {connection.paymentStatus && "Check your previous payment before paying again."}</p>}
+                  <p className="font-medium">Confirm availability</p>
+                  <p className="text-sm text-muted-foreground">Send a free request. Only pay {formatNaira(fee)} once the owner approves. Chat opens after verified payment.</p>
+                  <Button className="w-full" disabled={!canRequest} onClick={() => void request()}>
+                    {paying ? "Sending…" : "Request to connect"}
+                  </Button>
                 </>
               )}
             </Card>
