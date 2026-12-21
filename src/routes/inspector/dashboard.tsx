@@ -1,6 +1,6 @@
 import { useSandboxAccount } from "@/components/fanecto/payout-settings";
 import { createFileRoute, Link } from "@tanstack/react-router";
-import { useMemo } from "react";
+import { useEffect, useMemo } from "react";
 import {
   Banknote,
   CalendarClock,
@@ -47,6 +47,11 @@ function View() {
   );
   const quotes = useFanecto((s) => s.inspectionQuotes);
   const hasPayout = useSandboxAccount();
+  useEffect(() => {
+    const s = useFanecto.getState();
+    void s.loadPayments({ force: true });
+    void s.loadInspections({ force: true });
+  }, [user?.id]);
   const dismissGuide = useFanecto((s) => s.dismissOnboardingGuide);
   const newInquiries = inspections.filter((i) => {
     if (i.status !== "requested") return false;
@@ -98,9 +103,9 @@ function View() {
       user.id,
     );
     return {
-      eligible: sumInspectorShare(rows, ["eligible"]),
-      pending: sumInspectorShare(rows, ["pending"]),
-      paid: sumInspectorShare(rows, ["paid"]),
+      eligible: sumInspectorShare(rows.filter(r => !r.test), ["eligible"]),
+      pending: sumInspectorShare(rows.filter(r => !r.test), ["pending"]),
+      paid: sumInspectorShare(rows.filter(r => !r.test), ["paid"]),
     };
   });
 
@@ -432,8 +437,7 @@ function View() {
               <h2 className="font-display text-lg font-medium">Earnings</h2>
             </div>
             <p className="mt-1 text-xs text-muted-foreground">
-              Eligible only after report submission. Payouts are not implemented
-              by the backend yet.
+              Eligible only after report submission. Bank transfers require payout approval.
             </p>
             <dl className="mt-4 space-y-3">
               <div className="flex justify-between text-sm">
@@ -625,3 +629,4 @@ function WorkRow({
     </li>
   );
 }
+

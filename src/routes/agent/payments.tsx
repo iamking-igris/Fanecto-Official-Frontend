@@ -1,3 +1,4 @@
+import { PayoutSettings } from "@/components/fanecto/payout-settings";
 import { createFileRoute } from "@tanstack/react-router";
 import { RentSchedule, useRentFeed } from "@/components/fanecto/rent-record";
 import { PageHeader } from "@/components/fanecto/page-header";
@@ -20,6 +21,8 @@ function View() {
         description="Track requests, agreements and completed rent payments."
       />
       <RentSchedule />
+      <PayoutSettings />
     </div>
   );
 }
+

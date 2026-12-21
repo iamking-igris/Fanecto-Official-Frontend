@@ -1,6 +1,7 @@
 import { createFileRoute, Link, useNavigate } from "@tanstack/react-router";
 import { useState } from "react";
-import { CheckoutPanel } from "@/components/fanecto/checkout-panel";
+import { usePaymentConfig } from "@/components/fanecto/payment-pending";
+import { toast } from "sonner";
 import { SmartShell } from "@/components/layout/smart-shell";
 import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
@@ -30,6 +31,21 @@ function Detail() {
   const [active, setActive] = useState(0);
   const [pay, setPay] = useState(false);
   const [paying, setPaying] = useState(false);
+  const config = usePaymentConfig();
+  const fee = config?.roommate_connection_fee ?? ROOMMATE_CONNECTION_FEE;
+  const ready = !!config && config.mode !== "disabled";
+  const test = config?.mode === "mock" || config?.mode === "paystack_test";
+  const payConnection = useFanecto(s => s.payRoommateConnection);
+  async function checkout() {
+    if (!ready || paying) return;
+    setPaying(true);
+    try {
+      const result = await payConnection(id);
+      if (!result.ok) toast.error(result.error ?? "Could not start checkout");
+      else if (result.pending) toast.message("Checkout pending. Check Payments if you already paid.");
+      else { toast.success(result.mock ? "Test connection paid" : "Connection fee paid"); setPay(false); }
+    } finally { setPaying(false); }
+  }
 
   if (!listing) {
     return (
@@ -230,6 +246,10 @@ function Detail() {
                     </Link>
                   </Button>
                 </>
+              ) : connection?.status === "payment_review" ? (
+                <><p className="font-medium">Payment under review</p><p className="text-sm text-muted-foreground">Do not pay again. Check your payment history.</p><Button asChild variant="outline"><Link to="/payments">View payments</Link></Button></>
+              ) : connection?.status === "payment_pending" ? (
+                <><p className="font-medium">Checkout pending</p><p className="text-sm text-muted-foreground">Payment must be confirmed before your request is sent.</p><Button disabled={!ready || paying} onClick={() => void checkout()}>Resume checkout</Button><Button asChild variant="outline"><Link to="/payments">Check payment</Link></Button></>
               ) : connection?.status === "pending" ? (
                 <>
                   <p className="font-medium">Request pending</p>
@@ -237,8 +257,8 @@ function Detail() {
                     Your connection request is being reviewed. A pending request reserves this listing while the owner decides.
                   </p>
                   <Button asChild variant="outline" className="w-full">
-                    <Link to="/messages" search={conv ? { c: conv.id } : undefined}>
-                      Open chat
+                    <Link to="/roommates">
+                      Back to roommates
                     </Link>
                   </Button>
                 </>
@@ -264,19 +284,18 @@ function Detail() {
                     Connection fee
                   </p>
                   <p className="text-3xl font-semibold tabular-nums">
-                    {formatNaira(ROOMMATE_CONNECTION_FEE)}
+                    {formatNaira(fee)}
                   </p>
                   <p className="text-sm text-muted-foreground">
-                    The ₦3,000 connection fee lets you start a conversation with the person who created this post. They can accept or decline your request. Payment does not guarantee acceptance.
+                    The connection fee sends a request to the listing owner. Chat unlocks only after they accept.
                   </p>
                   {pay ? (
                     <div>
-                      <CheckoutPanel
-                        title="Roommate connection"
-                        lines={[{ label: "Connection fee", value: ROOMMATE_CONNECTION_FEE }]}
-                        total={ROOMMATE_CONNECTION_FEE}
-                        disclaimer="This fee lets you start a conversation immediately. The owner still decides whether to accept your request."
-                      />
+                      {test && <p className="mb-2 text-sm text-muted-foreground">Test checkout · no real funds move.</p>}
+                      <Button className="w-full" disabled={!ready || paying} onClick={() => void checkout()}>
+                        {paying ? "Opening checkout…" : (test ? "Test pay now · " : "Pay now · ") + formatNaira(fee)}
+                      </Button>
+                      {!ready && <p className="mt-2 text-xs text-muted-foreground">Online checkout is currently unavailable.</p>}
                       <Button variant="ghost" className="mt-2 w-full" onClick={() => setPay(false)} disabled={paying}>
                         Cancel
                       </Button>
@@ -293,7 +312,7 @@ function Detail() {
                         setPay(true);
                       }}
                     >
-                      {paying ? "Processing payment…" : "Connect — ₦3,000"}
+                      {paying ? "Processing payment…" : "Connect — " + formatNaira(fee)}
                     </Button>
                   )}
                 </>
@@ -314,3 +333,4 @@ function Info({ label, value }: { label: string; value: string }) {
     </div>
   );
 }
+

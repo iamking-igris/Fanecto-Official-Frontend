@@ -3,7 +3,7 @@ import { useState } from "react";
 import { Link } from "@tanstack/react-router";
 import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
-import { PaymentPendingNotice, isPaymentIntegrationReady } from "@/components/fanecto/payment-pending";
+import { PaymentPendingNotice, usePaymentConfig } from "@/components/fanecto/payment-pending";
 import { formatDateTime, formatNaira, formatPlace } from "@/lib/fanecto/format";
 import { useCurrentFanectoUser, useFanecto } from "@/lib/fanecto/store";
 import type { InspectionQuote } from "@/lib/fanecto/types";
@@ -70,8 +70,8 @@ export function InspectionQuoteCard({
   });
   const [splitOpen, setSplitOpen] = useState(Boolean(user?.role === "inspector"));
   const [busy, setBusy] = useState(false);
-  // No genuine payment integration yet — pay controls stay disabled (D10).
-  const paymentReady = isPaymentIntegrationReady();
+  const paymentConfig = usePaymentConfig();
+  const paymentReady = !!paymentConfig && paymentConfig.mode !== "disabled";
 
   if (!quote) {
     return (
@@ -259,7 +259,7 @@ export function InspectionQuoteCard({
           >
             {paymentReady ? (
               <>
-                Accept &amp; pay {formatNaira(quote.totalPayable)}
+                Accept quote
               </>
             ) : (
               "Accept"
@@ -283,21 +283,17 @@ export function InspectionQuoteCard({
         <div className="space-y-2">
           <Button
             className="min-h-11 w-full"
-            disabled={busy}
+            disabled={busy || !paymentReady}
             onClick={() =>
               run(async () => {
                 const r = await payInspectionQuote(quote.id);
-                if (r.ok && r.mock) {
-                  toast.message(
-                    r.note ?? "No payment provider is configured — the server recorded a mock capture.",
-                  );
-                  return { ok: true };
-                }
+                if (r.ok && r.pending) toast.message("Checkout pending. Check Payments if you already paid.");
+                else if (r.ok) toast.success(r.mock ? "Test payment confirmed" : "Inspection payment confirmed");
                 return r;
-              }, "Payment captured")
+              })
             }
           >
-            Pay {formatNaira(quote.totalPayable)}
+            {paymentConfig?.mode === "paystack_test" || paymentConfig?.mode === "mock" ? "Test pay now" : "Pay now"} · {formatNaira(quote.totalPayable)}
           </Button>
           {paymentReady ? null : <PaymentPendingNotice compact />}
         </div>
@@ -325,3 +321,4 @@ export function InspectionQuoteCard({
     </div>
   );
 }
+

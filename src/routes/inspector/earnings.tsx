@@ -1,6 +1,6 @@
 import { useSandboxAccount } from "@/components/fanecto/payout-settings";
 import { createFileRoute, Link } from "@tanstack/react-router";
-import { useMemo, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 
 import { EmptyState } from "@/components/fanecto/empty-state";
 import { PageHeader } from "@/components/fanecto/page-header";
@@ -34,6 +34,11 @@ function View() {
   const payouts = useFanecto((s) => s.payouts);
   const properties = useFanecto((s) => s.properties);
   const hasAccount = useSandboxAccount();
+  useEffect(() => {
+    const s = useFanecto.getState();
+    void s.loadPayments({ force: true });
+    void s.loadInspections({ force: true });
+  }, [user?.id]);
 
   const rows = useMemo(() => {
     if (!user) return [] as EarningRecord[];
@@ -47,11 +52,13 @@ function View() {
   const visible =
     tab === "all" ? rows.filter((r) => r.bucket !== "excluded") : rows.filter((r) => r.bucket === tab);
 
-  const eligibleTotal = sumInspectorShare(rows, ["eligible"]);
-  const processingTotal = sumInspectorShare(rows, ["processing"]);
-  const paidTotal = sumInspectorShare(rows, ["paid"]);
-  const failedTotal = sumInspectorShare(rows, ["failed"]);
-  const pendingTotal = sumInspectorShare(rows, ["pending"]);
+  const liveRows = rows.filter(r => !r.test);
+  const testRows = rows.filter(r => r.test);
+  const eligibleTotal = sumInspectorShare(liveRows, ["eligible"]);
+  const processingTotal = sumInspectorShare(liveRows, ["processing"]);
+  const paidTotal = sumInspectorShare(liveRows, ["paid"]);
+  const failedTotal = sumInspectorShare(liveRows, ["failed"]);
+  const pendingTotal = sumInspectorShare(liveRows, ["pending"]);
 
   return (
     <div className="space-y-6">
@@ -80,6 +87,7 @@ function View() {
         Pending (awaiting report): {formatNaira(pendingTotal)}
       </p>
 
+      {testRows.length > 0 && <div className="rounded-xl border border-dashed p-4 text-sm"><strong>Test earnings</strong><p>Eligible: {formatNaira(sumInspectorShare(testRows, ["eligible"]))} · Paid out: {formatNaira(sumInspectorShare(testRows, ["paid"]))}</p><p className="text-xs text-muted-foreground">Excluded from live earnings.</p></div>}
       <div className="flex flex-wrap gap-1.5">
         {(
           [
@@ -118,7 +126,7 @@ function View() {
                 <div>
                   <p className="font-medium">{r.propertyTitle}</p>
                   <p className="text-xs text-muted-foreground">
-                    {formatDate(r.date)} · {r.reference} · {r.bucket}
+                    {r.test ? "Test · " : ""}{formatDate(r.date)} · {r.reference} · {r.bucket}
                   </p>
                 </div>
                 <p className="text-sm font-semibold tabular-nums">{formatNaira(r.inspectorShare)}</p>
@@ -132,7 +140,7 @@ function View() {
                   <p>{r.feeBasisNote}</p>
                 </div>
               </details>
-              <Link className="text-sm underline" to={"/inspector/payouts" as never}>View test payout history</Link>
+              <Link className="text-sm underline" to={"/inspector/payouts" as never}>View payout history</Link>
             </li>
           ))}
         </ul>
@@ -140,3 +148,4 @@ function View() {
     </div>
   );
 }
+

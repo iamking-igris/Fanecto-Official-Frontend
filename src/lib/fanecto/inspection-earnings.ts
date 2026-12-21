@@ -21,6 +21,7 @@ export type EarningsState = {
 
 export type EarningRecord = {
   inspectionId: string;
+  test: boolean;
   propertyTitle: string;
   date: string;
   quoteId?: string;
@@ -82,9 +83,9 @@ export function selectInspectorEarnings(state: EarningsState, inspectorId: strin
     let bucket: EarningRecord["bucket"] = "excluded";
     if (excludedStatus || refunded) {
       bucket = "excluded";
-    } else if (payout?.status === "paid") {
+    } else if (payout?.status === "paid" || ins.payoutStatus === "paid") {
       bucket = "paid";
-    } else if (payout?.status === "failed") {
+    } else if (payout?.status === "failed" || ins.payoutStatus === "failed") {
       bucket = "failed";
     } else if (payout?.status === "processing" || ins.payoutStatus === "processing") {
       bucket = "processing";
@@ -101,6 +102,7 @@ export function selectInspectorEarnings(state: EarningsState, inspectorId: strin
     const prop = state.properties.find((p) => p.id === ins.propertyId);
     rows.push({
       inspectionId: ins.id,
+      test: !!payment.test,
       propertyTitle: prop?.title ?? "Property",
       date: ins.completedAt ?? ins.paidAt ?? payment.createdAt,
       quoteId: quote?.id,
@@ -130,3 +132,4 @@ export function sumInspectorShare(
     .filter((r) => buckets.includes(r.bucket))
     .reduce((a, r) => a + r.inspectorShare, 0);
 }
+

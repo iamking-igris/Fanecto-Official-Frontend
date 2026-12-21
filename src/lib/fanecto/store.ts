@@ -345,7 +345,7 @@ interface FanectoActions {
     listing: Omit<RoommateListing, "id" | "createdAt" | "status" | "creatorId">,
     options?: { photos?: File[] },
   ) => Promise<{ ok: boolean; id?: string; error?: string; unsupported?: string[] }>;
-  payRoommateConnection: (listingId: string) => Promise<{ ok: boolean; error?: string }>;
+  payRoommateConnection: (listingId: string) => Promise<{ ok: boolean; error?: string; pending?: boolean; mock?: boolean }>;
   updateRoommateListing: (id: string, patch: Partial<RoommateListing>) => Promise<{ ok: boolean; error?: string }>;
   setRoommateListingStatus: (id: string, status: RoommateListing["status"]) => Promise<{ ok: boolean; error?: string }>;
   acceptRoommateConnection: (connectionId: string) => Promise<{ ok: boolean; error?: string }>;
@@ -436,6 +436,7 @@ interface FanectoActions {
     ok: boolean;
     error?: string;
     paymentId?: string;
+    pending?: boolean;
     /** Raw server note — e.g. the backend's own "mock capture" warning. */
     note?: string;
     /** True when the server reported a mock (no real provider configured). */
@@ -1114,12 +1115,6 @@ export const useFanecto = createWithEqualityFn<FanectoState & FanectoActions>()(
         };
       },
 
-      /** Mock checkout for an accepted inspection quote. Payment success → awaiting property access. */
-
-      // UNREACHABLE FROM THE UI: every payment control is disabled until the
-      // payment contract is agreed and implemented (docs/api-contracts/payments.md).
-      // The local capture below is demo-era logic that must be replaced by a real
-      // backend call — never re-enable this path with a simulated success.
       payInspectionQuote: async (quoteId) => {
         const user = get().currentUser();
         if (!user) return { ok: false, error: "Not signed in." };
@@ -1141,31 +1136,19 @@ export const useFanecto = createWithEqualityFn<FanectoState & FanectoActions>()(
         if (!payGuard.ok) return { ok: false, error: payGuard.reason };
 
         try {
-          // Server-side capture: the backend verifies with the configured
-          // provider and reports the truth in `note` (a mock capture when
-          // PAYMENT_PROVIDER is unset). Nothing is asserted as "paid" here
-          // beyond what the server returned.
           const res = await svcInspections.payQuote(quoteId);
-          const dto = await svcInspections.getInspection(q.inspectionId);
-          const row = svcInspections.toInspection(dto);
-          set((st) => ({
-            inspections: mergeServerRows(st.inspections, [row]),
-            inspectionQuotes: st.inspectionQuotes.map((x) =>
-              x.id === quoteId ? { ...x, status: "paid" as const, paymentId: res.payment_id } : x,
-            ),
-          }));
-          // Pull the fresh payment row (and conversations the server created).
-          void get()
-            .loadPayments({ force: true })
-            .then(() => get().loadConversations({ force: true }))
-            .then(() => get().loadInspections({ force: true }));
-          const mock = Boolean(res.note && res.note.toLowerCase().includes("mock"));
-          return {
-            ok: true,
-            paymentId: res.payment_id,
-            note: res.note,
-            mock,
-          };
+          if (res.checkout_url) {
+            svcPayments.redirectCheckout(res.checkout_url);
+            return { ok: true, pending: true, paymentId: res.payment_id };
+          }
+          void get().loadPayments({ force: true });
+          if (res.status === "pending" || res.status === "initiated") return { ok: true, pending: true, paymentId: res.payment_id };
+          if (!["captured", "settled", "settlement_pending"].includes(res.status)) {
+            return { ok: false, error: "Payment needs review. Check your payment history before paying again." };
+          }
+          await get().loadInspections({ force: true });
+          void get().loadConversations({ force: true });
+          return { ok: true, paymentId: res.payment_id, mock: res.provider === "mock" || res.provider === "paystack_test", note: res.note };
         } catch (err) {
           return { ok: false, error: apiErrorText(err, "Payment could not be completed.") };
         }
@@ -1396,6 +1379,7 @@ export const useFanecto = createWithEqualityFn<FanectoState & FanectoActions>()(
         const ins = get().inspections.find((i) => i.id === inspectionId);
         if (!ins) return { ok: false, error: "Inspection not found." };
         const prop = get().properties.find((p) => p.id === ins.propertyId);
+        await get().loadPayments({ force: true });
         const hasPay = get().payments.some(
           (p) =>
             p.kind === "inspection" &&
@@ -1419,6 +1403,7 @@ export const useFanecto = createWithEqualityFn<FanectoState & FanectoActions>()(
         const ins = get().inspections.find((i) => i.id === inspectionId);
         if (!ins) return { ok: false, error: "Inspection not found." };
         const prop = get().properties.find((p) => p.id === ins.propertyId);
+        await get().loadPayments({ force: true });
         const hasPay = get().payments.some(
           (p) =>
             p.kind === "inspection" &&
@@ -1446,6 +1431,7 @@ export const useFanecto = createWithEqualityFn<FanectoState & FanectoActions>()(
         const ins = get().inspections.find((i) => i.id === inspectionId);
         if (!ins) return { ok: false, error: "Inspection not found." };
         const prop = get().properties.find((p) => p.id === ins.propertyId);
+        await get().loadPayments({ force: true });
         const hasPay = get().payments.some(
           (p) =>
             p.kind === "inspection" &&
@@ -1977,6 +1963,10 @@ export const useFanecto = createWithEqualityFn<FanectoState & FanectoActions>()(
           // The ₦3,000 fee is charged server-side by the connect endpoint.
           const dto = await svcRoommates.connectToListing(listingId);
           const connection = svcRoommates.toRoommateConnection(dto);
+          if (dto.checkout_url) {
+            svcPayments.redirectCheckout(dto.checkout_url);
+            return { ok: true, pending: true };
+          }
           set((st) => ({
             roommateConnections: mergeServerRows(st.roommateConnections, [connection]),
           }));
@@ -1984,7 +1974,7 @@ export const useFanecto = createWithEqualityFn<FanectoState & FanectoActions>()(
             .loadConnections({ force: true })
             .then(() => get().loadPayments({ force: true }))
             .then(() => get().loadConversations({ force: true }));
-          return { ok: true };
+          return { ok: true, pending: !dto.paid, mock: dto.payment_provider === "mock" || dto.payment_provider === "paystack_test" };
         } catch (err) {
           return { ok: false, error: apiErrorText(err, "Could not connect to this listing.") };
         }
@@ -2090,3 +2080,4 @@ export function forgetProperty(id: string) {
     properties: s.properties.filter((property) => property.id !== id),
   }));
 }
+

@@ -74,6 +74,8 @@ export interface ReportResponseDto {
 
 export interface QuotePayResponseDto {
   payment_id: string;
+  checkout_url?: string | null;
+  reference?: string;
   status: string;
   amount: number;
   provider: string | null;
@@ -280,3 +282,4 @@ export function submitReport(
     { body },
   );
 }
+

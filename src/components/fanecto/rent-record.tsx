@@ -5,7 +5,7 @@ import { toast } from "sonner";
 import {
   payRentRequest,
   respondRent,
-  verifyRent,
+  verifyCheckout,
 } from "@/api/services/payments";
 import { Button } from "@/components/ui/button";
 import {
@@ -69,23 +69,30 @@ export function useRentFeed(enabled = true, signal = "") {
 }
 
 async function verify(reference: string) {
-  const result = await verifyRent(reference);
+  const result = await verifyCheckout(reference);
   if (result.status === "pending")
     toast.message("Not yet confirmed. Check again before paying.");
   else if (result.status === "review_required")
     toast.warning("Payment under review. Do not pay again.");
-  else toast.success("Payment confirmed");
+  else if (["paid", "captured", "settlement_pending", "settled"].includes(result.status))
+    toast.success(result.provider === "mock" || result.provider === "paystack_test" ? "Test payment confirmed" : "Payment confirmed");
+  else toast.message("Payment status: " + result.status);
   refreshRent(undefined, true);
+  const store = useFanecto.getState();
+  void store.loadInspections({ force: true });
+  void store.loadConnections({ force: true });
+  void store.loadConversations({ force: true });
 }
 export function PaymentReturn() {
   useEffect(() => {
     const url = new URL(window.location.href);
     const ref = url.searchParams.get("reference");
-    if (!ref || !/^rent-[a-f0-9]{32}$/.test(ref)) return;
-    url.searchParams.delete("reference");
-    url.searchParams.delete("trxref");
-    window.history.replaceState(window.history.state, "", url);
-    void verify(ref).catch(() =>
+    if (!ref || !/^(rent(?:-test|-live)?|insp|rm)-[a-f0-9-]{32,36}$/.test(ref)) return;
+    void verify(ref).then(() => {
+      url.searchParams.delete("reference");
+      url.searchParams.delete("trxref");
+      window.history.replaceState(window.history.state, "", url);
+    }).catch(() =>
       toast.error(
         "Confirmation unavailable. Use Check payment in your agreement.",
       ),
@@ -612,3 +619,4 @@ export function RentSchedule({ dashboard = false }: { dashboard?: boolean }) {
     </section>
   );
 }
+

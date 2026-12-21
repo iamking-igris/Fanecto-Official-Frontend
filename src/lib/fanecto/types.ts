@@ -105,7 +105,7 @@ export type AgreementStatus =
 export type RoommateListingStatus = "draft" | "active" | "paused" | "closed";
 /** @deprecated use RoommateListingStatus / RoommateConnectionStatus */
 export type RoommateStatus = RoommateListingStatus | RoommateConnectionStatus | "connected" | "connection_requested";
-export type RoommateConnectionStatus = "pending" | "accepted" | "declined";
+export type RoommateConnectionStatus = "payment_pending" | "payment_review" | "pending" | "accepted" | "declined";
 
 export type ConversationContext = "rental" | "inspection" | "roommate" | "agreement";
 
@@ -355,6 +355,7 @@ export interface RentalTransaction {
 export interface InspectionPayment {
   id: string;
   kind: "inspection";
+  test?: boolean;
   inspectionId: string;
   payerId: string;
   inspectorId: string;
@@ -373,6 +374,7 @@ export interface InspectionPayment {
 export interface RoommatePayment {
   id: string;
   kind: "roommate";
+  test?: boolean;
   connectionId: string;
   payerId: string;
   amount: number;
@@ -804,3 +806,4 @@ export interface InspectorAvailabilityConfig {
   serviceAreas: string[];
   updatedAt?: string;
 }
+
