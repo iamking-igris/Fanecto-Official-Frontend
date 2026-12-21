@@ -26,6 +26,7 @@ export type UploadPurpose =
   | "property_video"
   | "avatar"
   | "inspection_photo"
+  | "inspection_video"
   | "chat_attachment"
   | "id_document"
   | "roommate_photo";
@@ -82,6 +83,8 @@ export interface UploadedFile {
   /** Publicly readable URL (property images / avatars); null for private files. */
   public_url: string | null;
   provider: string;
+  /** Short-lived authenticated read link for private inspection media. */
+  access_url?: string | null;
 }
 
 /** POST /api/v1/uploads/complete — confirm the PUT landed before the key is attached. */
@@ -165,7 +168,7 @@ export function isPublicUploadPurpose(purpose: UploadPurpose): boolean {
 
 /** Property images and walkthrough videos must be confirmed before their URL is stored. */
 export function uploadNeedsComplete(purpose: UploadPurpose): boolean {
-  return purpose === "property_image" || purpose === "property_video" || purpose === "chat_attachment";
+  return purpose === "property_image" || purpose === "property_video" || purpose === "chat_attachment" || purpose === "inspection_photo" || purpose === "inspection_video";
 }
 
 /**
@@ -226,7 +229,8 @@ export async function uploadFile(
   purpose: UploadPurpose,
   opts: { maxBytes?: number } = {},
 ): Promise<UploadedFile> {
-  const video = purpose === "property_video";
+  const inspection = purpose === "inspection_photo" || purpose === "inspection_video";
+  const video = purpose === "property_video" || purpose === "inspection_video";
   const contentType = video ? assertPropertyVideo(file) : normalizedMime(file.type || "") || "application/octet-stream";
   const slot = await presignUpload({
     purpose,
@@ -240,7 +244,7 @@ export async function uploadFile(
     bytes: file,
     headers: putHeadersForSlot(slot.provider, slot.headers, contentType),
     auth: slot.provider === "local",
-    timeoutMs: video || purpose === "chat_attachment" ? PROPERTY_VIDEO_PUT_TIMEOUT_MS : undefined,
+    timeoutMs: video || inspection || purpose === "chat_attachment" ? PROPERTY_VIDEO_PUT_TIMEOUT_MS : undefined,
   });
 
   const completed = uploadNeedsComplete(purpose)
@@ -248,13 +252,22 @@ export async function uploadFile(
     : null;
   const publicUrl = resolveUploadedPublicUrl(purpose, slot, completed);
 
-  if (video && !publicUrl) {
+  if (inspection && !publicUrl) {
+    throw new Error("Media uploaded, but the private preview link is missing. Try again.");
+  }
+  if (video && !inspection && !publicUrl) {
     throw new PropertyVideoError("The video uploaded, but Fanecto didn’t return a playable link. Try again.");
   }
 
   return {
     object_key: slot.object_key,
-    public_url: publicUrl,
+    public_url: inspection ? null : publicUrl,
+    access_url: inspection ? publicUrl : undefined,
     provider: slot.provider,
   };
+}
+
+
+export function getUploadReadUrl(key: string): Promise<{ url: string }> {
+  return api.get<{ url: string }>(`/api/v1/uploads/url?key=${encodeURIComponent(key)}`);
 }

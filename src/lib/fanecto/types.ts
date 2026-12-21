@@ -303,6 +303,10 @@ export interface InspectionReport {
   };
   presentDuring?: string;
   photos?: InspectionEvidencePhoto[];
+  /** Durable private object keys. URLs are only for preview/display. */
+  evidenceKeys?: string[];
+  videoKey?: string;
+  mediaUnavailable?: { legacy: number; temporary: number };
   videoUrl?: string;
   isDraft?: boolean;
 }
@@ -827,4 +831,5 @@ export interface InspectorAvailabilityConfig {
   serviceAreas: string[];
   updatedAt?: string;
 }
+
 

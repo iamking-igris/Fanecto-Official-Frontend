@@ -1,4 +1,5 @@
 import { inspectionDisplay, inspectionProperty } from "@/lib/fanecto/inspection-display";
+import { InspectionMedia, InspectionMediaNotice } from "@/components/fanecto/inspection-media";
 import { useInspectionDetail, useInspectionFeed } from "@/lib/fanecto/use-inspection-detail";
 import { Loading } from "@/components/fanecto/loading";
 import { createFileRoute, Link } from "@tanstack/react-router";
@@ -133,6 +134,7 @@ function InspectionsPage() {
     return (
       <ReportView
         inspectionId={selected.id}
+        onRetry={detail.retry}
         onBack={() => {
           /* navigation via Link */
         }}
@@ -610,8 +612,10 @@ function RateSection({
 
 function ReportView({
   inspectionId,
+  onRetry,
 }: {
   inspectionId: string;
+  onRetry: () => void;
   onBack?: () => void;
 }) {
   const inspection = useFanecto((s) => s.inspections.find((i) => i.id === inspectionId));
@@ -754,9 +758,7 @@ function ReportView({
         <ReportSection title="Inspection evidence">
           <div className="grid grid-cols-2 gap-2 sm:grid-cols-3">
             {report.evidence.map((url) => (
-              <a key={url} href={url} target="_blank" rel="noreferrer">
-                <img src={url} alt="" className="aspect-square rounded-lg object-cover" />
-              </a>
+              <InspectionMedia key={url} url={url} onRetry={onRetry} />
             ))}
           </div>
         </ReportSection>
@@ -764,10 +766,11 @@ function ReportView({
 
       {report.videoUrl ? (
         <ReportSection title="Inspection video">
-          <video src={report.videoUrl} controls className="w-full rounded-xl" />
+          <InspectionMedia url={report.videoUrl} video onRetry={onRetry} />
         </ReportSection>
       ) : null}
 
+      <InspectionMediaNotice unavailable={report.mediaUnavailable} onRetry={onRetry} />
       <p className="rounded-xl border bg-secondary/40 px-3 py-2 text-xs text-muted-foreground">
         {report.disclaimer || INSPECTION_DISCLAIMER}
       </p>
@@ -809,4 +812,5 @@ function Row({ label, value }: { label: string; value: string }) {
     </div>
   );
 }
+
 
