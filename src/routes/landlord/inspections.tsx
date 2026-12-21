@@ -1,5 +1,8 @@
 import { createFileRoute, Link } from "@tanstack/react-router";
-import { useState } from "react";
+import { useEffect, useState } from "react";
+import { Loading } from "@/components/fanecto/loading";
+import { inspectionProperty, pendingInspectionAccess } from "@/lib/fanecto/inspection-display";
+import { useInspectionFeed } from "@/lib/fanecto/use-inspection-detail";
 import { toast } from "sonner";
 import { EmptyState } from "@/components/fanecto/empty-state";
 import { PageHeader } from "@/components/fanecto/page-header";
@@ -29,6 +32,9 @@ function Page() {
 
 function View() {
   const user = useCurrentFanectoUser();
+  const feed = useInspectionFeed();
+  const loadMyProperties = useFanecto((s) => s.loadMyProperties);
+  useEffect(() => { void loadMyProperties({ force: true }); }, [loadMyProperties]);
   const properties = useFanecto((s) =>
     s.properties.filter((p) =>
       user?.role === "agent" ? p.agentId === user.id : p.landlordId === user?.id,
@@ -43,9 +49,7 @@ function View() {
 
   const [declineId, setDeclineId] = useState<string | null>(null);
 
-  const pendingAuth = inspections.filter(
-    (i) => i.status === "awaiting_property_authorization" && i.propertyAuthorizationStatus === "pending",
-  );
+  const pendingAuth = pendingInspectionAccess(inspections);
   const others = inspections.filter((i) => !pendingAuth.some((p) => p.id === i.id));
 
   return (
@@ -58,7 +62,9 @@ function View() {
 
       <section className="space-y-3">
         <h2 className="font-display text-lg font-medium">Access requests</h2>
-        {pendingAuth.length === 0 ? (
+        {!inspections.length && feed.error ? (
+          <div className="space-y-2"><p role="alert" className="text-sm text-muted-foreground">{feed.error}</p><Button variant="outline" size="sm" onClick={feed.retry}>Retry</Button></div>
+        ) : !inspections.length && !feed.loaded ? <Loading /> : pendingAuth.length === 0 ? (
           <p className="text-sm text-muted-foreground">
             No pending access requests. When an inspector accepts a paid inspection on your property, it appears
             here for approval.
@@ -66,7 +72,7 @@ function View() {
         ) : (
           <ul className="space-y-3">
             {pendingAuth.map((i) => {
-              const p = properties.find((x) => x.id === i.propertyId);
+              const p = inspectionProperty(i, properties.find((x) => x.id === i.propertyId));
               const inspector = users.find((u) => u.id === i.inspectorId);
               const client = users.find((u) => u.id === i.seekerId);
               return (
@@ -76,9 +82,9 @@ function View() {
                       <p className="text-xs font-semibold uppercase tracking-[0.12em] text-primary">
                         Inspection access requested
                       </p>
-                      <p className="mt-1 font-medium">{p?.title}</p>
+                      <p className="mt-1 font-medium">{p.title}</p>
                       <p className="text-sm text-muted-foreground">
-                        {formatPlace(p?.area, p?.city) || "Not set"}
+                        {formatPlace(p.area, p.city) || "Not set"}
                       </p>
                     </div>
                     <InspectionPill status={i.status} />
@@ -86,7 +92,7 @@ function View() {
                   <div className="grid gap-2 text-sm sm:grid-cols-2">
                     <div>
                       <p className="text-xs text-muted-foreground">Inspector</p>
-                      <p className="font-medium">{inspector?.displayName}</p>
+                      <p className="font-medium">{i.inspectorName ?? inspector?.displayName ?? "Inspector"}</p>
                       {inspector?.rating ? (
                         <p className="text-xs text-muted-foreground">{inspector.rating} rating</p>
                       ) : null}
@@ -99,7 +105,7 @@ function View() {
                     </div>
                     <div>
                       <p className="text-xs text-muted-foreground">Client</p>
-                      <p className="font-medium">{client?.displayName}</p>
+                      <p className="font-medium">{i.seekerName ?? client?.displayName ?? "Student"}</p>
                     </div>
                     <div>
                       <p className="text-xs text-muted-foreground">Inspection fee (client pays)</p>
@@ -137,7 +143,7 @@ function View() {
                     >
                       Suggest another time
                     </Button>
-                    {p ? (
+                    {p.listingAvailable ? (
                       <Button asChild size="sm" variant="ghost">
                         <Link to="/properties/$id" params={{ id: p.id }}>
                           View property
@@ -164,7 +170,7 @@ function View() {
         ) : (
           <ul className="space-y-2">
             {others.map((i) => {
-              const p = properties.find((x) => x.id === i.propertyId);
+              const p = inspectionProperty(i, properties.find((x) => x.id === i.propertyId));
               const inspector = users.find((u) => u.id === i.inspectorId);
               return (
                 <li
@@ -172,9 +178,9 @@ function View() {
                   className="flex flex-wrap items-center justify-between gap-3 rounded-xl bg-card px-4 py-3 shadow-[var(--shadow-border)]"
                 >
                   <div className="min-w-0">
-                    <p className="truncate text-sm font-medium">{p?.title}</p>
+                    <p className="truncate text-sm font-medium">{p.title}</p>
                     <p className="text-xs text-muted-foreground">
-                      {inspector?.displayName} ·{" "}
+                      {i.inspectorName ?? inspector?.displayName ?? "Inspector"} ·{" "}
                       {i.scheduledAt ? formatDateTime(i.scheduledAt) : "—"}
                       {i.propertyAuthorizationStatus === "approved" ? " · Access authorized" : ""}
                     </p>

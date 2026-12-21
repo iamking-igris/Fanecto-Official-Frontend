@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import test from "node:test";
-import { inspectionDisplay, inspectionProperty, retainInspectionReport } from "./inspection-display.ts";
+import { inspectionDisplay, inspectionProperty, retainInspectionReport, pendingInspectionAccess } from "./inspection-display.ts";
 import type { Inspection, InspectionQuote, InspectionReport } from "./types.ts";
 
 const job: Inspection = {
@@ -36,4 +36,16 @@ test("list refresh does not erase an already fetched report", () => {
   const ready = { ...job, reportStatus: "ready" as const };
   assert.equal(retainInspectionReport(ready, { ...ready, report }).report, report);
   assert.equal(retainInspectionReport(ready, { ...ready, report: { ...report, isDraft: true } }).report, undefined);
+});
+
+test("dashboard shows only pending access decisions, earliest scheduled first", () => {
+  const pending = { ...job, status: "awaiting_property_authorization" as const, propertyAuthorizationStatus: "pending" as const };
+  const jobs = [
+    { ...pending, id: "later", scheduledAt: "2026-12-25T10:00:00Z" },
+    { ...pending, id: "earlier", scheduledAt: "2026-12-22T10:00:00Z" },
+    { ...pending, id: "approved", propertyAuthorizationStatus: "approved" as const },
+    { ...pending, id: "declined", status: "access_declined" as const },
+    job,
+  ];
+  assert.deepEqual(pendingInspectionAccess(jobs).map((item) => item.id), ["earlier", "later"]);
 });

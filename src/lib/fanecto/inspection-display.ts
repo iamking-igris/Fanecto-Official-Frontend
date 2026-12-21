@@ -37,3 +37,11 @@ export function retainInspectionReport(job: Inspection, previous?: Inspection): 
   if (job.reportStatus !== "ready" && report.isDraft) return { ...job, report };
   return job;
 }
+
+/** Only requests needing a property-access decision belong in the dashboard inbox. */
+export function pendingInspectionAccess(jobs: Inspection[]): Inspection[] {
+  return jobs.filter((job) =>
+    job.status === "awaiting_property_authorization" && job.propertyAuthorizationStatus === "pending",
+  ).sort((a, b) => (a.scheduledAt ?? "\uffff").localeCompare(b.scheduledAt ?? "\uffff") ||
+    b.createdAt.localeCompare(a.createdAt));
+}
