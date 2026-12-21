@@ -287,13 +287,13 @@ export function InspectionQuoteCard({
             onClick={() =>
               run(async () => {
                 const r = await payInspectionQuote(quote.id);
-                if (r.ok && r.pending) toast.message("Checkout pending. Check Payments if you already paid.");
-                else if (r.ok) toast.success(r.mock ? "Test payment confirmed" : "Inspection payment confirmed");
+                if (r.ok && r.pending) toast.message("Payment pending. We check automatically; do not pay again if you already paid.");
+                else if (r.ok) toast.success("Inspection payment confirmed");
                 return r;
               })
             }
           >
-            {paymentConfig?.mode === "paystack_test" || paymentConfig?.mode === "mock" ? "Test pay now" : "Pay now"} · {formatNaira(quote.totalPayable)}
+            Pay now · {formatNaira(quote.totalPayable)}
           </Button>
           {paymentReady ? null : <PaymentPendingNotice compact />}
         </div>

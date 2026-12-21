@@ -1,3 +1,4 @@
+import { usePaymentConfig } from "@/components/fanecto/payment-pending";
 import { useSandboxAccount } from "@/components/fanecto/payout-settings";
 import { createFileRoute, Link } from "@tanstack/react-router";
 import { useEffect, useMemo } from "react";
@@ -90,6 +91,7 @@ function View() {
       i.reportStatus !== "ready",
   );
 
+  const includeTests = usePaymentConfig()?.include_test_history === true;
   const money = useFanecto((s) => {
     if (!user) return { eligible: 0, pending: 0, paid: 0 };
     const rows = selectInspectorEarnings(
@@ -103,9 +105,9 @@ function View() {
       user.id,
     );
     return {
-      eligible: sumInspectorShare(rows.filter(r => !r.test), ["eligible"]),
-      pending: sumInspectorShare(rows.filter(r => !r.test), ["pending"]),
-      paid: sumInspectorShare(rows.filter(r => !r.test), ["paid"]),
+      eligible: sumInspectorShare(rows.filter(r => includeTests || !r.test), ["eligible"]),
+      pending: sumInspectorShare(rows.filter(r => includeTests || !r.test), ["pending"]),
+      paid: sumInspectorShare(rows.filter(r => includeTests || !r.test), ["paid"]),
     };
   });
 

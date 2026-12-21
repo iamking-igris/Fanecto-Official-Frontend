@@ -57,10 +57,6 @@ function View() {
         <StatCard label="Agreements" value={agreements.length} href="/agent/agreements" />
         {profile && <StatCard label="Successful jobs" value={profile.completed} href="/agent/profile" />}
       </div>
-      {profile && (profile.test_completed ?? profile.work.filter(j => j.test).length) > 0 && (
-        <StatCard label="Completed test jobs" value={profile.test_completed ?? profile.work.filter(j => j.test).length} hint="Excluded from real reputation" href="/agent/profile" />
-      )}
-
       <Section
         title="Leads"
         action={
@@ -100,3 +96,4 @@ function View() {
     </div>
   );
 }
+

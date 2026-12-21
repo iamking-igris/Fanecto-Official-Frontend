@@ -42,8 +42,8 @@ function Detail() {
     try {
       const result = await payConnection(id);
       if (!result.ok) toast.error(result.error ?? "Could not start checkout");
-      else if (result.pending) toast.message("Checkout pending. Check Payments if you already paid.");
-      else { toast.success(result.mock ? "Test connection paid" : "Connection fee paid"); setPay(false); }
+      else if (result.pending) toast.message("Checkout pending. We check automatically; do not pay again if you already paid.");
+      else { toast.success("Connection fee paid"); setPay(false); }
     } finally { setPaying(false); }
   }
 
@@ -293,7 +293,7 @@ function Detail() {
                     <div>
                       {test && <p className="mb-2 text-sm text-muted-foreground">Test checkout · no real funds move.</p>}
                       <Button className="w-full" disabled={!ready || paying} onClick={() => void checkout()}>
-                        {paying ? "Opening checkout…" : (test ? "Test pay now · " : "Pay now · ") + formatNaira(fee)}
+                        {paying ? "Opening checkout…" : "Pay now · " + formatNaira(fee)}
                       </Button>
                       {!ready && <p className="mt-2 text-xs text-muted-foreground">Online checkout is currently unavailable.</p>}
                       <Button variant="ghost" className="mt-2 w-full" onClick={() => setPay(false)} disabled={paying}>

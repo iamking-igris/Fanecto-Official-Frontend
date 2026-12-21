@@ -255,7 +255,7 @@ export function verifyRent(reference: string) {
 }
 
 
-export type CheckoutConfig = { mode: "mock" | "paystack_test" | "paystack" | "disabled"; roommate_connection_fee: number };
+export type CheckoutConfig = { mode: "mock" | "paystack_test" | "paystack" | "disabled"; roommate_connection_fee: number; include_test_history?: boolean };
 
 export function getCheckoutConfig() {
   return api.get<CheckoutConfig>("/api/v1/payments/config");

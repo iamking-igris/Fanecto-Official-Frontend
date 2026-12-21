@@ -8,6 +8,7 @@ import { Button } from "@/components/ui/button";
 import { formatNaira } from "@/lib/fanecto/format";
 import { useCurrentFanectoUser, useFanecto } from "@/lib/fanecto/store";
 import { useRentFeed } from "@/components/fanecto/rent-record";
+import { usePaymentConfig } from "@/components/fanecto/payment-pending";
 import { useProvider } from "@/components/fanecto/provider-profile";
 
 export const Route = createFileRoute("/landlord/")({ component: LandlordHome });
@@ -38,8 +39,8 @@ function View() {
   const agreements = useFanecto((s) => s.agreements.filter((a) => a.landlordId === user?.id));
   useRentFeed();
   const { data: record } = useProvider(user?.id);
-  const gross = useFanecto(s=>s.paymentRequests.filter(r=>r.fromUserId===user?.id && r.status==="paid" && !r.test).reduce((sum,r)=>sum+r.annualRent,0));
-  const testGross = useFanecto(s=>s.paymentRequests.filter(r=>r.fromUserId===user?.id && r.status==="paid" && r.test).reduce((sum,r)=>sum+r.annualRent,0));
+  const includeTests = usePaymentConfig()?.include_test_history === true;
+  const gross = useFanecto(s=>s.paymentRequests.filter(r=>r.fromUserId===user?.id && r.status==="paid" && (includeTests || !r.test)).reduce((sum,r)=>sum+r.annualRent,0));
 
   return (
     <div className="space-y-8">
@@ -71,14 +72,6 @@ function View() {
         <StatCard label="Rent captured" value={formatNaira(gross)} hint="From your payment requests" href="/landlord/payments" />
         {record && <StatCard label="Successful jobs" value={record.completed} href="/landlord/profile" />}
       </div>
-      {record && ((record.test_completed ?? record.work.filter(j => j.test).length) > 0 || testGross > 0) && (
-        <div className="rounded-2xl border border-dashed bg-card p-4">
-          <h2 className="font-semibold">Test activity</h2>
-          <p className="mt-1 text-sm text-muted-foreground">{record.test_completed ?? record.work.filter(j => j.test).length} test jobs · {formatNaira(testGross)} test rent captured from your requests</p>
-          <p className="mt-1 text-xs text-muted-foreground">Not included in real earnings or reputation.</p>
-        </div>
-      )}
-
       <Section
         title="Your listings"
         action={
@@ -122,3 +115,4 @@ function View() {
     </div>
   );
 }
+

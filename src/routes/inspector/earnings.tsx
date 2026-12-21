@@ -1,3 +1,4 @@
+import { usePaymentConfig } from "@/components/fanecto/payment-pending";
 import { useSandboxAccount } from "@/components/fanecto/payout-settings";
 import { createFileRoute, Link } from "@tanstack/react-router";
 import { useEffect, useMemo, useState } from "react";
@@ -48,17 +49,17 @@ function View() {
     );
   }, [user, inspections, payments, quotes, payouts, properties]);
 
+  const includeTests = usePaymentConfig()?.include_test_history === true;
+  const displayRows = rows.filter(r => includeTests || !r.test);
   const [tab, setTab] = useState<Tab>("all");
   const visible =
-    tab === "all" ? rows.filter((r) => r.bucket !== "excluded") : rows.filter((r) => r.bucket === tab);
+    tab === "all" ? displayRows.filter((r) => r.bucket !== "excluded") : displayRows.filter((r) => r.bucket === tab);
 
-  const liveRows = rows.filter(r => !r.test);
-  const testRows = rows.filter(r => r.test);
-  const eligibleTotal = sumInspectorShare(liveRows, ["eligible"]);
-  const processingTotal = sumInspectorShare(liveRows, ["processing"]);
-  const paidTotal = sumInspectorShare(liveRows, ["paid"]);
-  const failedTotal = sumInspectorShare(liveRows, ["failed"]);
-  const pendingTotal = sumInspectorShare(liveRows, ["pending"]);
+  const eligibleTotal = sumInspectorShare(displayRows, ["eligible"]);
+  const processingTotal = sumInspectorShare(displayRows, ["processing"]);
+  const paidTotal = sumInspectorShare(displayRows, ["paid"]);
+  const failedTotal = sumInspectorShare(displayRows, ["failed"]);
+  const pendingTotal = sumInspectorShare(displayRows, ["pending"]);
 
   return (
     <div className="space-y-6">
@@ -87,7 +88,6 @@ function View() {
         Pending (awaiting report): {formatNaira(pendingTotal)}
       </p>
 
-      {testRows.length > 0 && <div className="rounded-xl border border-dashed p-4 text-sm"><strong>Test earnings</strong><p>Eligible: {formatNaira(sumInspectorShare(testRows, ["eligible"]))} · Paid out: {formatNaira(sumInspectorShare(testRows, ["paid"]))}</p><p className="text-xs text-muted-foreground">Excluded from live earnings.</p></div>}
       <div className="flex flex-wrap gap-1.5">
         {(
           [
@@ -126,7 +126,7 @@ function View() {
                 <div>
                   <p className="font-medium">{r.propertyTitle}</p>
                   <p className="text-xs text-muted-foreground">
-                    {r.test ? "Test · " : ""}{formatDate(r.date)} · {r.reference} · {r.bucket}
+                    {formatDate(r.date)} · {r.reference} · {r.bucket}
                   </p>
                 </div>
                 <p className="text-sm font-semibold tabular-nums">{formatNaira(r.inspectorShare)}</p>

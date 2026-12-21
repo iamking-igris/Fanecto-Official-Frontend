@@ -17,6 +17,7 @@ export interface ProviderProfile {
   identity_verified: boolean;
   fanecto_verified: boolean;
   completed: number;
+  include_test_history?: boolean;
   test_completed?: number;
   test_review_count?: number;
   test_rating?: number | null;
@@ -36,3 +37,4 @@ export function fetchProfile(id: string) {
 export function submitFeedback(id: string, workId: string, rating: number, comment: string) {
   return api.post<{ rating: number }>(path(id) + "/reviews", { work_id: workId, rating, comment });
 }
+

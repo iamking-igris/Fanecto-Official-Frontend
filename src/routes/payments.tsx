@@ -1,4 +1,4 @@
-import { PaymentReturn, RentCard, RentSchedule, outstanding, useRentFeed } from "@/components/fanecto/rent-record";
+import { RentCard, RentSchedule, outstanding, useRentFeed } from "@/components/fanecto/rent-record";
 import { Loading } from "@/components/fanecto/loading";
 import { createFileRoute } from "@tanstack/react-router";
 import { Search } from "lucide-react";
@@ -59,8 +59,10 @@ function PaymentsPage() {
     void s.loadPayments({force:true});
   },[]);
   const user = useCurrentFanectoUser();
+  const paymentConfig = usePaymentConfig();
+  const includeTests = paymentConfig?.include_test_history === true;
   const payments = useFanecto((s) =>
-    s.payments.filter((p) => "payerId" in p && p.payerId === user?.id),
+    s.payments.filter((p) => "payerId" in p && p.payerId === user?.id && (includeTests || !p.test)),
   );
   useRentFeed();
   const requests = useFanecto((s) =>
@@ -77,7 +79,6 @@ function PaymentsPage() {
   );
   const respondInspectionQuote = useFanecto((s) => s.respondInspectionQuote);
   const payInspectionQuote = useFanecto((s) => s.payInspectionQuote);
-  const paymentConfig = usePaymentConfig();
   const paymentReady = !!paymentConfig && paymentConfig.mode !== "disabled";
 
   const openRequestCount = requests.length + inspectionQuotesOpen.length;
@@ -90,7 +91,7 @@ function PaymentsPage() {
   const totalPaid = useMemo(
     () =>
       payments
-        .filter((p) => (p.status === "captured" || p.status === "settled") && !p.test)
+        .filter((p) => (p.status === "captured" || p.status === "settled"))
         .reduce((sum, p) => sum + amountOf(p), 0),
     [payments],
   );
@@ -129,7 +130,6 @@ function PaymentsPage() {
       />
 
 
-      <PaymentReturn/>
       <RentSchedule/>
 
       {/* Stats */}
@@ -137,7 +137,7 @@ function PaymentsPage() {
         <StatCard
           label="Total paid"
           value={formatNaira(totalPaid)}
-          hint="Excludes all test payments"
+          hint="Confirmed transactions"
         />
         <StatCard label="Transactions" value={String(payments.length)} hint="All records" />
         <StatCard
@@ -230,8 +230,8 @@ function PaymentsPage() {
                               }
                               const pay = await payInspectionQuote(iq.id);
                               if (!pay.ok) toast.error(pay.error ?? "Could not pay");
-                              else if (pay.pending) toast.message("Checkout pending. Check payment history if you already paid.");
-                              else toast.success(pay.mock ? "Test payment confirmed" : "Inspection payment confirmed.");
+                              else if (pay.pending) toast.message("Payment pending. We check automatically; do not pay again if you already paid.");
+                              else toast.success("Inspection payment confirmed.");
                             }}
                           >
                             {paymentReady ? <>Accept &amp; pay {formatNaira(iq.totalPayable)}</> : "Accept"}
@@ -246,11 +246,11 @@ function PaymentsPage() {
                               if (!paymentReady) return;
                               const pay = await payInspectionQuote(iq.id);
                               if (!pay.ok) toast.error(pay.error ?? "Could not pay");
-                              else if (pay.pending) toast.message("Checkout pending. Check payment history if you already paid.");
-                              else toast.success(pay.mock ? "Test payment confirmed" : "Inspection payment confirmed.");
+                              else if (pay.pending) toast.message("Payment pending. We check automatically; do not pay again if you already paid.");
+                              else toast.success("Inspection payment confirmed.");
                             }}
                           >
-                            {paymentConfig?.mode === "paystack_test" || paymentConfig?.mode === "mock" ? "Test pay now" : "Pay now"} · {formatNaira(iq.totalPayable)}
+                            Pay now · {formatNaira(iq.totalPayable)}
                           </Button>
                           {paymentReady ? null : <PaymentPendingNotice compact />}
                         </>
@@ -334,7 +334,7 @@ function PaymentsPage() {
                   >
                     <div className="min-w-0 flex-1">
                       <div className="flex flex-wrap items-center gap-x-2 gap-y-0.5">
-                        <span className="max-w-full truncate text-sm font-medium tabular-nums">{p.test?"Test · ":""}{p.reference}</span>
+                        <span className="max-w-full truncate text-sm font-medium tabular-nums">{p.reference}</span>
                         <span className="text-xs text-muted-foreground">· {typeLabel(p.kind)}</span>
                       </div>
                       <p className="mt-0.5 truncate text-xs text-muted-foreground">
@@ -377,7 +377,7 @@ function PaymentsPage() {
                 />
                 {detail.test && <DetailRow label="Mode" value="Test · No funds moved"/>}
                 {detail.kind !== "rental" && detail.status === "initiated" && (
-                  <Button size="sm" variant="outline" onClick={async () => {
+                  <><p className="text-xs text-muted-foreground">Checking payment automatically. Do not pay again if you have already paid.</p><Button size="sm" variant="outline" onClick={async () => {
                     try {
                       const result = await verifyCheckout(detail.reference);
                       const store = useFanecto.getState();
@@ -387,7 +387,7 @@ function PaymentsPage() {
                       void store.loadConversations({ force: true });
                       toast.message(result.status === "pending" ? "Not yet confirmed." : "Payment status: " + result.status);
                     } catch (e) { toast.error(e instanceof Error ? e.message : "Could not verify payment"); }
-                  }}>Check payment</Button>
+                  }}>Check now</Button></>
                 )}
                 {detail.kind === "roommate" ? (
                   <p className="text-xs text-muted-foreground">
