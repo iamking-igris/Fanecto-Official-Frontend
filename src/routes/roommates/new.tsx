@@ -156,7 +156,7 @@ function Form() {
       <div>
         <h1 className="font-display text-3xl font-medium">Post a roommate listing</h1>
         <p className="mt-2 text-sm text-muted-foreground">
-          Free to post. Others pay ₦3,000 to request a connection — you accept or decline.
+          Free to post and request. You approve a student first, then they pay ₦3,000 to open chat. Confirm availability weekly.
         </p>
       </div>
 

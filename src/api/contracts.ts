@@ -273,7 +273,7 @@ export const ENDPOINTS: readonly ApiEndpoint[] = [
     method: "POST",
     domain: "roommates",
     status: "agreed",
-    note: "₦3,000 charged inline by the connect endpoint (server verifies before creating the connection)",
+    note: "POST /roommates/connections/{id}/pay — owner approval required before checkout; verified capture unlocks chat",
   },
   { operation: "roommates.connection.accept", method: "POST", domain: "roommates", status: "agreed", note: "POST /roommates/connections/{id}/decide {accept:true}" },
   { operation: "roommates.connection.decline", method: "POST", domain: "roommates", status: "agreed", note: "POST /roommates/connections/{id}/decide {accept:false}" },

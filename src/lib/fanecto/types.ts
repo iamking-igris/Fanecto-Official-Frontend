@@ -105,7 +105,7 @@ export type AgreementStatus =
 export type RoommateListingStatus = "draft" | "active" | "paused" | "closed";
 /** @deprecated use RoommateListingStatus / RoommateConnectionStatus */
 export type RoommateStatus = RoommateListingStatus | RoommateConnectionStatus | "connected" | "connection_requested";
-export type RoommateConnectionStatus = "payment_pending" | "payment_review" | "pending" | "accepted" | "declined";
+export type RoommateConnectionStatus = "payment_pending" | "payment_review" | "pending" | "approved" | "checkout_pending" | "accepted" | "declined" | "expired";
 
 export type ConversationContext = "rental" | "inspection" | "roommate" | "agreement";
 
@@ -607,6 +607,8 @@ export interface RoommateListing {
   avatarUrl?: string;
   status: RoommateListingStatus;
   createdAt: string;
+  availabilityConfirmedAt?: string;
+  availabilityRemindedAt?: string;
 }
 
 export interface RoommateConnection {
@@ -616,10 +618,15 @@ export interface RoommateConnection {
   creatorId: string;
   fee: number;
   paid: boolean;
-  /** Only true after owner accepts */
+  /** Only true after owner accepts and payment is verified */
   chatUnlocked: boolean;
   status: RoommateConnectionStatus;
   createdAt: string;
+  expiresAt?: string;
+  conversationId?: string;
+  listingTitle?: string;
+  seekerName?: string;
+  paymentStatus?: string;
 }
 
 export interface AgentAgreement {

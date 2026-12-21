@@ -40,12 +40,8 @@ import {
   MIN_LEAD_HOURS,
   SLOT_OVERLAP_HOURS,
 } from "./inspection-quote-rules";
-import { ROOMMATE_CONNECTION_FEE } from "./constants";
 import {
   canAccessRoommateChat,
-  getActiveRoommateConnection,
-  hasActiveRoommateReservation,
-  isRoommateListingAvailableForConnection,
 } from "./roommate-logic";
 import type { DayAvailability, DayKey, InspectorAvailabilityConfig } from "./types";
 import { canOpenAvailability, resolveAvailability } from "./inspector-availability";
@@ -346,7 +342,8 @@ interface FanectoActions {
     listing: Omit<RoommateListing, "id" | "createdAt" | "status" | "creatorId">,
     options?: { photos?: File[] },
   ) => Promise<{ ok: boolean; id?: string; error?: string; unsupported?: string[] }>;
-  payRoommateConnection: (listingId: string) => Promise<{ ok: boolean; error?: string; pending?: boolean; mock?: boolean }>;
+  requestRoommateConnection: (listingId: string) => Promise<{ ok: boolean; error?: string }>;
+  payRoommateConnection: (connectionId: string) => Promise<{ ok: boolean; error?: string; pending?: boolean; mock?: boolean }>;
   updateRoommateListing: (id: string, patch: Partial<RoommateListing>) => Promise<{ ok: boolean; error?: string }>;
   setRoommateListingStatus: (id: string, status: RoommateListing["status"]) => Promise<{ ok: boolean; error?: string }>;
   acceptRoommateConnection: (connectionId: string) => Promise<{ ok: boolean; error?: string }>;
@@ -619,17 +616,20 @@ export const useFanecto = createWithEqualityFn<FanectoState & FanectoActions>()(
         runLoader(set, get, "roommates", opts, async () => {
           // Public list is active-only. The signed-in caller also needs
           // ?mine=true so paused and closed posts show under My posts.
+          const viewer = get().sessionUserId;
           const publicRows = (await svcRoommates.listListings()).map(svcRoommates.toRoommateListing);
-          const mineRows = get().sessionUserId
+          if (get().sessionUserId !== viewer) return;
+          const mineRows = viewer
             ? (await svcRoommates.listMyListings()).map(svcRoommates.toRoommateListing)
             : [];
           const rows = mergeServerRows(publicRows, mineRows);
-          set((s) => ({ roommateListings: mergeServerRows(s.roommateListings, rows) }));
+          if (get().sessionUserId === viewer) set({ roommateListings: rows });
         }),
       loadConnections: (opts) =>
         runLoader(set, get, "connections", opts, async () => {
+          const viewer = get().sessionUserId;
           const rows = (await svcRoommates.listMyConnections()).map(svcRoommates.toRoommateConnection);
-          set((s) => ({ roommateConnections: mergeServerRows(s.roommateConnections, rows) }));
+          if (get().sessionUserId === viewer) set({ roommateConnections: rows });
         }),
       loadRentRequests: (opts) =>
         runLoader(set, get, "rentRequests", opts, async () => {
@@ -1230,7 +1230,7 @@ export const useFanecto = createWithEqualityFn<FanectoState & FanectoActions>()(
         if (conv.context === "roommate" && conv.roommateListingId) {
           const connection = s.roommateConnections.find(
             (c) =>
-              c.listingId === conv.roommateListingId &&
+              c.conversationId === conv.id &&
               c.paid &&
               ((c.seekerId === user.id && c.creatorId === conv.participantIds.find((id) => id !== user.id)) ||
                 (c.creatorId === user.id && c.seekerId === conv.participantIds.find((id) => id !== user.id))),
@@ -1947,37 +1947,38 @@ export const useFanecto = createWithEqualityFn<FanectoState & FanectoActions>()(
           return { ok: false, error: apiErrorText(err, "Could not publish the listing.") };
         }
       },
-      payRoommateConnection: async (listingId) => {
-        const user = get().currentUser();
-        if (!user) return { ok: false, error: "Not signed in." };
-        const listing = get().roommateListings.find((l) => l.id === listingId);
-        if (!listing) return { ok: false, error: "Listing not found." };
-        if (listing.creatorId === user.id) return { ok: false, error: "You cannot connect to your own post." };
-        if (!isRoommateListingAvailableForConnection(listing, get().roommateConnections)) {
-          return { ok: false, error: "This listing is not available for a new connection." };
-        }
-        const existing = getActiveRoommateConnection(listingId, user.id, get().roommateConnections);
-        if (existing?.paid && existing.status !== "declined") {
-          return { ok: false, error: "You already have an active request for this post." };
-        }
+      requestRoommateConnection: async (listingId) => {
         try {
-          // The ₦3,000 fee is charged server-side by the connect endpoint.
           const dto = await svcRoommates.connectToListing(listingId);
           const connection = svcRoommates.toRoommateConnection(dto);
+          set((st) => ({
+            roommateConnections: mergeServerRows(st.roommateConnections, [connection]),
+          }));
+          void get().loadConnections({ force: true });
+          return { ok: true };
+        } catch (err) {
+          return { ok: false, error: apiErrorText(err, "Could not send your request.") };
+        }
+      },
+      payRoommateConnection: async (connectionId) => {
+        try {
+          const dto = await svcRoommates.payConnection(connectionId);
+          const connection = svcRoommates.toRoommateConnection(dto);
+          set((st) => ({
+            roommateConnections: mergeServerRows(st.roommateConnections, [connection]),
+          }));
           if (dto.checkout_url) {
             svcPayments.redirectCheckout(dto.checkout_url);
             return { ok: true, pending: true };
           }
-          set((st) => ({
-            roommateConnections: mergeServerRows(st.roommateConnections, [connection]),
-          }));
-          void get()
-            .loadConnections({ force: true })
-            .then(() => get().loadPayments({ force: true }))
-            .then(() => get().loadConversations({ force: true }));
+          await get().loadConnections({ force: true });
+          void get().loadPayments({ force: true });
+          void get().loadConversations({ force: true });
+          if (dto.status === "payment_review") return { ok: false, error: "Payment under review. Do not pay again." };
           return { ok: true, pending: !dto.paid, mock: dto.payment_provider === "mock" || dto.payment_provider === "paystack_test" };
         } catch (err) {
-          return { ok: false, error: apiErrorText(err, "Could not connect to this listing.") };
+          void get().loadConnections({ force: true });
+          return { ok: false, error: apiErrorText(err, "Could not start checkout.") };
         }
       },
       updateRoommateListing: async (id, patch) => {
@@ -1994,6 +1995,7 @@ export const useFanecto = createWithEqualityFn<FanectoState & FanectoActions>()(
               listing.id === id ? { ...listing, ...row } : listing,
             ),
           }));
+          void get().loadConnections({ force: true });
           return { ok: true };
         } catch (err) {
           return { ok: false, error: apiErrorText(err, "Could not update the listing.") };

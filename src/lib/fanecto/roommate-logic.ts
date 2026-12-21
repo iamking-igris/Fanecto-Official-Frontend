@@ -11,32 +11,22 @@ export function getRoommateConnectionForUser(
 }
 
 export function canAccessRoommateChat(connection?: RoommateConnection | null): boolean {
-  return Boolean(connection && connection.paid && connection.status !== "declined" && connection.chatUnlocked);
+  return Boolean(connection && connection.paid && connection.status === "accepted" && connection.chatUnlocked);
 }
 
+/** Availability is controlled by the listing owner, not by paid connections. */
 export function hasActiveRoommateReservation(
-  listingId: string,
-  connections: RoommateConnection[],
+  _listingId: string,
+  _connections: RoommateConnection[],
 ): boolean {
-  return connections.some(
-    (c) => c.listingId === listingId && c.paid && (c.status === "pending" || c.status === "accepted"),
-  );
+  return false;
 }
 
 export function isRoommateListingAvailableForConnection(
   listing: RoommateListing,
-  connections: RoommateConnection[],
+  _connections: RoommateConnection[],
 ): boolean {
-  if (listing.status !== "active") return false;
-
-  const acceptedCount = connections.filter(
-    (c) => c.listingId === listing.id && c.paid && c.status === "accepted",
-  ).length;
-
-  if (acceptedCount >= listing.roommatesWanted) return false;
-  return !connections.some(
-    (c) => c.listingId === listing.id && c.paid && c.status === "pending",
-  );
+  return listing.status === "active";
 }
 
 export function getActiveRoommateConnection(

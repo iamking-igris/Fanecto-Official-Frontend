@@ -5,7 +5,7 @@
  * connect/connection.pay/accept/decline are `agreed`). Update and status share
  * `PATCH /roommates/listings/{id}`.
  *
- * The server sets the connection fee and verifies payment before sending the request; `ROOMMATE_CONNECTION_FEE` is display-only.
+ * The server sets the connection fee and verifies payment after owner approval; `ROOMMATE_CONNECTION_FEE` is display-only.
  */
 
 import { api } from "../client.ts";
@@ -38,6 +38,8 @@ export interface ListingDto {
   level?: string | null;
   images?: string[] | null;
   creator_avatar_url?: string | null;
+  availability_confirmed_at?: string | null;
+  availability_reminded_at?: string | null;
 }
 
 export interface ConnectionDto {
@@ -49,6 +51,9 @@ export interface ConnectionDto {
   paid: boolean;
   chat_unlocked: boolean;
   conversation_id: string | null;
+  expires_at?: string | null;
+  listing_title?: string | null;
+  seeker_name?: string | null;
   checkout_url?: string | null;
   payment_reference?: string | null;
   payment_status?: string | null;
@@ -174,6 +179,8 @@ export function toRoommateListing(dto: ListingDto): RoommateListing {
     ...(avatar ? { avatarUrl: avatar } : {}),
     status: (LISTING_STATUSES.includes(dto.status) ? dto.status : "active") as RoommateListingStatus,
     createdAt: dto.created_at,
+    availabilityConfirmedAt: dto.availability_confirmed_at ?? undefined,
+    availabilityRemindedAt: dto.availability_reminded_at ?? undefined,
   };
 }
 
@@ -229,10 +236,15 @@ export function toRoommateConnection(dto: ConnectionDto): RoommateConnection {
     paid: dto.paid,
     chatUnlocked: dto.chat_unlocked,
     status:
-      dto.status === "accepted" || dto.status === "declined" || dto.status === "pending" || dto.status === "payment_pending" || dto.status === "payment_review"
+      dto.status === "accepted" || dto.status === "declined" || dto.status === "pending" || dto.status === "payment_pending" || dto.status === "payment_review" || dto.status === "approved" || dto.status === "checkout_pending" || dto.status === "expired"
         ? dto.status
         : "pending",
     createdAt: dto.created_at,
+    expiresAt: dto.expires_at ?? undefined,
+    conversationId: dto.conversation_id ?? undefined,
+    listingTitle: dto.listing_title ?? undefined,
+    seekerName: dto.seeker_name ?? undefined,
+    paymentStatus: dto.payment_status ?? undefined,
   };
 }
 
@@ -289,11 +301,18 @@ export function updateListing(listingId: string, input: ListingUpdateInput): Pro
 
 /**
  * POST /api/v1/roommates/listings/{id}/connect — requests a connection.
- * Charges the ₦3,000 fee server-side before creating the connection.
+ * Sends a free request for owner approval.
  */
 export function connectToListing(listingId: string): Promise<ConnectionDto> {
   return api.post<ConnectionDto>(
     `/api/v1/roommates/listings/${encodeURIComponent(listingId)}/connect`,
+  );
+}
+
+/** The seeker can pay only after an owner approves the request. */
+export function payConnection(connectionId: string): Promise<ConnectionDto> {
+  return api.post<ConnectionDto>(
+    `/api/v1/roommates/connections/${encodeURIComponent(connectionId)}/pay`,
   );
 }
 
