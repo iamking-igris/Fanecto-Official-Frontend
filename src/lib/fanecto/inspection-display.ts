@@ -17,7 +17,7 @@ export function inspectionDisplay(job: Inspection, quotes: InspectionQuote[]) {
   const latest = job.latestQuoteId
     ? quotes.find((quote) => quote.id === job.latestQuoteId)
     : quotes.filter((quote) => quote.inspectionId === job.id)
-        .sort((a, b) => b.version - a.version || b.createdAt.localeCompare(a.createdAt))[0];
+        .sort((a, b) => (b.version ?? 0) - (a.version ?? 0) || b.createdAt.localeCompare(a.createdAt))[0];
   const quote = latest && ["awaiting_student", "accepted", "payment_pending", "paid"].includes(latest.status)
     ? latest : undefined;
   return {
