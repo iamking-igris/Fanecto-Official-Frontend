@@ -511,7 +511,7 @@ export function ChatRent({ id, chatId }: { id: string; chatId: string }) {
   );
   const loader = useFanecto((s) => s.loaders.rentRequests);
   if (!r)
-    return loader.loading ? (
+    return loader.loaded && !loader.error ? null : loader.loading ? (
       <Loading kind="thread" />
     ) : (
       <Button variant="outline" onClick={() => refreshRent()}>
@@ -539,6 +539,9 @@ export function RentSchedule({ dashboard = false }: { dashboard?: boolean }) {
         : !outstanding(r)),
   );
   const actual = rows.filter((r) => !r.test && r.status === "paid");
+  const testPaid = rows.filter((r) => r.test && r.status === "paid");
+  const ordinaryList = list.filter((r) => !r.test);
+  const testList = list.filter((r) => r.test);
   if (loader.error && !rows.length)
     return (
       <Button variant="outline" onClick={() => refreshRent()}>
@@ -576,17 +579,34 @@ export function RentSchedule({ dashboard = false }: { dashboard?: boolean }) {
           </p>
         </div>
       )}
+      {provider && testPaid.length > 0 && (
+        <div className="grid gap-2 rounded-2xl border border-dashed bg-card p-4">
+          <h3 className="font-semibold">Test payments</h3>
+          <Pair label="Test rent collected" value={money(testPaid.reduce((a, r) => a + r.annualRent, 0))} />
+          <Pair label="Test fees" value={money(testPaid.reduce((a, r) => a + Math.max(0, r.totalPayable - r.annualRent - r.deposit), 0))} />
+          <Pair label="Test net rent" value={money(testPaid.reduce((a, r) => a + (r.netRent ?? 0), 0))} />
+          <p className="text-xs text-muted-foreground">Excluded from real earnings and payouts.</p>
+        </div>
+      )}
       {!list.length ? (
         <p className="text-sm text-muted-foreground">
           {provider
             ? "Send a rent request from a property chat."
             : "Your tenancy dates and receipts will appear here after payment."}
         </p>
-      ) : (
+      ) : ordinaryList.length ? (
         <div className="grid gap-3 sm:grid-cols-2">
-          {list.map((r) => (
+          {ordinaryList.map((r) => (
             <RentCard key={r.id} r={r} />
           ))}
+        </div>
+      ) : null}
+      {testList.length > 0 && (
+        <div className="space-y-3">
+          <h3 className="font-semibold">Test records</h3>
+          <div className="grid gap-3 sm:grid-cols-2">
+            {testList.map((r) => <RentCard key={r.id} r={r} />)}
+          </div>
         </div>
       )}
     </section>

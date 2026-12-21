@@ -1,4 +1,4 @@
-import { ProfileRecord, useProvider } from "./provider-profile";
+import { ProfileRating, ProfileRecord, useProvider } from "./provider-profile";
 import { Skeleton } from "@/components/ui/skeleton";
 import { useState } from "react";
 import { toast } from "sonner";
@@ -167,9 +167,7 @@ export function ProfilePanel() {
             <VerificationPill status={user.verificationStatus} />
             <FanectoVerifiedBadge user={user} />
           </div>
-          {provider && !record ? (error ? <Button variant="ghost" onClick={retry}>Retry job history</Button> : <Skeleton className="h-4 w-24"/>) : record?.rating!=null ? (
-            <Stars value={record.rating} count={record.review_count}/>
-          ) : user.rating != null && user.reviewCount ? (
+          {provider ? (record ? <ProfileRating p={record} /> : error ? <Button variant="ghost" onClick={retry}>Retry job history</Button> : <Skeleton className="h-4 w-24"/>) : user.rating != null && user.reviewCount ? (
             <Stars value={user.rating} count={user.reviewCount} />
           ) : (
             <p className="text-sm text-muted-foreground">No reviews yet</p>

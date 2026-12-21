@@ -17,6 +17,9 @@ export interface ProviderProfile {
   identity_verified: boolean;
   fanecto_verified: boolean;
   completed: number;
+  test_completed?: number;
+  test_review_count?: number;
+  test_rating?: number | null;
   rating: number | null;
   review_count: number;
   work: Job[];
