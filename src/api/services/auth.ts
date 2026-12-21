@@ -13,7 +13,7 @@
 
 import { api } from "../client.ts";
 import { setAccessToken } from "../session.ts";
-import type { Role, User } from "@/lib/fanecto/types";
+import type { InspectorAvailabilityConfig, Role, User } from "@/lib/fanecto/types";
 
 // --- Backend DTOs (verified against app/schemas/auth.py) --------------------
 
@@ -31,6 +31,12 @@ export interface UserPublicDto {
   phone?: string | null;
   avatar_url?: string | null;
   inspector_activated?: boolean;
+  inspector_availability?: {
+    status: InspectorAvailabilityConfig["status"];
+    week: InspectorAvailabilityConfig["week"];
+    service_areas: string[];
+    updated_at?: string | null;
+  } | null;
   bio?: string | null;
   school?: string | null;
   campus?: string | null;
@@ -137,6 +143,13 @@ export function toFanectoUser(dto: UserPublicDto): User {
       : "unverified",
     fanectoVerified: dto.fanecto_verified,
     joinedAt: textOrEmpty(dto.created_at),
+    availability: dto.inspector_availability ? {
+      status: dto.inspector_availability.status,
+      week: dto.inspector_availability.week,
+      serviceAreas: dto.inspector_availability.service_areas,
+      updatedAt: dto.inspector_availability.updated_at ?? undefined,
+    } : undefined,
+    serviceAreas: dto.inspector_availability?.service_areas,
     feeRangeMin: feeMin,
     feeRangeMax: feeMax,
     identityDocumentLabel: documentLabel || undefined,
@@ -274,4 +287,12 @@ export function changePassword(input: {
  */
 export function startGoogle(): Promise<GoogleStartDto> {
   return api.get<GoogleStartDto>("/api/v1/auth/google", { auth: false });
+}
+
+/** Save an inspector's own schedule and service areas; server is authoritative. */
+export async function saveAvailability(config: InspectorAvailabilityConfig): Promise<User> {
+  const dto = await api.put<UserPublicDto>("/api/v1/inspections/availability", {
+    status: config.status, week: config.week, service_areas: config.serviceAreas,
+  });
+  return toFanectoUser(dto);
 }

@@ -69,14 +69,13 @@ function View({ id }: { id: string }) {
   const cachedProperty = useFanecto((s) => s.properties.find((p) => p.id === inspection?.propertyId));
   const client = useFanecto((s) => s.users.find((u) => u.id === inspection?.seekerId));
   const conversations = useFanecto((s) => s.conversations);
-  const acceptInspection = useFanecto((s) => s.acceptInspection);
   const declineInspection = useFanecto((s) => s.declineInspection);
   const saveDraft = useFanecto((s) => s.saveInspectionReportDraft);
   const completeInspection = useFanecto((s) => s.completeInspection);
   const createInspectionQuote = useFanecto((s) => s.createInspectionQuote);
-  const existingQuotes = useFanecto((s) => s.inspectionQuotes.filter((q) => q.inspectionId === id));
+  const allQuotes = useFanecto((s) => s.inspectionQuotes);
+  const existingQuotes = useMemo(() => allQuotes.filter((q) => q.inspectionId === id), [allQuotes, id]);
 
-  const [acceptOpen, setAcceptOpen] = useState(false);
   const [declineOpen, setDeclineOpen] = useState(false);
   const [submitOpen, setSubmitOpen] = useState(false);
   const [showReport, setShowReport] = useState(false);
@@ -109,13 +108,13 @@ function View({ id }: { id: string }) {
   const property = inspectionProperty(inspection, cachedProperty);
   const { quote, total, split, when, proposed } = inspectionDisplay(inspection, existingQuotes);
   const conversationId = inspection.conversationId ?? conv?.id;
-  const canRespond = ["awaiting_confirmation", "paid"].includes(inspection.status);
+  const canDecline = inspection.status === "requested" && !quote && !inspection.paidAt;
   const awaitingAuth = inspection.status === "awaiting_property_authorization";
   const canStart =
     ["confirmed", "scheduled"].includes(inspection.status) &&
-    inspection.propertyAuthorizationStatus === "approved";
+    inspection.propertyAuthorizationStatus === "approved" && Boolean(inspection.paidAt);
   const canSubmitReport = ["confirmed", "scheduled", "in_progress"].includes(inspection.status) &&
-    (inspection.propertyAuthorizationStatus === "approved" || inspection.status === "in_progress");
+    inspection.propertyAuthorizationStatus === "approved" && Boolean(inspection.paidAt);
   const isDone = ["report_ready", "completed", "settlement_pending", "settled"].includes(
     inspection.status,
   );
@@ -342,20 +341,15 @@ function View({ id }: { id: string }) {
         </Card>
       ) : null}
 
-      {canRespond ? (
-        <Card className="flex flex-wrap gap-2 p-4">
-          <Button onClick={() => setAcceptOpen(true)}>Accept inspection</Button>
-          <Button variant="outline" onClick={() => setDeclineOpen(true)}>
-            Decline inspection
-          </Button>
-        </Card>
+      {canDecline ? (
+        <Button variant="outline" onClick={() => setDeclineOpen(true)}>Decline request</Button>
       ) : null}
 
       {awaitingAuth ? (
         <Card className="space-y-2 p-4">
           <p className="font-medium">Waiting for property authorization</p>
           <p className="text-sm text-muted-foreground">
-            You accepted this job. The landlord or authorized agent must approve access before the appointment is
+            Payment is confirmed. The landlord or authorized agent must approve access before the appointment is
             confirmed. You cannot start the inspection or submit a report yet.
           </p>
         </Card>
@@ -472,48 +466,6 @@ function View({ id }: { id: string }) {
         </DialogContent>
       </Dialog>
 
-      {/* Accept modal */}
-      <Dialog open={acceptOpen} onOpenChange={setAcceptOpen}>
-        <DialogContent>
-          <DialogHeader>
-            <DialogTitle>Accept this inspection?</DialogTitle>
-          </DialogHeader>
-          <div className="space-y-2 text-sm">
-            <p className="font-medium">{property.title}</p>
-            <p className="text-muted-foreground">
-              {property.area} ·{" "}
-              {inspection.scheduledAt ? formatDateTime(inspection.scheduledAt) : "Time TBC"}
-            </p>
-            <p>
-              Student total {formatNaira(inspection.fee)} · You receive{" "}
-              {split ? formatNaira(split.inspector) : "—"}
-            </p>
-            <p className="text-muted-foreground">
-              Accepting does not authorize property access. The landlord or agent must still approve before the
-              visit is confirmed.
-            </p>
-          </div>
-          <DialogFooter>
-            <Button variant="outline" onClick={() => setAcceptOpen(false)}>
-              Cancel
-            </Button>
-            <Button
-              onClick={async () => {
-                const r = await acceptInspection(id);
-                if (!r.ok) {
-                  toast.error(r.error ?? "Could not accept.");
-                  return;
-                }
-                setAcceptOpen(false);
-                toast.success("Accepted — waiting for property authorization");
-              }}
-            >
-              Accept inspection
-            </Button>
-          </DialogFooter>
-        </DialogContent>
-      </Dialog>
-
       {/* Decline modal */}
       <Dialog open={declineOpen} onOpenChange={setDeclineOpen}>
         <DialogContent>
@@ -521,8 +473,7 @@ function View({ id }: { id: string }) {
             <DialogTitle>Decline inspection?</DialogTitle>
           </DialogHeader>
           <p className="text-sm text-muted-foreground">
-            This will notify the client that you cannot take the appointment. If payment was already
-            made, payment status will show as under review.
+            This will notify the student that you cannot accept this unpaid request. No payment has been made.
           </p>
           <DialogFooter>
             <Button variant="outline" onClick={() => setDeclineOpen(false)}>

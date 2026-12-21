@@ -63,9 +63,7 @@ export function resolveAvailability(user: User | null | undefined): InspectorAva
     return {
       status: user.availability.status ?? "not_configured",
       week,
-      serviceAreas: user.availability.serviceAreas?.length
-        ? [...user.availability.serviceAreas]
-        : [...(user.serviceAreas ?? [])],
+      serviceAreas: [...(user.availability.serviceAreas ?? user.serviceAreas ?? [])],
       updatedAt: user.availability.updatedAt,
     };
   }

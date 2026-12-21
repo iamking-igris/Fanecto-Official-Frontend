@@ -7,6 +7,7 @@ import { Flag, Heart, MessageSquare, Share2 } from "lucide-react";
 import { useEffect, useMemo, useState } from "react";
 import { toast } from "sonner";
 import { isApiError } from "@/api/errors";
+import { listInspectors, type DirectoryInspector } from "@/api/services/profiles";
 import { getProperty, toProperty } from "@/api/services/properties";
 import { ErrorState } from "@/components/fanecto/empty-state";
 import { PropertyTourVideo } from "@/components/fanecto/video-upload";
@@ -130,30 +131,14 @@ function PropertyDetailPage() {
   const [fetchState, setFetchState] = useState<"loading" | "ready" | "missing" | "error">("loading");
   const [fetchError, setFetchError] = useState<string | null>(null);
   const property = fetched;
-  const inspectionsAll = useFanecto((s) => s.inspections);
-  const reviewsAll = useFanecto((s) => s.reviews);
-  const inspectorsPool = useFanecto((s) => {
-    const active = s.users.filter((u) => u.role === "inspector" && u.accountStatus === "active");
-    const area = property?.area ?? "";
-    const city = property?.city ?? "";
-    const local = active.filter(
-      (u) =>
-        (u.serviceAreas?.length
-          ? u.serviceAreas.some(
-              (a) =>
-                a.toLowerCase().includes(area.toLowerCase()) ||
-                area.toLowerCase().includes(a.toLowerCase()),
-            )
-          : false) ||
-        u.city === city ||
-        !u.serviceAreas?.length,
-    );
-    return local.length ? local : active;
-  });
+  const [inspectorsPool, setInspectorsPool] = useState<DirectoryInspector[]>([]);
+  const [directoryLoading, setDirectoryLoading] = useState(false);
+  const [directoryError, setDirectoryError] = useState<string | null>(null);
+  const [directoryRetry, retryDirectory] = useState(0);
   const [sortMode, setSortMode] = useState<SortMode>("recommended");
   const list = useMemo(() => {
     const stats = new Map(
-      inspectorsPool.map((u) => [u.id, selectInspectorStats(u, inspectionsAll, reviewsAll)]),
+      inspectorsPool.map((u) => [u.id, selectInspectorStats(u, [], [])]),
     );
     return sortInspectors(
       inspectorsPool,
@@ -162,7 +147,7 @@ function PropertyDetailPage() {
       property?.area,
       property?.city,
     );
-  }, [inspectorsPool, inspectionsAll, reviewsAll, sortMode, property?.area, property?.city]);
+  }, [inspectorsPool, sortMode, property?.area, property?.city]);
   const saved = useFanecto((s) => s.savedIds.includes(id));
   const toggleSave = useFanecto((s) => s.toggleSave);
   const user = useCurrentFanectoUser();
@@ -214,6 +199,18 @@ function PropertyDetailPage() {
       if (searchParams.i) setInspectorId(searchParams.i);
     }
   }, [searchParams.inspect, searchParams.i]);
+
+  useEffect(() => {
+    if (!inspectOpen || !user || !["student", "seeker", "admin"].includes(user.role)) return;
+    let cancelled = false;
+    setDirectoryLoading(true);
+    setDirectoryError(null);
+    setInspectorsPool([]);
+    listInspectors().then(rows => { if (!cancelled) setInspectorsPool(rows); })
+      .catch(err => { if (!cancelled) setDirectoryError(isApiError(err) ? err.message : "Could not load inspectors."); })
+      .finally(() => { if (!cancelled) setDirectoryLoading(false); });
+    return () => { cancelled = true; };
+  }, [inspectOpen, user?.id, user?.role, directoryRetry]);
 
   if (fetchState === "loading") {
     return (
@@ -541,12 +538,13 @@ function PropertyDetailPage() {
               <option value="recommended">Recommended</option>
               <option value="highest_rated">Highest rated</option>
               <option value="most_experienced">Most experienced</option>
-              <option value="soonest">Soonest available</option>
             </select>
           </div>
-          {list.length === 0 ? (
+          {directoryError ? (
+            <div role="alert" className="space-y-2"><p>{directoryError}</p><Button variant="outline" onClick={() => retryDirectory(n => n + 1)}>Try again</Button></div>
+          ) : directoryLoading ? <Loading /> : list.length === 0 ? (
             <p className="rounded-xl border border-dashed border-border px-4 py-8 text-center text-sm text-muted-foreground">
-              No inspectors cover this area yet. Try another listing or check back soon.
+              No inspectors are accepting new requests right now. Check back soon.
             </p>
           ) : (
             <ul className="space-y-3">
@@ -576,7 +574,7 @@ function PropertyDetailPage() {
                           <span className="font-medium">{ins.displayName}</span>
                           <FanectoVerifiedBadge user={ins} compact />
                         </div>
-                        <InspectorCardMeta inspector={ins} inspections={inspectionsAll} reviews={reviewsAll} />
+                        <InspectorCardMeta inspector={ins} />
                       </div>
                     </div>
                   </button>
@@ -713,14 +711,10 @@ function PropertyDetailPage() {
 
 function InspectorCardMeta({
   inspector,
-  inspections,
-  reviews,
 }: {
-  inspector: import("@/lib/fanecto/types").User;
-  inspections: import("@/lib/fanecto/types").Inspection[];
-  reviews: import("@/lib/fanecto/types").Review[];
+  inspector: DirectoryInspector;
 }) {
-  const stats = selectInspectorStats(inspector, inspections, reviews);
+  const stats = selectInspectorStats(inspector, [], []);
   return (
     <>
       <div className="mt-0.5">
@@ -746,7 +740,8 @@ function InspectorCardMeta({
       <p className="mt-1 text-xs text-muted-foreground">
         Final fee and transport are agreed in chat, then confirmed on a payment request.
       </p>
-      <p className="mt-0.5 text-xs text-muted-foreground">Availability not set</p>
+      <p className="mt-0.5 text-xs text-muted-foreground">{inspector.directoryStatus === "open" ? "Open for inspection requests" : "Availability not set — confirm timing with inspector"}</p>
     </>
   );
 }
+

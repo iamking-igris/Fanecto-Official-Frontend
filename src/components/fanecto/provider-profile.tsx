@@ -216,6 +216,10 @@ export function ProviderDetails({ p, reload }: { p: ProviderProfile; reload: () 
     ["Account type", ROLE_LABEL[p.role]],
     ["Location", [p.area, p.city].filter(Boolean).join(", ")],
     ["About", p.bio],
+    ...(p.role === "inspector" ? [
+      ["Service areas", p.service_areas?.join(", ") || null],
+      ["Availability", p.availability_status === "open" ? "Open for requests" : p.availability_status === "paused" ? "Paused" : "Not set"],
+    ] : []),
   ];
   return (
     <>
@@ -247,4 +251,5 @@ export function ProviderDetails({ p, reload }: { p: ProviderProfile; reload: () 
     </>
   );
 }
+
 

@@ -53,7 +53,7 @@ export function selectInspectorEarnings(state: EarningsState, inspectorId: strin
         (p.status === "captured" ||
           p.status === "settled" ||
           p.status === "settlement_pending" ||
-          p.status === "refunded"),
+          p.status === "refunded" || p.status === "disputed"),
     ) as InspectionPayment | undefined;
 
     if (!payment) continue;
@@ -68,7 +68,7 @@ export function selectInspectorEarnings(state: EarningsState, inspectorId: strin
 
     const payout = state.payouts.find((p) => p.inspectionId === ins.id);
     const refunded =
-      payment.status === "refunded" ||
+      payment.status === "refunded" || payment.status === "disputed" ||
       ins.refundStatus === "refunded" ||
       ins.refundStatus === "initiated" ||
       ins.refundStatus === "processing";
@@ -103,7 +103,7 @@ export function selectInspectorEarnings(state: EarningsState, inspectorId: strin
     rows.push({
       inspectionId: ins.id,
       test: !!payment.test,
-      propertyTitle: prop?.title ?? "Property",
+      propertyTitle: ins.propertySummary?.title ?? prop?.title ?? "Property",
       date: ins.completedAt ?? ins.paidAt ?? payment.createdAt,
       quoteId: quote?.id,
       totalPayable: payment.amount,
@@ -132,4 +132,5 @@ export function sumInspectorShare(
     .filter((r) => buckets.includes(r.bucket))
     .reduce((a, r) => a + r.inspectorShare, 0);
 }
+
 

@@ -30,7 +30,8 @@ function View() {
   const [filter, setFilter] = useState<Filter>("all");
   const properties = useFanecto((s) => s.properties);
   const users = useFanecto((s) => s.users);
-  const inspections = useFanecto((s) => s.inspections.filter((i) => i.inspectorId === user?.id));
+  const allInspections = useFanecto((s) => s.inspections);
+  const inspections = useMemo(() => allInspections.filter((i) => i.inspectorId === user?.id), [allInspections, user?.id]);
 
   const filtered = useMemo(() => {
     return inspections.filter((i) => {

@@ -43,9 +43,8 @@ function View() {
   const user = useCurrentFanectoUser();
   const properties = useFanecto((s) => s.properties);
   const users = useFanecto((s) => s.users);
-  const inspections = useFanecto((s) =>
-    s.inspections.filter((i) => i.inspectorId === user?.id),
-  );
+  const allInspections = useFanecto((s) => s.inspections);
+  const inspections = useMemo(() => allInspections.filter((i) => i.inspectorId === user?.id), [allInspections, user?.id]);
   const quotes = useFanecto((s) => s.inspectionQuotes);
   const hasPayout = useSandboxAccount();
   useEffect(() => {
@@ -92,15 +91,13 @@ function View() {
   );
 
   const includeTests = usePaymentConfig()?.include_test_history === true;
-  const money = useFanecto((s) => {
+  const payments = useFanecto((s) => s.payments);
+  const payouts = useFanecto((s) => s.payouts);
+  const money = useMemo(() => {
     if (!user) return { eligible: 0, pending: 0, paid: 0 };
     const rows = selectInspectorEarnings(
       {
-        inspections: s.inspections,
-        payments: s.payments,
-        inspectionQuotes: s.inspectionQuotes,
-        payouts: s.payouts,
-        properties: s.properties,
+        inspections, payments, inspectionQuotes: quotes, payouts, properties,
       },
       user.id,
     );
@@ -109,7 +106,7 @@ function View() {
       pending: sumInspectorShare(rows.filter(r => includeTests || !r.test), ["pending"]),
       paid: sumInspectorShare(rows.filter(r => includeTests || !r.test), ["paid"]),
     };
-  });
+  }, [user?.id, inspections, payments, quotes, payouts, properties, includeTests]);
 
   const onboarding = user
     ? getInspectorOnboarding(user, hasPayout ? [{userId:user.id,status:"verified"}] : [], true)

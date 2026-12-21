@@ -207,7 +207,6 @@ function pickLocalFlags(u: User): Partial<User> {
     }),
     ...(u.identitySubmittedAt !== undefined && { identitySubmittedAt: u.identitySubmittedAt }),
     ...(u.identityReviewNote !== undefined && { identityReviewNote: u.identityReviewNote }),
-    ...(u.availability !== undefined && { availability: u.availability }),
     ...(u.notificationPreferences !== undefined && {
       notificationPreferences: u.notificationPreferences,
     }),
@@ -478,7 +477,7 @@ function now() {
  * is what drives the honest empty states.
  *
  * Only genuinely client-local state survives: session id, saved-listing ids,
- * dismissed prompts, the in-progress listing draft and availability edits.
+ * dismissed prompts, the in-progress listing draft.
  */
 const seed = (): FanectoState => ({
   users: [],
@@ -881,21 +880,29 @@ export const useFanecto = createWithEqualityFn<FanectoState & FanectoActions>()(
         }
       },
 
-      // The backend has no inspector-availability endpoint; availability is
-      // not persisted server-side yet.
-      saveInspectorAvailability: async (_patch) => {
-        return {
-          ok: false,
-          error:
-            "Saving inspector availability is not supported by the backend yet.",
-        };
+      saveInspectorAvailability: async (patch) => {
+        const user = get().currentUser();
+        if (!user || user.role !== "inspector") return { ok: false, error: "Sign in as an inspector." };
+        const next = { ...resolveAvailability(user), ...patch };
+        if (next.status === "open" && !canOpenAvailability(next).ok) {
+          next.status = "paused";
+        }
+        try {
+          const updated = await svcAuth.saveAvailability(next);
+          if (get().sessionUserId !== user.id) return { ok: false, error: "Session changed." };
+          set((s) => ({ users: s.users.map((u) => u.id === user.id ? { ...u, ...updated, ...pickLocalFlags(u) } : u) }));
+          return { ok: true };
+        } catch (err) {
+          return { ok: false, error: apiErrorText(err, "Could not save availability.") };
+        }
       },
-      setInspectorAvailabilityStatus: async (_status) => {
-        return {
-          ok: false,
-          error:
-            "Changing inspector availability status is not supported by the backend yet.",
-        };
+      setInspectorAvailabilityStatus: async (status) => {
+        const user = get().currentUser();
+        if (!user || user.role !== "inspector") return { ok: false, error: "Sign in as an inspector." };
+        if (status === "open" && !canOpenAvailability(resolveAvailability(user)).ok) {
+          return { ok: false, error: "Add working hours and a service area first." };
+        }
+        return get().saveInspectorAvailability({ status });
       },
       submitSupportTicket: async (input) => {
         const user = get().currentUser();
@@ -1356,14 +1363,16 @@ export const useFanecto = createWithEqualityFn<FanectoState & FanectoActions>()(
         };
       },
       declineInspection: async (inspectionId) => {
-        // No backend endpoint declines an inspection directly. The real flow is
-        // declining the quote (respond_inspection_quote).
-        void inspectionId;
-        return {
-          ok: false,
-          error:
-            "Declining an inspection directly is not supported. Decline the pending quote instead.",
-        };
+        const user = get().currentUser();
+        if (!user || user.role !== "inspector") return { ok: false, error: "Sign in as an inspector." };
+        try {
+          const dto = await svcInspections.declineInquiry(inspectionId);
+          if (get().sessionUserId !== user.id) return { ok: false, error: "Session changed." };
+          set((s) => ({ inspections: mergeServerRows(s.inspections, [svcInspections.toInspection(dto)]) }));
+          return { ok: true };
+        } catch (err) {
+          return { ok: false, error: apiErrorText(err, "Could not decline request.") };
+        }
       },
       // The backend auto-creates a refund only when property access is declined
       // (decide_access). There is no manual refund-start endpoint.
@@ -1453,13 +1462,17 @@ export const useFanecto = createWithEqualityFn<FanectoState & FanectoActions>()(
           return { ok: false, error: apiErrorText(err, "Could not suggest a time.") };
         }
       },
-      // No backend endpoint starts an inspection (no "in_progress" transition).
-      startInspection: async (_inspectionId) => {
-        return {
-          ok: false,
-          error:
-            "Starting an inspection is not supported by the backend yet. Use the quote and report flow.",
-        };
+      startInspection: async (inspectionId) => {
+        const user = get().currentUser();
+        if (!user || user.role !== "inspector") return { ok: false, error: "Sign in as an inspector." };
+        try {
+          const dto = await svcInspections.startVisit(inspectionId);
+          if (get().sessionUserId !== user.id) return { ok: false, error: "Session changed." };
+          set((s) => ({ inspections: mergeServerRows(s.inspections, [svcInspections.toInspection(dto)]) }));
+          return { ok: true };
+        } catch (err) {
+          return { ok: false, error: apiErrorText(err, "Could not start inspection.") };
+        }
       },
 
       saveInspectionReportDraft: (inspectionId, report) => {
@@ -1492,13 +1505,7 @@ export const useFanecto = createWithEqualityFn<FanectoState & FanectoActions>()(
         if (!guard.ok) return { ok: false, error: guard.reason };
         // One report only
         if (ins.reportStatus === "ready") return { ok: false, error: "Report already submitted." };
-        const hasPay = get().payments.some(
-          (p) =>
-            p.kind === "inspection" &&
-            (p as { inspectionId?: string }).inspectionId === inspectionId &&
-            (p.status === "captured" || p.status === "settled" || p.status === "settlement_pending"),
-        );
-        if (!hasPay) return { ok: false, error: "Payment must be captured before submitting a report." };
+        if (!ins.paidAt) return { ok: false, error: "Payment must be captured before submitting a report." };
 
         try {
           // Server submission: sets report_status=ready + completed_at and

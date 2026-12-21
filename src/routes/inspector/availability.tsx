@@ -1,5 +1,5 @@
 import { createFileRoute } from "@tanstack/react-router";
-import { useMemo, useState } from "react";
+import { useMemo, useRef, useState } from "react";
 import { toast } from "sonner";
 import { PageHeader } from "@/components/fanecto/page-header";
 import { RoleGate } from "@/components/layout/role-gate";
@@ -69,6 +69,15 @@ function AvailabilityCenter() {
   const [copyOpen, setCopyOpen] = useState(false);
   const [copyTargets, setCopyTargets] = useState<DayKey[]>([]);
   const [saving, setSaving] = useState(false);
+  const saveLock = useRef(false);
+
+  async function save<T>(work: () => Promise<T>): Promise<T | undefined> {
+    if (saveLock.current) return;
+    saveLock.current = true;
+    setSaving(true);
+    try { return await work(); }
+    finally { saveLock.current = false; setSaving(false); }
+  }
 
   if (!user) return null;
 
@@ -87,8 +96,7 @@ function AvailabilityCenter() {
     configuredDays === 0 && cfg.serviceAreas.length === 0 && cfg.status !== "open";
 
   async function persistWeek(dayKey: DayKey, nextDay: typeof day) {
-    setSaving(true);
-    try {
+    return save(async () => {
       const res = await saveInspectorAvailability({
         week: { ...cfg.week, [dayKey]: nextDay },
         serviceAreas: cfg.serviceAreas,
@@ -98,9 +106,8 @@ function AvailabilityCenter() {
       });
       if (!res.ok) toast.error(res.error ?? "Could not save");
       else toast.success("Schedule updated");
-    } finally {
-      setSaving(false);
-    }
+      return res.ok;
+    });
   }
 
   function openSlotEditor(d: DayKey, editing?: AvailabilityTimeSlot) {
@@ -110,7 +117,7 @@ function AvailabilityCenter() {
     setSlotError(null);
   }
 
-  function saveSlot() {
+  async function saveSlot() {
     const d = slotEditor.day;
     const current = cfg.week[d];
     const existing = current.slots ?? [];
@@ -128,8 +135,7 @@ function AvailabilityCenter() {
       slots = [...existing, { id: nid(), start, end }];
     }
     slots = [...slots].sort((a, b) => a.start.localeCompare(b.start));
-    persistWeek(d, { mode: "available", slots });
-    setSlotEditor({ open: false, day: d });
+    if (await persistWeek(d, { mode: "available", slots })) setSlotEditor({ open: false, day: d });
   }
 
   function removeSlot(d: DayKey, id: string) {
@@ -146,89 +152,96 @@ function AvailabilityCenter() {
     persistWeek(d, { mode: "unavailable", slots: current.slots ?? [] });
   }
 
-  function reenableDay(d: DayKey) {
+  async function reenableDay(d: DayKey) {
     const current = cfg.week[d];
     if ((current.slots ?? []).length > 0) {
       persistWeek(d, { mode: "available", slots: current.slots });
     } else {
-      persistWeek(d, { mode: "unconfigured", slots: [] });
-      openSlotEditor(d);
+      if (await persistWeek(d, { mode: "unconfigured", slots: [] })) openSlotEditor(d);
     }
   }
 
   async function addArea() {
-    const name = normalizeAreaName(areaInput);
-    if (!name) {
-      toast.error("Enter an area name");
-      return;
-    }
-    if (isDuplicateArea(name, cfg.serviceAreas)) {
-      toast.error("That area is already on your list");
-      return;
-    }
-    const res = await saveInspectorAvailability({
-      serviceAreas: [...cfg.serviceAreas, name],
-      week: cfg.week,
-      status: cfg.status === "not_configured" ? "paused" : cfg.status,
+    await save(async () => {
+      const name = normalizeAreaName(areaInput);
+      if (!name) {
+        toast.error("Enter an area name");
+        return;
+      }
+      if (isDuplicateArea(name, cfg.serviceAreas)) {
+        toast.error("That area is already on your list");
+        return;
+      }
+      const res = await saveInspectorAvailability({
+        serviceAreas: [...cfg.serviceAreas, name],
+        week: cfg.week,
+        status: cfg.status === "not_configured" ? "paused" : cfg.status,
     });
     if (!res.ok) toast.error(res.error ?? "Could not save");
     else {
       toast.success("Service area added");
       setAreaInput("");
     }
+    });
   }
 
   async function removeArea(name: string) {
-    const res = await saveInspectorAvailability({
-      serviceAreas: cfg.serviceAreas.filter((a) => a !== name),
-      week: cfg.week,
-      status: cfg.status,
+    await save(async () => {
+      const res = await saveInspectorAvailability({
+        serviceAreas: cfg.serviceAreas.filter((a) => a !== name),
+        week: cfg.week,
+        status: cfg.status,
     });
     if (!res.ok) toast.error(res.error ?? "Could not save");
     else toast.success("Service area removed");
+    });
   }
 
   async function toggleOpen(next: boolean) {
-    if (next) {
-      const res = await setInspectorAvailabilityStatus("open");
-      if (!res.ok) {
-        toast.error(res.error ?? "Finish setup first");
-        document.getElementById("schedule-section")?.scrollIntoView({ behavior: "smooth" });
-        return;
+    await save(async () => {
+      if (next) {
+        const res = await setInspectorAvailabilityStatus("open");
+        if (!res.ok) {
+          toast.error(res.error ?? "Finish setup first");
+          document.getElementById("schedule-section")?.scrollIntoView({ behavior: "smooth" });
+          return;
+        }
+        toast.success("You're open for new inspection requests");
+      } else {
+        const res = await setInspectorAvailabilityStatus("paused");
+        if (!res.ok) toast.error(res.error ?? "Could not update");
+        else toast.message("Availability paused — your schedule is saved");
       }
-      toast.success("You're open for new inspection requests");
-    } else {
-      const res = await setInspectorAvailabilityStatus("paused");
-      if (!res.ok) toast.error(res.error ?? "Could not update");
-      else toast.message("Availability paused — your schedule is saved");
-    }
+    });
   }
 
   async function copyToDays() {
-    if (!copyTargets.length) {
-      toast.error("Choose at least one day");
-      return;
-    }
-    const source = cfg.week[selectedDay];
-    if (source.mode !== "available" || !source.slots.length) {
-      toast.error("Select a day with hours to copy");
-      return;
-    }
-    const week = { ...cfg.week };
-    for (const t of copyTargets) {
-      if (t === selectedDay) continue;
-      week[t] = {
-        mode: "available",
-        slots: source.slots.map((s) => ({ ...s, id: nid() })),
-      };
-    }
-    const res = await saveInspectorAvailability({ week, serviceAreas: cfg.serviceAreas, status: cfg.status });
-    if (!res.ok) toast.error(res.error ?? "Could not copy");
-    else {
-      toast.success("Hours copied");
-      setCopyOpen(false);
-      setCopyTargets([]);
-    }
+    await save(async () => {
+      if (!copyTargets.length) {
+        toast.error("Choose at least one day");
+        return;
+      }
+      const source = cfg.week[selectedDay];
+      if (source.mode !== "available" || !source.slots.length) {
+        toast.error("Select a day with hours to copy");
+        return;
+      }
+      const week = { ...cfg.week };
+      for (const t of copyTargets) {
+        if (t === selectedDay) continue;
+        week[t] = {
+          mode: "available",
+          slots: source.slots.map((s) => ({ ...s, id: nid() })),
+        };
+      }
+      const res = await saveInspectorAvailability({ week, serviceAreas: cfg.serviceAreas, status: cfg.status });
+      if (!res.ok) toast.error(res.error ?? "Could not copy");
+      else {
+        toast.success("Hours copied");
+        setCopyOpen(false);
+        setCopyTargets([]);
+      }
+    });
   }
 
   const statusCopy =
@@ -378,16 +391,16 @@ function AvailabilityCenter() {
             <h3 className="font-medium">{DAY_LABELS[selectedDay]}</h3>
             <div className="flex flex-wrap gap-2">
               {day.mode === "available" && day.slots.length > 0 ? (
-                <Button size="sm" variant="outline" onClick={() => setCopyOpen(true)}>
+                <Button disabled={saving} size="sm" variant="outline" onClick={() => setCopyOpen(true)}>
                   Copy hours…
                 </Button>
               ) : null}
               {day.mode !== "unavailable" ? (
-                <Button size="sm" variant="ghost" onClick={() => markUnavailable(selectedDay)}>
+                <Button disabled={saving} size="sm" variant="ghost" onClick={() => markUnavailable(selectedDay)}>
                   Mark unavailable
                 </Button>
               ) : (
-                <Button size="sm" variant="outline" onClick={() => reenableDay(selectedDay)}>
+                <Button disabled={saving} size="sm" variant="outline" onClick={() => reenableDay(selectedDay)}>
                   Make available
                 </Button>
               )}
@@ -406,7 +419,7 @@ function AvailabilityCenter() {
               <p className="mt-1 text-sm text-muted-foreground">
                 Add the time periods when you can take inspection appointments on this day.
               </p>
-              <Button className="mt-3" size="sm" onClick={() => openSlotEditor(selectedDay)}>
+              <Button disabled={saving} className="mt-3" size="sm" onClick={() => openSlotEditor(selectedDay)}>
                 Add time slot
               </Button>
             </div>
@@ -419,17 +432,17 @@ function AvailabilityCenter() {
                 >
                   <span className="text-sm font-medium tabular-nums">{formatSlot(s)}</span>
                   <div className="flex gap-2">
-                    <Button size="sm" variant="outline" onClick={() => openSlotEditor(selectedDay, s)}>
+                    <Button disabled={saving} size="sm" variant="outline" onClick={() => openSlotEditor(selectedDay, s)}>
                       Edit
                     </Button>
-                    <Button size="sm" variant="ghost" onClick={() => removeSlot(selectedDay, s.id)}>
+                    <Button disabled={saving} size="sm" variant="ghost" onClick={() => removeSlot(selectedDay, s.id)}>
                       Remove
                     </Button>
                   </div>
                 </li>
               ))}
               <li>
-                <Button size="sm" variant="outline" className="mt-1" onClick={() => openSlotEditor(selectedDay)}>
+                <Button disabled={saving} size="sm" variant="outline" className="mt-1" onClick={() => openSlotEditor(selectedDay)}>
                   Add time slot
                 </Button>
               </li>
@@ -466,6 +479,7 @@ function AvailabilityCenter() {
                 <button
                   type="button"
                   className="rounded-full px-1.5 text-muted-foreground hover:bg-secondary hover:text-foreground"
+                  disabled={saving}
                   aria-label={`Remove ${a}`}
                   onClick={() => removeArea(a)}
                 >
@@ -478,6 +492,8 @@ function AvailabilityCenter() {
 
         <div className="flex flex-col gap-2 sm:flex-row">
           <Input
+            disabled={saving}
+            maxLength={120}
             value={areaInput}
             onChange={(e) => setAreaInput(e.target.value)}
             placeholder="e.g. Yaba, Akoka, Surulere"
@@ -490,7 +506,7 @@ function AvailabilityCenter() {
             }}
             aria-label="Service area name"
           />
-          <Button className="min-h-11 sm:w-auto" onClick={addArea}>
+          <Button disabled={saving} className="min-h-11 sm:w-auto" onClick={addArea}>
             Add service area
           </Button>
         </div>
@@ -577,7 +593,7 @@ function AvailabilityCenter() {
             ))}
           </ul>
           <div className="mt-4 flex flex-col gap-2">
-            <Button className="min-h-11" onClick={copyToDays}>
+            <Button disabled={saving} className="min-h-11" onClick={copyToDays}>
               Copy hours
             </Button>
             <Button className="min-h-11" variant="outline" onClick={() => setCopyOpen(false)}>
