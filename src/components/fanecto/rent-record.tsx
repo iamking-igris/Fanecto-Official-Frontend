@@ -100,7 +100,7 @@ function download(r: Rent, receipt: boolean) {
     "Duration: " + rentTermLabel(r.periodStart, r.periodEnd),
     "Payment due: " + r.dueDate,
     "Rent: " + money(r.annualRent),
-    "Refundable caution deposit: " + money(r.deposit),
+    "Refundable caution fee: " + money(r.deposit),
     ...(r.totalPayable > r.annualRent + r.deposit ? ["Fanecto fee (5%): " + money(r.fanectoFee)] : []),
     "Total: " + money(r.totalPayable),
     "Status: " + labels[r.status],
@@ -205,7 +205,7 @@ function Review({
       <div className="space-y-2 rounded-xl bg-secondary/60 p-4">
         <Pair label="Rent" value={money(r.annualRent)} />
         {!!r.deposit && (
-          <Pair label="Refundable deposit" value={money(r.deposit)} />
+          <Pair label="Refundable caution fee" value={money(r.deposit)} />
         )}
         {r.totalPayable > r.annualRent + r.deposit && <Pair label="Fanecto fee (5%)" value={money(r.fanectoFee)} />}
         <div className="border-t pt-2">
@@ -418,7 +418,7 @@ export function RentCard({ r, chat = false }: { r: Rent; chat?: boolean }) {
       <div className="space-y-1.5 border-t pt-3">
         {outstanding(r) && <Pair label="Due" value={day(r.dueDate)} />}
         <Pair label="Rent" value={money(r.annualRent)} />
-        {!!r.deposit && <Pair label="Refundable deposit" value={money(r.deposit)} />}
+        {!!r.deposit && <Pair label="Refundable caution fee" value={money(r.deposit)} />}
         {r.totalPayable > r.annualRent + r.deposit && <Pair label="Fanecto fee (5%)" value={money(r.fanectoFee)} />}
         <Pair
           label={paid ? "Total paid" : "Total"}
@@ -554,7 +554,7 @@ export function RentSchedule({ dashboard = false }: { dashboard?: boolean }) {
             value={money(actual.reduce((a, r) => a + (r.netRent ?? 0), 0))}
           />
           <p className="text-xs text-muted-foreground">
-            Excludes deposits. Collection does not confirm
+            Excludes caution fees. Collection does not confirm
             payout.
           </p>
         </div>

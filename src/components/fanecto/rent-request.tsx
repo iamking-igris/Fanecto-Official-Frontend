@@ -229,7 +229,7 @@ function Form({
           {durationLabel && <Pair label="Total duration" value={durationLabel} />}
         </fieldset>
         <label className="grid gap-1.5">
-          Refundable caution deposit (₦)
+          Refundable caution fee (₦)
           <Input
             inputMode="numeric"
             placeholder="0"
@@ -292,7 +292,7 @@ function Form({
           <Textarea
             maxLength={2500}
             rows={3}
-            placeholder="House rules, key handover, deposit return terms…"
+            placeholder="House rules, key handover, caution fee refund terms…"
             required={Number(deposit) > 0}
             value={terms}
             onChange={(e) => setTerms(e.target.value)}
@@ -308,7 +308,7 @@ function Form({
             </strong>
           </div>
           <p className="text-xs text-muted-foreground">
-            The tenant pays the fee. Refundable deposits are excluded from the fee and your earnings.
+            The tenant pays the Fanecto fee. Refundable caution fees are excluded from the platform fee calculation and your earnings.
           </p>
         </div>
         {error && <p role="alert">{error}</p>}

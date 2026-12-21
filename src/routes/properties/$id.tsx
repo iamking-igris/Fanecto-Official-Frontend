@@ -508,7 +508,7 @@ function PropertyDetailPage() {
                 </Button>
               </div>
               <p className="mt-3 text-xs text-muted-foreground">
-                The tenant pays rent plus a 5% fee. Refundable deposits are charged separately without a fee.
+                The tenant pays rent plus a 5% fee. Refundable caution fees are not subject to the 5% platform fee.
               </p>
             </Card>
           </aside>

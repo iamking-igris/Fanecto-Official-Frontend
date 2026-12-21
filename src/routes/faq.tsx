@@ -6,7 +6,7 @@ export const Route = createFileRoute("/faq")({ component: FaqPage });
 
 const FAQS = [
   { q: "Does Fanecto verify legal ownership of a property?", a: "No. Fanecto reviews identity, relevant business documents, and listing evidence. That is not a legal title guarantee. Always complete your own legal and document checks." },
-  { q: "What is the rental platform fee?", a: "The tenant pays 5% on top of the agreed rent. A ₦500,000 rent costs ₦525,000 before any refundable deposit. Deposits are fee-free." },
+  { q: "What is the rental platform fee?", a: "The tenant pays 5% on top of the agreed rent. A ₦500,000 rent costs ₦525,000 before any refundable caution fee. Caution fees are exempt from the platform fee." },
   { q: "Do I need an agent to list or rent?", a: "No. Landlords can list directly. Agents are optional and must be verified before publishing. Any agent commission is agreed between landlord and agent and is separate from Fanecto’s 5% fee." },
   { q: "How do roommate connections work?", a: "Posting a roommate listing is free. The person who wants to connect pays ₦3,000 once. After payment, chat unlocks. There are no roommate reviews." },
   { q: "What does a physical inspection cover?", a: "An inspector visits the property and files a structured report on condition, utilities and how the unit compares to the listing. It is not legal title verification or a guarantee of safety or ownership." },
