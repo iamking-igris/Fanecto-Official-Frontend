@@ -21,6 +21,7 @@ import { useCurrentFanectoUser, useFanecto } from "@/lib/fanecto/store";
 import type { PaymentRequest as Rent } from "@/lib/fanecto/types";
 import { Pair, RequestRent, refreshRent } from "./rent-request";
 import { Loading } from "./loading";
+import { usePaymentConfig } from "./payment-pending";
 
 const day = (iso: string) =>
   new Date(iso).toLocaleDateString("en-GB", {
@@ -75,30 +76,13 @@ async function verify(reference: string) {
   else if (result.status === "review_required")
     toast.warning("Payment under review. Do not pay again.");
   else if (["paid", "captured", "settlement_pending", "settled"].includes(result.status))
-    toast.success(result.provider === "mock" || result.provider === "paystack_test" ? "Test payment confirmed" : "Payment confirmed");
+    toast.success("Payment confirmed");
   else toast.message("Payment status: " + result.status);
   refreshRent(undefined, true);
   const store = useFanecto.getState();
   void store.loadInspections({ force: true });
   void store.loadConnections({ force: true });
   void store.loadConversations({ force: true });
-}
-export function PaymentReturn() {
-  useEffect(() => {
-    const url = new URL(window.location.href);
-    const ref = url.searchParams.get("reference");
-    if (!ref || !/^(rent(?:-test|-live)?|insp|rm)-[a-f0-9-]{32,36}$/.test(ref)) return;
-    void verify(ref).then(() => {
-      url.searchParams.delete("reference");
-      url.searchParams.delete("trxref");
-      window.history.replaceState(window.history.state, "", url);
-    }).catch(() =>
-      toast.error(
-        "Confirmation unavailable. Use Check payment in your agreement.",
-      ),
-    );
-  }, []);
-  return null;
 }
 
 function download(r: Rent, receipt: boolean) {
@@ -190,11 +174,7 @@ function Review({
         }
         if (result.status !== "captured")
           throw new Error("Awaiting payment confirmation.");
-        toast.success(
-          result.provider === "mock"
-            ? "Test payment recorded. No money moved."
-            : "Payment confirmed",
-        );
+        toast.success("Payment confirmed");
       }
       close();
     } catch (e) {
@@ -209,7 +189,7 @@ function Review({
       <DialogHeader>
         <DialogTitle>Rental agreement</DialogTitle>
         <DialogDescription>
-          {r.propertyTitle} · {r.test ? "Test · " : ""}
+          {r.propertyTitle} · 
           {labels[r.status]}
         </DialogDescription>
       </DialogHeader>
@@ -317,8 +297,7 @@ function Review({
           )}
           {started && !seconds && (
             <p className="text-sm">
-              Reservation ended. Check your payment before requesting a new
-              agreement.
+              Reservation ended. We are checking your payment automatically before you request a new agreement.
             </p>
           )}
           {(!started || seconds > 0) && (
@@ -330,20 +309,17 @@ function Review({
                 ? "Please wait…"
                 : started
                   ? "Resume checkout"
-                  : (test ? "Test pay now · " : "Pay now · ") +
+                  : "Pay now · " +
                     money(r.totalPayable)}
             </Button>
           )}
         </>
       )}
       {!provider && started && r.status !== "paid" && !r.paymentId && (
-        <Button
-          variant="outline"
-          disabled={busy}
-          onClick={() => void act("check")}
-        >
-          Check payment
-        </Button>
+        <div className="space-y-2">
+          <p className="text-xs text-muted-foreground" role="status">Payment status updates automatically. If you have paid, do not pay again.</p>
+          <Button variant="outline" disabled={busy} onClick={() => void act("check")}>Check now</Button>
+        </div>
       )}
       {pending && (
         <Button
@@ -405,7 +381,6 @@ export function RentCard({ r, chat = false }: { r: Rent; chat?: boolean }) {
         </span>
         <div className="min-w-0 flex-1">
           <p className="text-xs font-semibold text-primary">
-            {r.test ? "Test · " : ""}
             {label}
           </p>
           <h3 className="font-semibold leading-snug">
@@ -530,11 +505,12 @@ export function ChatRent({ id, chatId }: { id: string; chatId: string }) {
 
 export function RentSchedule({ dashboard = false }: { dashboard?: boolean }) {
   const user = useCurrentFanectoUser();
+  const includeTests = usePaymentConfig()?.include_test_history === true;
   const provider = user?.role === "landlord" || user?.role === "agent";
   const loader = useFanecto((s) => s.loaders.rentRequests);
   const rows = useFanecto((s) =>
     s.paymentRequests.filter((r) =>
-      provider ? r.fromUserId === user?.id : r.toUserId === user?.id,
+      (includeTests || !r.test) && (provider ? r.fromUserId === user?.id : r.toUserId === user?.id),
     ),
   );
   const list = rows.filter(
@@ -545,10 +521,7 @@ export function RentSchedule({ dashboard = false }: { dashboard?: boolean }) {
           (r.status === "paid" && r.months && r.periodEnd > rentDay())
         : !outstanding(r)),
   );
-  const actual = rows.filter((r) => !r.test && r.status === "paid");
-  const testPaid = rows.filter((r) => r.test && r.status === "paid");
-  const ordinaryList = list.filter((r) => !r.test);
-  const testList = list.filter((r) => r.test);
+  const actual = rows.filter((r) => r.status === "paid");
   if (loader.error && !rows.length)
     return (
       <Button variant="outline" onClick={() => refreshRent()}>
@@ -581,18 +554,9 @@ export function RentSchedule({ dashboard = false }: { dashboard?: boolean }) {
             value={money(actual.reduce((a, r) => a + (r.netRent ?? 0), 0))}
           />
           <p className="text-xs text-muted-foreground">
-            Excludes deposits and test payments. Collection does not confirm
+            Excludes deposits. Collection does not confirm
             payout.
           </p>
-        </div>
-      )}
-      {provider && testPaid.length > 0 && (
-        <div className="grid gap-2 rounded-2xl border border-dashed bg-card p-4">
-          <h3 className="font-semibold">Test payments</h3>
-          <Pair label="Test rent collected" value={money(testPaid.reduce((a, r) => a + r.annualRent, 0))} />
-          <Pair label="Test fees" value={money(testPaid.reduce((a, r) => a + Math.max(0, r.totalPayable - r.annualRent - r.deposit), 0))} />
-          <Pair label="Test net rent" value={money(testPaid.reduce((a, r) => a + (r.netRent ?? 0), 0))} />
-          <p className="text-xs text-muted-foreground">Excluded from real earnings and payouts.</p>
         </div>
       )}
       {!list.length ? (
@@ -601,19 +565,11 @@ export function RentSchedule({ dashboard = false }: { dashboard?: boolean }) {
             ? "Send a rent request from a property chat."
             : "Your tenancy dates and receipts will appear here after payment."}
         </p>
-      ) : ordinaryList.length ? (
+      ) : (
         <div className="grid gap-3 sm:grid-cols-2">
-          {ordinaryList.map((r) => (
+          {list.map((r) => (
             <RentCard key={r.id} r={r} />
           ))}
-        </div>
-      ) : null}
-      {testList.length > 0 && (
-        <div className="space-y-3">
-          <h3 className="font-semibold">Test records</h3>
-          <div className="grid gap-3 sm:grid-cols-2">
-            {testList.map((r) => <RentCard key={r.id} r={r} />)}
-          </div>
         </div>
       )}
     </section>
