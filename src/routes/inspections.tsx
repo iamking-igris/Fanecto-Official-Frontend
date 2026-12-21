@@ -1,6 +1,8 @@
+import { inspectionDisplay, inspectionProperty } from "@/lib/fanecto/inspection-display";
+import { useInspectionDetail, useInspectionFeed } from "@/lib/fanecto/use-inspection-detail";
 import { Loading } from "@/components/fanecto/loading";
 import { createFileRoute, Link } from "@tanstack/react-router";
-import { useEffect, useMemo, useState } from "react";
+import { useMemo, useState } from "react";
 import { toast } from "sonner";
 import { EmptyState } from "@/components/fanecto/empty-state";
 import { PageHeader } from "@/components/fanecto/page-header";
@@ -46,12 +48,8 @@ function InspectionsRoute() {
 type Filter = "all" | "pending" | "upcoming" | "completed" | "cancelled";
 
 function InspectionsPage() {
-  const loader=useFanecto(s=>s.loaders.inspections);
-  useEffect(()=>{
-    const s=useFanecto.getState();
-    void s.loadInspections();
-    void s.loadProperties();
-  },[]);
+  const loader = useInspectionFeed();
+  const quotes = useFanecto((s) => s.inspectionQuotes);
   const { id, view } = Route.useSearch();
   const user = useCurrentFanectoUser();
   const [filter, setFilter] = useState<Filter>("all");
@@ -83,15 +81,12 @@ function InspectionsPage() {
     });
   }, [inspections, filter]);
 
-  const selected =
-    inspections.find((i) => i.id === id) ?? filtered[0] ?? inspections[0];
-  const property = properties.find((p) => p.id === selected?.propertyId);
-  const inspector = users.find((u) => u.id === selected?.inspectorId);
+  const selected = id ? inspections.find((i) => i.id === id) : filtered[0];
+  const detail = useInspectionDetail(id ?? selected?.id);
   const conv = conversations.find((c) => c.inspectionId === selected?.id);
-  const hasReport =
-    !!selected?.report &&
-    ["report_ready", "completed", "settlement_pending", "settled"].includes(selected.status);
-  const showReport = view === "report" && hasReport && selected;
+  const hasReport = selected?.reportStatus === "ready" || (!!selected?.report &&
+    ["report_ready", "completed", "settlement_pending", "settled"].includes(selected.status));
+  const showReport = view === "report" && selected;
 
   const tabs: { id: Filter; label: string }[] = [
     { id: "all", label: "All" },
@@ -101,7 +96,15 @@ function InspectionsPage() {
     { id: "cancelled", label: "Cancelled" },
   ];
 
-  if (!inspections.length && loader.error) return <p role="alert">{loader.error}</p>;
+  if (id && detail.loading) return <Loading />;
+  if (id && (detail.error || !selected)) return (
+    <div className="space-y-4">
+      <p role="alert">{detail.error ?? "Inspection unavailable."}</p>
+      <Button variant="outline" onClick={detail.retry}>Try again</Button>
+      <Button asChild variant="outline"><Link to="/inspections">Back to inspections</Link></Button>
+    </div>
+  );
+  if (!inspections.length && loader.error) return <div className="space-y-3"><p role="alert">{loader.error}</p><Button variant="outline" onClick={loader.retry}>Try again</Button></div>;
   if (!inspections.length && !loader.loaded) return <Loading/>;
   if (!inspections.length) {
     return (
@@ -124,7 +127,9 @@ function InspectionsPage() {
     );
   }
 
-  if (showReport && selected && property) {
+  if (showReport && selected) {
+    if (detail.loading) return <Loading />;
+    if (detail.reportError) return <div className="space-y-3"><p role="alert">{detail.reportError}</p><Button variant="outline" onClick={detail.retry}>Retry report</Button><Button asChild variant="outline"><Link to="/inspections" search={{ id: selected.id }}>Back</Link></Button></div>;
     return (
       <ReportView
         inspectionId={selected.id}
@@ -162,7 +167,8 @@ function InspectionsPage() {
       <div className="grid gap-6 lg:grid-cols-[minmax(0,1fr)_minmax(0,1.2fr)]">
         <ul className="space-y-2">
           {filtered.map((i) => {
-            const p = properties.find((x) => x.id === i.propertyId);
+            const p = inspectionProperty(i, properties.find((x) => x.id === i.propertyId));
+            const { total, when, proposed } = inspectionDisplay(i, quotes);
             const insp = users.find((u) => u.id === i.inspectorId);
             const done = ["report_ready", "completed", "settlement_pending", "settled"].includes(
               i.status,
@@ -179,15 +185,14 @@ function InspectionsPage() {
                 >
                   <div className="flex items-start justify-between gap-2">
                     <div className="min-w-0">
-                      <p className="truncate text-sm font-medium">{p?.title || "Property inspection"}</p>
+                      <p className="truncate text-sm font-medium">{p.title}</p>
                       <p className="text-xs text-muted-foreground">
-                        {p?.area}
-                        {insp?.displayName ? ` · ${insp.displayName}` : ""}
+                        {[p.area, p.city, i.inspectorName ?? insp?.displayName].filter(Boolean).join(" · ")}
                         {insp?.rating != null ? ` · ★ ${insp.rating}` : ""}
                       </p>
                       <p className="text-xs text-muted-foreground">
-                        {formatNaira(i.fee)}
-                        {i.scheduledAt ? ` · ${formatDateTime(i.scheduledAt)}` : ""}
+                        {total != null ? formatNaira(total) : "Quote not sent"}
+                        {when ? ` · ${proposed ? "Proposed: " : ""}${formatDateTime(when)}` : ""}
                       </p>
                     </div>
                     <div className="flex shrink-0 flex-col items-end gap-1">
@@ -204,12 +209,15 @@ function InspectionsPage() {
           })}
         </ul>
 
-        {selected && property ? (
+        {selected && detail.loading ? <Loading /> : selected && detail.error ? (
+          <div className="space-y-3"><p role="alert">{detail.error}</p><Button variant="outline" onClick={detail.retry}>Try again</Button></div>
+        ) : selected ? (
           <InspectionDetail
+            key={selected.id}
             inspectionId={selected.id}
-            propertyId={property.id}
+            propertyId={selected.propertyId}
             inspectorId={selected.inspectorId}
-            conversationId={conv?.id}
+            conversationId={selected.conversationId ?? conv?.id}
             hasReport={hasReport}
           />
         ) : null}
@@ -232,9 +240,11 @@ function InspectionDetail({
   hasReport: boolean;
 }) {
   const inspection = useFanecto((s) => s.inspections.find((i) => i.id === inspectionId)!);
-  const property = useFanecto((s) => s.properties.find((p) => p.id === propertyId)!);
+  const cachedProperty = useFanecto((s) => s.properties.find((p) => p.id === propertyId));
   const inspector = useFanecto((s) => s.users.find((u) => u.id === inspectorId));
-  const split = inspection.quotedAmounts;
+  const quotes = useFanecto((s) => s.inspectionQuotes);
+  const property = inspectionProperty(inspection, cachedProperty);
+  const { quote, total, split, when, proposed } = inspectionDisplay(inspection, quotes);
 
   return (
     <Card className="space-y-4 p-4 sm:p-6">
@@ -264,20 +274,20 @@ function InspectionDetail({
       <div className="grid gap-3 sm:grid-cols-2 text-sm">
         <div>
           <p className="text-xs text-muted-foreground">Inspector</p>
-          <p className="font-medium">{inspector?.displayName ?? "Inspector"}</p>
+          <p className="font-medium">{inspection.inspectorName ?? inspector?.displayName ?? "Inspector"}</p>
           {inspector?.rating != null ? (
             <p className="text-muted-foreground">★ {inspector.rating} platform rating</p>
           ) : null}
         </div>
         <div>
-          <p className="text-xs text-muted-foreground">Appointment</p>
+          <p className="text-xs text-muted-foreground">{proposed ? "Proposed appointment" : "Appointment"}</p>
           <p className="font-medium">
-            {inspection.scheduledAt ? formatDateTime(inspection.scheduledAt) : "To be confirmed"}
+            {when ? formatDateTime(when) : "To be confirmed"}
           </p>
         </div>
         <div className="sm:col-span-2">
-          <p className="text-xs text-muted-foreground">Student total</p>
-          <p className="font-medium tabular-nums">{formatNaira(inspection.fee)}</p>
+          <p className="text-xs text-muted-foreground">{!inspection.paidAt && quote ? "Quoted total" : "Student total"}</p>
+          <p className="font-medium tabular-nums">{total != null ? formatNaira(total) : "Not quoted"}</p>
           <p className="text-xs text-muted-foreground">
             {split && <>Inspector {formatNaira(split.inspector)} · Fanecto fee {formatNaira(split.fanecto)}</>}
           </p>
@@ -290,7 +300,7 @@ function InspectionDetail({
       inspection.status !== "cancelled" ? (
         <LockedChatBanner
           role="student"
-          hasQuote={inspection.status !== "requested"}
+          hasQuote={!!quote}
         />
       ) : null}
       <FundsStatusBanner inspection={inspection} role="student" />
@@ -315,19 +325,18 @@ function InspectionDetail({
 
       {inspection.status === "requested" || inspection.status === "payment_pending" ? (
         <p className="rounded-xl bg-secondary/40 px-3 py-2 text-sm">
-          Waiting for the inspector&apos;s price. You&apos;ll see the full fee and transport under Payments.
-          Chat opens only after you pay.
+          {quote ? <>Your quote is ready. Review it in Payments and pay to unlock chat. <Link to="/payments" className="font-medium text-primary underline">View payment request</Link></> : "Waiting for the inspector’s price. Chat opens only after you pay."}
         </p>
       ) : null}
 
       {inspection.status === "declined" ? (
         <div className="rounded-xl border border-border bg-card p-4 text-sm">
           <p className="font-medium">You declined this price. No payment was taken.</p>
-          <Button asChild size="sm" className="mt-3">
+          {property.listingAvailable ? <Button asChild size="sm" className="mt-3">
             <Link to="/properties/$id" params={{ id: property.id }} search={{ inspect: "1" }}>
               Request inspection again
             </Link>
-          </Button>
+          </Button> : null}
         </div>
       ) : ["cancelled", "access_declined", "no_show"].includes(inspection.status) ? (
         <RefundStatusCard inspectionId={inspection.id} status={inspection.status} />
@@ -347,7 +356,7 @@ function InspectionDetail({
         ) ? (
           <CancelInspectionButton inspectionId={inspectionId} />
         ) : null}
-        <Button asChild variant="outline" size="sm">
+        {property.listingAvailable ? <Button asChild variant="outline" size="sm">
           <Link
             to="/properties/$id"
             params={{ id: property.id }}
@@ -355,7 +364,7 @@ function InspectionDetail({
           >
             View property
           </Link>
-        </Button>
+        </Button> : null}
         {inspection.chatUnlocked && conversationId ? (
           <Button asChild variant="outline" size="sm">
             <Link to="/messages" search={{ c: conversationId }}>
@@ -369,7 +378,7 @@ function InspectionDetail({
       {hasReport ? (
         <RateSection
           inspectionId={inspectionId}
-          inspectorName={inspector?.displayName ?? "Inspector"}
+          inspectorName={inspection.inspectorName ?? inspector?.displayName ?? "Inspector"}
           clientRating={inspection.clientRating}
           ratingSubmitted={!!inspection.ratingSubmitted}
         />
@@ -489,7 +498,7 @@ function CancelInspectionButton({ inspectionId }: { inspectionId: string }) {
           <DialogHeader>
             <DialogTitle>Cancel this inspection?</DialogTitle>
             <DialogDescription>
-              {prop?.title ?? "Property"} · {inspector?.displayName ?? "Inspector"}
+              {prop?.title ?? "Property"} · {inspection.inspectorName ?? inspector?.displayName ?? "Inspector"}
               {inspection.scheduledAt ? ` · ${formatDateTime(inspection.scheduledAt)}` : ""}
             </DialogDescription>
           </DialogHeader>
@@ -606,11 +615,11 @@ function ReportView({
   onBack?: () => void;
 }) {
   const inspection = useFanecto((s) => s.inspections.find((i) => i.id === inspectionId));
-  const property = useFanecto((s) => s.properties.find((p) => p.id === inspection?.propertyId));
+  const cachedProperty = useFanecto((s) => s.properties.find((p) => p.id === inspection?.propertyId));
   const inspector = useFanecto((s) => s.users.find((u) => u.id === inspection?.inspectorId));
   const report = inspection?.report;
 
-  if (!inspection || !property || !report) {
+  if (!inspection || !report) {
     return (
       <div className="space-y-4">
         <p className="text-sm text-muted-foreground">Report not available.</p>
@@ -623,6 +632,7 @@ function ReportView({
     );
   }
 
+  const property = inspectionProperty(inspection, cachedProperty);
   return (
     <div className="mx-auto max-w-2xl space-y-6">
       <div className="flex flex-wrap items-center justify-between gap-3">
@@ -641,7 +651,7 @@ function ReportView({
       <Card className="space-y-1 p-4 text-sm">
         <p>
           <span className="text-muted-foreground">Inspected by</span>{" "}
-          <span className="font-medium">{inspector?.displayName}</span>
+          <span className="font-medium">{inspection.inspectorName ?? inspector?.displayName ?? "Inspector"}</span>
           {inspector?.rating != null ? ` · ★ ${inspector.rating}` : ""}
         </p>
         <p>
@@ -768,7 +778,7 @@ function ReportView({
             Back to inspection
           </Link>
         </Button>
-        <Button asChild variant="outline">
+        {property.listingAvailable ? <Button asChild variant="outline">
           <Link
             to="/properties/$id"
             params={{ id: property.id }}
@@ -776,7 +786,7 @@ function ReportView({
           >
             View property
           </Link>
-        </Button>
+        </Button> : null}
       </div>
     </div>
   );
@@ -799,3 +809,4 @@ function Row({ label, value }: { label: string; value: string }) {
     </div>
   );
 }
+

@@ -307,7 +307,21 @@ export interface InspectionReport {
   isDraft?: boolean;
 }
 
+export interface InspectionPropertySummary {
+  id: string;
+  title: string;
+  area: string;
+  city: string;
+  images: string[];
+  listingAvailable: boolean;
+}
+
 export interface Inspection {
+  propertySummary?: InspectionPropertySummary;
+  seekerName?: string;
+  inspectorName?: string;
+  conversationId?: string;
+  latestQuoteId?: string;
   quotedAmounts?: { fanecto: number; inspector: number };
   id: string;
   propertyId: string;

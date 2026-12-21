@@ -13,6 +13,7 @@ import { isConversationUnread } from "./unread.ts";
 import { clearAccessToken } from "../../api/session.ts";
 import { isApiError } from "../../api/errors.ts";
 import * as svcProperties from "../../api/services/properties.ts";
+import { retainInspectionReport } from "./inspection-display";
 import * as svcInspections from "../../api/services/inspections.ts";
 import * as svcMessaging from "../../api/services/messaging.ts";
 import * as svcRoommates from "../../api/services/roommates.ts";
@@ -592,7 +593,7 @@ export const useFanecto = createWithEqualityFn<FanectoState & FanectoActions>()(
             dto.latest_quote ? [svcInspections.toQuote(dto.latest_quote, dto)] : [],
           );
           set((s) => ({
-            inspections: mergeServerRows(s.inspections, rows),
+            inspections: mergeServerRows(s.inspections, rows.map((row) => retainInspectionReport(row, s.inspections.find((i) => i.id === row.id)))),
             inspectionQuotes: mergeServerRows(s.inspectionQuotes, quotes),
           }));
         }),
@@ -2080,4 +2081,5 @@ export function forgetProperty(id: string) {
     properties: s.properties.filter((property) => property.id !== id),
   }));
 }
+
 
