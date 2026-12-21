@@ -1,6 +1,7 @@
 import { useEffect, useState } from "react";
 import { Landmark } from "lucide-react";
 import { api } from "@/api/client";
+import { isApiError } from "@/api/errors";
 import { useCurrentFanectoUser } from "@/lib/fanecto/store";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -15,19 +16,38 @@ type RefundRow = { id: string; payment: string; reference?: string; amount: numb
 type Data = { mode?: "test" | "live"; account?: Account | null; items?: Item[]; history: RecordRow[]; refunds?: RefundRow[] };
 type Bank = { name: string; code: string };
 type Match = { name: string; bank: string; proof: string };
-const errorText = (e: unknown) => e instanceof Error ? e.message : "Please try again.";
+function errorText(e: unknown, stage?: "settings" | "banks" | "resolve" | "save") {
+  if (isApiError(e)) {
+    if (e.status === 429) return "Too many attempts. Wait a minute, then try again.";
+    if (e.status === 503 && stage) return "Payout setup is unavailable. Contact Fanecto support to check the Paystack configuration.";
+    if (e.status === 502 && stage === "banks") return "Paystack could not load the bank list. Try again shortly.";
+    if (e.status === 502 && stage === "resolve") return "Paystack account verification is unavailable. Try again shortly.";
+    if (e.status === 502 && stage === "save") return "Paystack could not complete payout setup. Check the account and retry shortly.";
+    if (e.status === 409 && stage === "save") return "Account verification expired or the details did not match. Verify the account again.";
+  }
+  return e instanceof Error ? e.message : "Please try again.";
+}
 
 export function useSandboxAccount() {
   const user = useCurrentFanectoUser();
   const [saved, setSaved] = useState<string>();
   useEffect(() => {
     let active = true;
-    if (user?.role === "inspector") {
-      void api.get<Data>(base + "/me").then(data => {
-        if (active && data.account) setSaved(user.id);
-      }).catch(() => {});
-    }
-    return () => { active = false; };
+    const refresh = () => {
+      if (user?.role === "inspector") {
+        void api.get<Data>(base + "/me", { timeoutMs: 30_000 }).then(data => {
+          if (active) setSaved(data.account ? user.id : undefined);
+        }).catch(() => {});
+      }
+    };
+    refresh();
+    window.addEventListener("fanecto:payout-account-update", refresh);
+    window.addEventListener("focus", refresh);
+    return () => {
+      active = false;
+      window.removeEventListener("fanecto:payout-account-update", refresh);
+      window.removeEventListener("focus", refresh);
+    };
   }, [user?.id, user?.role]);
   return !!user && saved === user.id;
 }
@@ -46,9 +66,9 @@ function Panel({ admin }: { admin: boolean }) {
   const [editing, edit] = useState(false);
   useEffect(() => {
     let active = true;
-    void api.get<Data>(base + (admin ? "/review" : "/me")).then(result => {
+    void api.get<Data>(base + (admin ? "/review" : "/me"), { timeoutMs: 30_000 }).then(result => {
       if (active) setData(result);
-    }).catch(e => { if (active) setError(errorText(e)); });
+    }).catch(e => { if (active) setError(errorText(e, "settings")); });
     return () => { active = false; };
   }, [admin, refresh]);
   async function action(path: string, body?: unknown) {
@@ -75,6 +95,7 @@ function Panel({ admin }: { admin: boolean }) {
         <Button type="button" className="mt-3" variant="outline" onClick={() => edit(true)}>Change account</Button>
       </div> : <Setup live={data.mode === "live"} existing={!!data.account} cancel={() => edit(false)} saved={account => {
         setData({...data, account}); edit(false); setError("");
+        window.dispatchEvent(new Event("fanecto:payout-account-update"));
       }} />)}
     {admin && data?.items?.map(item => <Review key={item.payment + item.people.map(x=>x.account?.version).join()} item={item} live={data.mode === "live"} busy={busy} action={action} />)}
     {admin && data && !data.items?.length && <p>No eligible payments awaiting approval.</p>}
@@ -109,16 +130,16 @@ function Setup({ live, existing, saved, cancel }: { live: boolean; existing: boo
   const [retry, setRetry] = useState(0);
   useEffect(() => {
     let active = true;
-    void api.get<Bank[]>(base+"/banks").then(rows => { if(active) setBanks(rows); })
-      .catch(e => { if(active) setError(errorText(e)); });
+    void api.get<Bank[]>(base+"/banks", { timeoutMs: 45_000 }).then(rows => { if(active) setBanks(rows); })
+      .catch(e => { if(active) setError(errorText(e, "banks")); });
     return () => { active = false; };
   }, [retry]);
   useEffect(() => {
     let active = true;
     if (!bank || number.length !== 10) return;
     const timer = setTimeout(() => {
-      void api.post<Match>(base+"/resolve",{bank,number}).then(result => {if(active) setMatch(result);})
-        .catch(e => {if(active) setError(errorText(e));});
+      void api.post<Match>(base+"/resolve",{bank,number},{timeoutMs: 45_000}).then(result => {if(active) setMatch(result);})
+        .catch(e => {if(active) setError(errorText(e, "resolve"));});
     }, 400);
     return () => {active=false; clearTimeout(timer);};
   }, [bank, number, retry]);
@@ -126,13 +147,22 @@ function Setup({ live, existing, saved, cancel }: { live: boolean; existing: boo
   return <form className="space-y-4" onSubmit={async e => {
     e.preventDefault();
     if (!match || busy) return;
-    const form = new FormData(e.currentTarget);
-    setBusy(true);
+    const target = e.currentTarget;
+    const form = new FormData(target);
+    setBusy(true); setError("");
     try {
-      saved(await api.put<Account>(base+"/account", {bank,number,proof:match.proof,password:form.get("password"),consent:form.has("consent")}));
-    } catch(e) {setError(errorText(e)); setMatch(undefined);}
+      saved(await api.put<Account>(base+"/account", {bank,number,proof:match.proof,password:form.get("password"),consent:form.has("consent")}, { timeoutMs: 45_000 }));
+    } catch(e) {
+      setError(isApiError(e) && e.kind === "timeout" ? "Saving took too long. Refresh payout details to check whether the account was saved before retrying." : errorText(e, "save"));
+      // An expired/mismatched verification must be repeated. A wrong password
+      // or temporary server failure should not erase the verified account name.
+      if (isApiError(e) && e.status === 409) setMatch(undefined);
+      const password = target.elements.namedItem("password");
+      if (password instanceof HTMLInputElement) password.value = "";
+    }
     finally {setBusy(false);}
   }}>
+    {!live && <p className="rounded-xl bg-secondary/50 p-3 text-xs text-muted-foreground">For Paystack test payouts, select Zenith Bank and enter 1000000001. Test verification does not confirm a real bank account.</p>}
     <label className="block text-sm">Bank
       <select required disabled={busy} className="mt-1 block h-11 w-full rounded-xl border bg-background px-3" value={bank}
         onChange={e=>{reset();setBank(e.target.value);}}>
@@ -144,7 +174,7 @@ function Setup({ live, existing, saved, cancel }: { live: boolean; existing: boo
       <Input className="mt-1" autoComplete="off" inputMode="numeric" disabled={busy} maxLength={10} value={number}
         onChange={e=>{reset();setNumber(e.target.value.replace(/\D/g,""));}} placeholder="10 digits" />
     </label>
-    {error ? <div role="alert" className="text-sm text-destructive">{error} <button type="button" className="underline" onClick={()=>{reset();setRetry(x=>x+1);}}>Retry</button></div>
+    {error ? <div role="alert" className="text-sm text-destructive">{error} {!match && <button type="button" className="underline" onClick={()=>{reset();setRetry(x=>x+1);}}>Retry</button>}</div>
       : bank && number.length===10 && !match && <p role="status">Checking account name…</p>}
     {match && <>
       <div role="status" className="rounded-xl bg-secondary p-4"><p className="text-xs">Name returned by Paystack</p><strong>{match.name}</strong><p>{match.bank} · {number}</p></div>
