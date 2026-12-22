@@ -372,7 +372,7 @@ export function ListingEditor({ propertyId }: { propertyId: string }) {
           This listing is missing, deleted, or it isn’t one you manage.
         </p>
         <Button asChild variant="outline" className="h-11">
-          <Link to="/landlord/properties">Back to listings</Link>
+          <Link to={user?.role === "agent" ? "/agent/properties" : "/landlord/properties"}>Back to listings</Link>
         </Button>
       </div>
     );
@@ -468,7 +468,7 @@ export function ListingEditor({ propertyId }: { propertyId: string }) {
           setProperty(row);
           setForm((current) => (current ? { ...draftFrom(row), ...current, pinConfirmed: current.pinConfirmed } : draftFrom(row)));
         }}
-        onDeleted={() => void navigate({ to: "/landlord/properties" })}
+        onDeleted={() => void navigate({ to: user?.role === "agent" ? "/agent/properties" : "/landlord/properties" })}
       />
 
       <form

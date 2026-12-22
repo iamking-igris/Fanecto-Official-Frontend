@@ -10,7 +10,7 @@ import { formatNaira } from "@/lib/fanecto/format";
 const base = "/api/v1/payouts";
 type Account = { bank: string; last4: string; name: string; version: string };
 type Person = { uid: string; profile: string; role: string; mismatch: boolean; account: Account | null };
-type Item = { payment: string; amount: number; kind: string; people: Person[] };
+type Item = { payment: string; amount: number; kind: string; people: Person[]; commission?: number | null };
 type RecordRow = { reference: string; payment: string; amount: number; status: string; kind: string; last4: string; created: string };
 type RefundRow = { id: string; payment: string; reference?: string; amount: number; status: string; reason?: string };
 type Data = { mode?: "test" | "live"; account?: Account | null; items?: Item[]; history: RecordRow[]; refunds?: RefundRow[] };
@@ -198,7 +198,7 @@ function Setup({ live, existing, saved, cancel }: { live: boolean; existing: boo
 }
 
 function Review({item,live,busy,action}:{item:Item;live:boolean;busy:boolean;action:(path:string,body:unknown)=>Promise<void>}) {
-  const [fee,setFee]=useState("");
+  const [fee,setFee]=useState(item.commission == null ? "" : String(item.commission));
   const shared=item.people.length===2;
   return <form className="space-y-3 rounded-xl border p-3 text-sm" onSubmit={e=>{
     e.preventDefault();
@@ -210,7 +210,7 @@ function Review({item,live,busy,action}:{item:Item;live:boolean;busy:boolean;act
       {p.account ? <p>{p.account.name} · {p.account.bank} · ••••{p.account.last4}</p> : <p>No payout account</p>}
       {p.mismatch && <p className="text-destructive">Names differ. Check authorization before approval.</p>}
     </div>)}
-    {shared && <label className="block">Agreed agent commission (₦)<Input type="number" min={0} max={item.amount-1} step={1} required value={fee} onChange={e=>setFee(e.target.value)}/>
+    {shared && <label className="block">Agreed agent commission (₦)<Input type="number" min={0} max={item.amount-1} step={1} required readOnly={item.commission != null} value={fee} onChange={e=>setFee(e.target.value)}/>
       {fee && <span>Landlord receives {formatNaira(item.amount-Number(fee))}</span>}</label>}
     <label className="block"><input type="checkbox" required /> I checked the job, entitlement, bank names and any commission.</label>
     <Button type="submit" disabled={busy||item.people.some(p=>!p.account)}>{live ? "Approve live payout" : "Approve test payout"}</Button>

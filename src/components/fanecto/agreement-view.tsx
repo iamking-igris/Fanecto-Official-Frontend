@@ -1,238 +1,304 @@
 import { Link } from "@tanstack/react-router";
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { toast } from "sonner";
-import { AgreementCompose } from "@/components/fanecto/agreement-compose";
-import { AgreementPill } from "@/components/fanecto/status-pill";
+import {
+  decideAgreement,
+  listAgreements,
+  type Agreement,
+  type Terms,
+} from "@/api/services/agreements";
 import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
-import { Label } from "@/components/ui/label";
-import { formatDateTime } from "@/lib/fanecto/format";
 import { useCurrentFanectoUser, useFanecto } from "@/lib/fanecto/store";
+import { formatDateTime } from "@/lib/fanecto/format";
 
-export function AgreementList({ role }: { role: "landlord" | "agent" | "admin" }) {
+export function useManagementAgreements() {
   const user = useCurrentFanectoUser();
-  const agreements = useFanecto((s) =>
-    s.agreements.filter((a) => {
-      if (role === "admin") return true;
-      if (role === "landlord") return a.landlordId === user?.id;
-      return a.agentId === user?.id;
-    }),
-  );
-  const users = useFanecto((s) => s.users);
+  const [state, set] = useState<{
+    userId?: string;
+    rows: Agreement[];
+    error?: string;
+    loading: boolean;
+  }>({ rows: [], loading: true });
+  const [revision, reload] = useState(0);
+  useEffect(() => {
+    let alive = true;
+    if (!user?.id) return;
+    set({ userId: user.id, rows: [], loading: true });
+    listAgreements()
+      .then((rows) => {
+        if (alive) set({ userId: user.id, rows, loading: false });
+      })
+      .catch((e) => {
+        if (alive)
+          set({
+            userId: user.id,
+            rows: [],
+            loading: false,
+            error: String(e.message || e),
+          });
+      });
+    return () => {
+      alive = false;
+    };
+  }, [user?.id, revision]);
+  return {
+    ...(state.userId === user?.id
+      ? state
+      : { rows: [], loading: true, error: undefined }),
+    reload: () => reload((n) => n + 1),
+  };
+}
+
+function Status({ status }: { status: Agreement["status"] }) {
   return (
-    <div>
-      <div className="mb-4 flex items-center justify-between">
-        <h1 className="font-display text-3xl">Agreements</h1>
-        {role !== "admin" ? <AgreementCompose role={role} /> : null}
+    <span className="rounded-full bg-secondary px-3 py-1 text-xs font-medium capitalize">
+      {status}
+    </span>
+  );
+}
+
+export function AgreementList({
+  role,
+}: {
+  role: "landlord" | "agent" | "admin";
+}) {
+  const { rows, loading, error, reload } = useManagementAgreements();
+  return (
+    <div className="space-y-5">
+      <div className="flex flex-wrap items-center justify-between gap-3">
+        <h1 className="font-display text-3xl">Agent agreements</h1>
+        {role === "landlord" && (
+          <Button asChild>
+            <Link to="/landlord/agents">Find an agent</Link>
+          </Button>
+        )}
       </div>
-      <p className="mb-4 text-sm text-muted-foreground">
-        Both parties must accept before an agreement becomes active. Fanecto records the terms; this frontend does not
-        settle commission.
+      <p className="text-sm text-muted-foreground">
+        Management begins only when both parties agree. Each agreement covers
+        one listing.
       </p>
-      {role !== "admin" && (
-        <Link to={role === "landlord" ? "/landlord/payments" : "/agent/payments"}
-              className="mb-5 inline-block text-sm font-medium text-primary">
-          View rental agreements and receipts in Payments →
-        </Link>
+      {loading && <p role="status">Loading agreements…</p>}
+      {error && (
+        <div role="alert">
+          {error}{" "}
+          <Button variant="outline" onClick={reload}>
+            Retry
+          </Button>
+        </div>
       )}
-      {agreements.length === 0 ? (
-        <p className="text-sm text-muted-foreground">No agent agreements yet. Draft terms when both sides are ready.</p>
-      ) : (
-      <ul className="space-y-3">
-        {agreements.map((a) => {
-          const landlord = users.find((u) => u.id === a.landlordId);
-          const agent = users.find((u) => u.id === a.agentId);
-          return (
-            <li key={a.id}>
-              <AgreementLink role={role} id={a.id}>
-                <div>
-                  <p className="font-medium">
-                    {landlord?.displayName} · {agent?.displayName}
-                  </p>
-                  <p className="text-xs text-muted-foreground">
-                    {a.commissionValue}
-                    {a.commissionType === "percent" ? "%" : " ₦"} · v{a.version}
-                  </p>
-                </div>
-                <AgreementPill status={a.status} />
-              </AgreementLink>
-            </li>
-          );
-        })}
-      </ul>
+      {!loading && !error && rows.length === 0 && (
+        <p className="text-sm text-muted-foreground">No agreements yet.</p>
       )}
+      {rows.map((a) => {
+        const content = (
+          <>
+            <div>
+              <p className="font-medium">{a.property_title}</p>
+              <p className="text-sm text-muted-foreground">
+                {a.landlord_name} · {a.agent_name} · {a.commission}%
+              </p>
+            </div>
+            <Status status={a.status} />
+          </>
+        );
+        const props = {
+          params: { id: a.id },
+          className: "surface flex items-center justify-between gap-3 p-4",
+        };
+        return role === "landlord" ? (
+          <Link key={a.id} to="/landlord/agreements/$id" {...props}>
+            {content}
+          </Link>
+        ) : role === "agent" ? (
+          <Link key={a.id} to="/agent/agreements/$id" {...props}>
+            {content}
+          </Link>
+        ) : (
+          <Link key={a.id} to="/admin/agreements/$id" {...props}>
+            {content}
+          </Link>
+        );
+      })}
     </div>
   );
 }
 
-function AgreementLink({
-  role,
+export function AgreementDetail({
   id,
-  children,
+  role,
 }: {
-  role: "landlord" | "agent" | "admin";
   id: string;
-  children: React.ReactNode;
+  role: "landlord" | "agent" | "admin";
 }) {
-  const className = "flex items-center justify-between rounded-xl bg-card p-4 shadow-[var(--shadow-border)]";
-  if (role === "landlord") {
-    return (
-      <Link to="/landlord/agreements/$id" params={{ id }} className={className}>
-        {children}
-      </Link>
-    );
-  }
-  if (role === "agent") {
-    return (
-      <Link to="/agent/agreements/$id" params={{ id }} className={className}>
-        {children}
-      </Link>
-    );
-  }
-  return (
-    <Link to="/admin/agreements/$id" params={{ id }} className={className}>
-      {children}
-    </Link>
-  );
-}
-
-export function AgreementDetail({ id, role }: { id: string; role: "landlord" | "agent" | "admin" }) {
-  const agreement = useFanecto((s) => s.agreements.find((a) => a.id === id));
-  const users = useFanecto((s) => s.users);
-  const properties = useFanecto((s) => s.properties);
+  const { rows, loading, error, reload } = useManagementAgreements();
   const user = useCurrentFanectoUser();
-  const acceptAgreement = useFanecto((s) => s.acceptAgreement);
-  const rejectAgreement = useFanecto((s) => s.rejectAgreement);
-  const endAgreement = useFanecto((s) => s.endAgreement);
-  const proposeAgreementChange = useFanecto((s) => s.proposeAgreementChange);
-  const [counter, setCounter] = useState("");
-  if (!agreement) return <p>Agreement not found.</p>;
-  const landlord = users.find((u) => u.id === agreement.landlordId);
-  const agent = users.find((u) => u.id === agreement.agentId);
-  const covered = properties.filter((p) => agreement.propertyIds.includes(p.id));
-  const canAct =
-    user &&
-    (user.id === agreement.landlordId || user.id === agreement.agentId) &&
-    agreement.status !== "ended" &&
-    agreement.status !== "rejected";
-
-  return (
-    <Card className="space-y-4 p-5">
-      <div className="flex flex-wrap items-center justify-between gap-2">
-        <h1 className="font-display text-2xl">Commission agreement</h1>
-        <AgreementPill status={agreement.status} />
+  const refreshProperties = useFanecto((s) => s.loadProperties);
+  const [counter, setCounter] = useState(false);
+  const [commission, setCommission] = useState("");
+  const [responsibilities, setResponsibilities] = useState("");
+  const [busy, setBusy] = useState(false);
+  const a = rows.find((x) => x.id === id);
+  if (loading) return <p role="status">Loading agreement…</p>;
+  if (error)
+    return (
+      <div role="alert">
+        {error} <Button onClick={reload}>Retry</Button>
       </div>
-      <p className="text-sm">
-        {landlord?.displayName} and {agent?.displayName}
+    );
+  if (!a) return <p>Agreement not found.</p>;
+  const agreement = a;
+  const canRespond =
+    role !== "admin" && a.status === "pending" && a.proposer_id !== user?.id;
+  const canEnd = role !== "admin" && ["pending", "active"].includes(a.status);
+  async function act(
+    action: "accept" | "reject" | "counter" | "end",
+    terms?: Terms,
+  ) {
+    setBusy(true);
+    try {
+      await decideAgreement(id, agreement.version, action, terms);
+      toast.success("Agreement updated.");
+      setCounter(false);
+      reload();
+      void refreshProperties({ force: true });
+    } catch (e) {
+      toast.error(
+        e instanceof Error ? e.message : "Could not update agreement",
+      );
+      reload();
+    } finally {
+      setBusy(false);
+    }
+  }
+  return (
+    <Card className="space-y-5 p-5">
+      <div className="flex items-center justify-between gap-3">
+        <h1 className="font-display text-2xl">{a.property_title}</h1>
+        <Status status={a.status} />
+      </div>
+      <p>
+        {a.landlord_name} · {a.agent_name}
       </p>
-      <dl className="grid gap-3 text-sm sm:grid-cols-2">
-        <div>
-          <dt className="text-xs text-muted-foreground">Commission</dt>
-          <dd>
-            {agreement.commissionValue}
-            {agreement.commissionType === "percent" ? "%" : ""} · {agreement.paymentBasis}
-          </dd>
-        </div>
-        <div>
-          <dt className="text-xs text-muted-foreground">Timing</dt>
-          <dd>{agreement.paymentTiming}</dd>
-        </div>
-        <div className="sm:col-span-2">
-          <dt className="text-xs text-muted-foreground">Properties</dt>
-          <dd>{covered.map((p) => p.title).join("; ") || "None linked"}</dd>
-        </div>
-        <div className="sm:col-span-2">
-          <dt className="text-xs text-muted-foreground">Responsibilities</dt>
-          <dd>{agreement.responsibilities}</dd>
-        </div>
-        <div className="sm:col-span-2">
-          <dt className="text-xs text-muted-foreground">Additional terms</dt>
-          <dd>{agreement.additionalTerms}</dd>
-        </div>
-      </dl>
-      <p className="text-xs text-muted-foreground">
-        Landlord accepted: {agreement.landlordAccepted ? "yes" : "no"} · Agent accepted:{" "}
-        {agreement.agentAccepted ? "yes" : "no"} · Version {agreement.version}
-      </p>
-      {canAct ? (
-        <div className="flex flex-wrap gap-2">
-          <Button
-            onClick={async () => {
-              const r = await acceptAgreement(agreement.id, user.id);
-              if (!r.ok) toast.error(r.error ?? "Could not accept.");
-              else toast.success("Acceptance recorded.");
-            }}
-          >
-            Accept
-          </Button>
-          <Button
-            variant="outline"
-            onClick={async () => {
-              const r = await rejectAgreement(agreement.id, user.id, "Declined");
-              if (!r.ok) toast.error(r.error ?? "Could not reject.");
-              else toast.success("Rejected.");
-            }}
-          >
-            Reject
-          </Button>
-          <Button
-            variant="ghost"
-            onClick={async () => {
-              const r = await endAgreement(agreement.id, user.id);
-              if (!r.ok) toast.error(r.error ?? "Could not end the agreement.");
-              else toast.success("Agreement ended.");
-            }}
-          >
-            End
-          </Button>
-        </div>
-      ) : null}
-      {canAct ? (
-        <div className="space-y-2 rounded-xl bg-secondary p-4">
-          <Label htmlFor="counter">Propose a different commission %</Label>
-          <div className="flex gap-2">
-            <Input
-              id="counter"
-              value={counter}
-              onChange={(e) => setCounter(e.target.value)}
-              placeholder={String(agreement.commissionValue)}
-            />
+      <div className="rounded-xl bg-secondary p-4">
+        <p className="text-sm text-muted-foreground">
+          Agent commission from rent
+        </p>
+        <p className="text-2xl font-semibold">{a.commission}%</p>
+        <p className="text-sm">
+          Separate from the student’s existing platform fee.
+        </p>
+      </div>
+      <div>
+        <h2 className="font-medium">Responsibilities and terms</h2>
+        <p className="whitespace-pre-wrap break-words text-sm">
+          {a.responsibilities}
+        </p>
+      </div>
+      {a.status === "pending" && (
+        <p className="text-sm text-muted-foreground">
+          {canRespond
+            ? "Review the terms and respond."
+            : "Waiting for the other party to respond."}
+        </p>
+      )}
+      <div className="flex flex-wrap gap-2">
+        {canRespond && (
+          <>
+            <Button disabled={busy} onClick={() => void act("accept")}>
+              Accept terms
+            </Button>
             <Button
+              disabled={busy}
               variant="outline"
-              onClick={async () => {
-                const n = Number(counter);
-                if (!n) return;
-                const r = await proposeAgreementChange(
-                  agreement.id,
-                  user.id,
-                  `Proposed ${n}% (was ${agreement.commissionValue}%)`,
-                  n,
-                );
-                if (!r.ok) toast.error(r.error ?? "Could not propose a change.");
-                else {
-                  toast.message("Change proposed. The other party must accept again.");
-                  setCounter("");
-                }
+              onClick={() => {
+                setCommission(String(a.commission));
+                setResponsibilities(a.responsibilities);
+                setCounter(true);
               }}
             >
-              Propose
+              Counteroffer
             </Button>
-          </div>
-        </div>
-      ) : null}
-      {role === "admin" ? (
-        <p className="text-xs text-muted-foreground">Admin view — actions are audited when used from operations tools.</p>
-      ) : null}
-      <h2 className="font-medium">History</h2>
-      <ol className="space-y-2 text-sm">
-        {agreement.history.map((h, i) => (
-          <li key={i} className="text-muted-foreground">
-            {formatDateTime(h.at)} · {users.find((u) => u.id === h.actorId)?.displayName} · {h.action}
-            {h.note ? ` — ${h.note}` : ""}
-          </li>
-        ))}
-      </ol>
+            <Button
+              disabled={busy}
+              variant="outline"
+              onClick={() => void act("reject")}
+            >
+              Decline
+            </Button>
+          </>
+        )}
+        {canEnd && (
+          <Button
+            variant="ghost"
+            disabled={busy}
+            onClick={() => {
+              if (
+                window.confirm(
+                  "End this agreement? Future management access will be removed.",
+                )
+              )
+                void act("end");
+            }}
+          >
+            {a.status === "active" ? "End agreement" : "Cancel proposal"}
+          </Button>
+        )}
+      </div>
+      {counter && canRespond && (
+        <form
+          className="space-y-3 rounded-xl border p-4"
+          onSubmit={(e) => {
+            e.preventDefault();
+            void act("counter", {
+              commission: Number(commission),
+              responsibilities,
+            });
+          }}
+        >
+          <label className="block text-sm">
+            Commission (%)
+            <Input
+              type="number"
+              min="0"
+              max="99"
+              step="1"
+              required
+              value={commission}
+              onChange={(e) => setCommission(e.target.value)}
+            />
+          </label>
+          <label className="block text-sm">
+            Responsibilities and terms
+            <textarea
+              className="mt-1 w-full rounded-lg border bg-background p-3"
+              required
+              maxLength={3000}
+              value={responsibilities}
+              onChange={(e) => setResponsibilities(e.target.value)}
+            />
+          </label>
+          <Button disabled={busy} type="submit">
+            Send counteroffer
+          </Button>
+        </form>
+      )}
+      <div>
+        <h2 className="font-medium">History</h2>
+        <ul className="mt-2 space-y-2 text-sm">
+          {a.history.map((h) => (
+            <li key={h.version} className="border-b pb-2">
+              <p>
+                {h.actor} · {h.action} · {h.commission}%
+              </p>
+              <p className="text-xs text-muted-foreground">
+                {formatDateTime(h.at)}
+              </p>
+            </li>
+          ))}
+        </ul>
+      </div>
     </Card>
   );
 }

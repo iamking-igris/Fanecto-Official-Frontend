@@ -214,10 +214,10 @@ function Review({
             value={money(r.totalPayable)}
           />
         </div>
-        {provider && r.netRent != null && (
+        {(provider || r.managementParticipant) && r.netRent != null && (
           <>
-            {r.netRent < r.annualRent && <Pair label="Fee deducted (previous terms)" value={"−" + money(r.fanectoFee)} />}
-            <Pair label="Net rent" value={money(r.netRent)} />
+            {!r.managementParticipant && r.netRent < r.annualRent && <Pair label="Fee deducted (previous terms)" value={"−" + money(r.fanectoFee)} />}
+            <Pair label={r.managementParticipant ? "Your share of rent" : "Net rent"} value={money(r.netRent)} />
           </>
         )}
       </div>
@@ -267,7 +267,7 @@ function Review({
           {String(seconds % 60).padStart(2, "0")}
         </p>
       )}
-      {!provider && pending && (
+      {!provider && !r.managementParticipant && pending && (
         <>
           {disabled ? (
             <p className="text-sm text-muted-foreground">
@@ -424,8 +424,8 @@ export function RentCard({ r, chat = false }: { r: Rent; chat?: boolean }) {
           label={paid ? "Total paid" : "Total"}
           value={money(r.totalPayable)}
         />
-        {provider && r.netRent != null && r.months && (
-          <Pair label="Net rent" value={money(r.netRent)} />
+        {(provider || r.managementParticipant) && r.netRent != null && r.months && (
+          <Pair label={r.managementParticipant ? "Your share of rent" : "Net rent"} value={money(r.netRent)} />
         )}
       </div>
       <div className="flex flex-wrap gap-2">
@@ -446,7 +446,7 @@ export function RentCard({ r, chat = false }: { r: Rent; chat?: boolean }) {
             <Review r={r} provider={provider} close={() => setOpen(false)} />
           )}
         </Dialog>
-        {!chat && r.conversationId && (
+        {!chat && (!r.managementParticipant || provider) && r.conversationId && (
           <Button variant="secondary" size="sm" asChild>
             <Link to={link} search={{ c: r.conversationId }}>
               <MessageSquare />
@@ -454,7 +454,7 @@ export function RentCard({ r, chat = false }: { r: Rent; chat?: boolean }) {
             </Link>
           </Button>
         )}
-        {!provider && schedule && !chat && (
+        {!provider && !r.managementParticipant && schedule && !chat && (
           <Button variant="ghost" size="sm" asChild>
             <Link
               to="/people/$id"
@@ -510,7 +510,7 @@ export function RentSchedule({ dashboard = false }: { dashboard?: boolean }) {
   const loader = useFanecto((s) => s.loaders.rentRequests);
   const rows = useFanecto((s) =>
     s.paymentRequests.filter((r) =>
-      (includeTests || !r.test) && (provider ? r.fromUserId === user?.id : r.toUserId === user?.id),
+      (includeTests || !r.test) && (provider ? r.fromUserId === user?.id || r.managementParticipant : r.toUserId === user?.id),
     ),
   );
   const list = rows.filter(
@@ -550,7 +550,7 @@ export function RentSchedule({ dashboard = false }: { dashboard?: boolean }) {
             value={money(actual.reduce((a, r) => a + Math.max(0, r.totalPayable - r.annualRent - r.deposit), 0))}
           />
           <Pair
-            label="Net rent"
+            label="Your net rental earnings"
             value={money(actual.reduce((a, r) => a + (r.netRent ?? 0), 0))}
           />
           <p className="text-xs text-muted-foreground">

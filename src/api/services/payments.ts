@@ -33,6 +33,8 @@ export interface RentRequestDto {
   tenant_name?: string;
   deposit?: number;
   net_rent?: number;
+  management_participant?: boolean;
+  agent_commission?: number;
   months?: number;
   renewal_of?: string;
   accepted_at?: string;
@@ -132,6 +134,8 @@ export function toPaymentRequest(dto: RentRequestDto): PaymentRequest {
     tenantName: dto.tenant_name,
     deposit: dto.deposit ?? 0,
     netRent: dto.net_rent,
+    managementParticipant: dto.management_participant,
+    agentCommission: dto.agent_commission,
     months: dto.months,
     renewalOf: dto.renewal_of,
     acceptedAt: dto.accepted_at,

@@ -1,3 +1,4 @@
+import { useManagementAgreements } from "@/components/fanecto/agreement-view";
 import { createFileRoute, Link } from "@tanstack/react-router";
 import { useProvider } from "@/components/fanecto/provider-profile";
 import { FanectoVerifiedBadge } from "@/components/fanecto/badges";
@@ -25,7 +26,7 @@ function View() {
   const leads = useFanecto((s) =>
     s.conversations.filter((c) => c.context === "rental" && c.participantIds.includes(user?.id ?? "")),
   );
-  const agreements = useFanecto((s) => s.agreements.filter((a) => a.agentId === user?.id));
+  const { rows: agreements } = useManagementAgreements();
   const canPublish = canPublishAgent(user);
 
   return (
@@ -60,6 +61,14 @@ function View() {
         <StatCard label="Agreements" value={agreements.length} href="/agent/agreements" />
         {profile && <StatCard label="Successful jobs" value={profile.completed} href="/agent/profile" />}
       </div>
+      {agreements.some(a => a.status === "pending") && <Section title="Pending agent agreements">
+        <ul className="space-y-2">{agreements.filter(a=>a.status==="pending").map(a=><li key={a.id}>
+          <Link to="/agent/agreements/$id" params={{id:a.id}} className="surface flex items-center justify-between gap-3 p-4">
+            <div><p className="font-medium">{a.property_title}</p><p className="text-sm text-muted-foreground">{a.landlord_name} · {a.commission}%</p></div>
+            <span className="text-sm text-primary">{a.proposer_id===user?.id?"Awaiting response":"Review"}</span>
+          </Link>
+        </li>)}</ul>
+      </Section>}
       <Section
         title="Leads"
         action={
