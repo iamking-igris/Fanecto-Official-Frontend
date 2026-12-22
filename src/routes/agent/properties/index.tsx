@@ -6,6 +6,7 @@ import { RoleGate } from "@/components/layout/role-gate";
 import { Button } from "@/components/ui/button";
 import { formatNaira } from "@/lib/fanecto/format";
 import { useCurrentFanectoUser, useFanecto } from "@/lib/fanecto/store";
+import { canPublishAgent } from "@/lib/fanecto/agent-listing-policy";
 
 export const Route = createFileRoute("/agent/properties/")({
   component: () => (
@@ -18,13 +19,15 @@ export const Route = createFileRoute("/agent/properties/")({
 function View() {
   const user = useCurrentFanectoUser();
   const rows = useFanecto((s) => s.properties.filter((p) => p.agentId === user?.id));
-  const canPublish = user?.verificationStatus === "verified" && user.accountStatus === "active";
+  const canPublish = canPublishAgent(user);
   return (
     <div className="space-y-6">
       <PageHeader
         kicker="Inventory"
         title="Listings you manage"
-        description="You publish only when verified and authorised by a landlord. No agent subscription plans."
+        description={user?.agentListingTestMode && user.verificationStatus !== "verified"
+          ? "Testing mode: agent verification is temporarily optional. You can publish your own listings."
+          : "Publish your own listings once verified. No agent subscription plans."}
         actions={
           canPublish ? (
             <Button asChild>
@@ -38,7 +41,7 @@ function View() {
         }
       />
       {rows.length === 0 ? (
-        <EmptyState title="No managed listings." body="Ask a landlord to authorise you, then publish a home." />
+        <EmptyState title="No managed listings." body="Create a listing to start receiving enquiries." />
       ) : (
         <ul className="space-y-3">
           {rows.map((p) => (

@@ -15,6 +15,7 @@ import { AMENITIES, PROPERTY_TYPES } from "@/lib/fanecto/constants";
 import { formatPlace } from "@/lib/fanecto/format";
 import { hasValidCoordinates, locationValidationMessage, type PinUpdate } from "@/lib/fanecto/location";
 import { useCurrentFanectoUser, useFanecto } from "@/lib/fanecto/store";
+import { canPublishAgent } from "@/lib/fanecto/agent-listing-policy";
 import type { Property, PropertyType } from "@/lib/fanecto/types";
 
 const STEPS = ["Basics", "Location", "Pricing & units", "Details", "Photos", "Review"];
@@ -30,10 +31,8 @@ export function ListingWizard({ mode }: { mode: "landlord" | "agent" }) {
   const publishListing = useFanecto((s) => s.publishListing);
   const uploadPropertyImage = useFanecto((s) => s.uploadPropertyImage);
   const saveListingDraft = useFanecto((s) => s.saveListingDraft);
-  const landlords = useFanecto((s) => s.users.filter((u) => u.role === "landlord"));
   const navigate = useNavigate();
   const [step, setStep] = useState(0);
-  const [landlordId, setLandlordId] = useState(landlords[0]?.id ?? "");
   const [title, setTitle] = useState("");
   const [type, setType] = useState<PropertyType>("self-contain");
   const [city, setCity] = useState("Lagos");
@@ -74,7 +73,7 @@ export function ListingWizard({ mode }: { mode: "landlord" | "agent" }) {
     if (locationError && locationReady) setLocationError(null);
   }, [locationError, locationReady]);
 
-  if (mode === "agent" && user?.verificationStatus !== "verified") {
+  if (mode === "agent" && !canPublishAgent(user)) {
     return (
       <PageHeader
         kicker="Gated"
@@ -108,7 +107,7 @@ export function ListingWizard({ mode }: { mode: "landlord" | "agent" }) {
     totalUnits: total,
     availableUnits: available,
     availableFrom: "",
-    landlordId: mode === "landlord" ? user?.id ?? "" : landlordId,
+    landlordId: user?.id ?? "",
     agentId: mode === "agent" ? user?.id : undefined,
     description: description || "Details to be confirmed at inspection.",
     amenities,
@@ -196,7 +195,7 @@ export function ListingWizard({ mode }: { mode: "landlord" | "agent" }) {
     <div className="mx-auto max-w-xl">
       <PageHeader
         kicker={STEPS[step]}
-        title={mode === "agent" ? "New authorised listing" : "List a property"}
+        title={mode === "agent" ? "New agent listing" : "List a property"}
         description={`Step ${step + 1} of ${STEPS.length}. Homes first — complete the facts a seeker needs before photos.`}
       />
       <Progress value={((step + 1) / STEPS.length) * 100} className="mt-4" />
@@ -204,19 +203,6 @@ export function ListingWizard({ mode }: { mode: "landlord" | "agent" }) {
       <div className="mt-6 space-y-4">
         {step === 0 && (
           <>
-            {mode === "agent" ? (
-              <div>
-                <Label>Landlord who authorised this listing</Label>
-                <Select value={landlordId} onValueChange={setLandlordId}>
-                  <SelectTrigger className="mt-1.5"><SelectValue /></SelectTrigger>
-                  <SelectContent>
-                    {landlords.map((l) => (
-                      <SelectItem key={l.id} value={l.id}>{l.displayName}</SelectItem>
-                    ))}
-                  </SelectContent>
-                </Select>
-              </div>
-            ) : null}
             <div>
               <Label>Title</Label>
               <Input className="mt-1.5" value={title} onChange={(e) => setTitle(e.target.value)} placeholder="e.g. Bright self-contain near UNILAG gate" />
