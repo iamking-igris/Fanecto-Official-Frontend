@@ -24,7 +24,7 @@ function PricingPage() {
             price="5%"
             unit="of rent, paid by the tenant"
             points={[
-              "Added to rent, never to refundable deposits",
+              "Added to rent, never to refundable caution fees",
               "Listing form shows annual rent only",
               "Agent commission (if any) is separate",
               "No Fanecto wallet or stored balance",

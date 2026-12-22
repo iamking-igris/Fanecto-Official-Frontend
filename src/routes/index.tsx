@@ -110,7 +110,7 @@ function HomePage() {
           <TrustTile
             icon={<Wallet className="size-5" />}
             title="Fees shown upfront"
-            body="Review rent, the 5% fee and any refundable deposit before you pay."
+            body="Review rent, the 5% fee and any refundable caution fee before you pay."
           />
         </div>
       </section>
@@ -152,7 +152,7 @@ function HomePage() {
               price="5%"
               unit="of rent, paid by the tenant"
               points={[
-                "Added to rent, never to refundable deposits",
+                "Added to rent, never to refundable caution fees",
                 "Landlord listing form shows annual rent only",
                 "Agent commission (if any) is separate",
                 "No Fanecto wallet or stored balance",
@@ -362,7 +362,7 @@ const FAQS = [
   },
   {
     q: "What does the 5% fee cover?",
-    a: "The tenant pays 5% on top of the agreed rent. A ₦500,000 rent costs ₦525,000 before any refundable deposit. Deposits are fee-free.",
+    a: "The tenant pays 5% on top of the agreed rent. A ₦500,000 rent costs ₦525,000 before any refundable caution fee. Caution fees are exempt from the platform fee.",
   },
   {
     q: "Do I have to use an agent?",

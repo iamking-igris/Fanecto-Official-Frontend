@@ -19,7 +19,7 @@ const ARTICLES = [
     id: "a-rent-fee",
     category: "Payments",
     title: "What do I pay for rent?",
-    body: "You pay rent plus 5% and any refundable deposit. The deposit is not subject to the fee.",
+    body: "You pay rent plus 5% and any refundable caution fee. The caution fee is not subject to the platform fee.",
   },
   {
     id: "a-inspection",
