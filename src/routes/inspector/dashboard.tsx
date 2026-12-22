@@ -436,7 +436,7 @@ function View() {
               <h2 className="font-display text-lg font-medium">Earnings</h2>
             </div>
             <p className="mt-1 text-xs text-muted-foreground">
-              Eligible only after report submission. Bank transfers require payout approval.
+              Eligible only after report submission. Bank transfers require payout approval. Amounts are your 80% after Fanecto’s 20% fee.
             </p>
             <dl className="mt-4 space-y-3">
               <div className="flex justify-between text-sm">

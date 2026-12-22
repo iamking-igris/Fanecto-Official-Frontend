@@ -48,7 +48,8 @@ function PricingPage() {
             unit="fee set per inspector"
             points={[
               "Chat opens before payment; pay after you accept a request",
-              "Student pays the quote plus 20%",
+              "Student pays the inspector’s quoted fee",
+              "Fanecto deducts 20% from the inspector payout",
               "Structured condition report",
               "Not a legal title verification",
             ]}

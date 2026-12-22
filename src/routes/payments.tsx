@@ -19,6 +19,7 @@ import {
 } from "@/components/ui/dialog";
 import { Input } from "@/components/ui/input";
 import { formatDate, formatNaira } from "@/lib/fanecto/format";
+import { platformFeeAddedToStudentBill } from "@/lib/fanecto/inspection-finance";
 import { useCurrentFanectoUser, useFanecto } from "@/lib/fanecto/store";
 import { cn } from "@/lib/utils";
 
@@ -195,8 +196,8 @@ function PaymentsPage() {
                         Inspection {formatNaira(iq.inspectionFee)}
                         {iq.transportFee > 0 ? ` + transport ${formatNaira(iq.transportFee)}` : ""}
                         {iq.otherFee > 0 ? ` + other ${formatNaira(iq.otherFee)}` : ""}
-                        {iq.totalPayable > iq.inspectionFee + iq.transportFee + iq.otherFee
-                          ? ` + Fanecto fee (20%) ${formatNaira(iq.fanectoShare)}` : " · Fee included under previous terms"}
+                        {platformFeeAddedToStudentBill(iq)
+                          ? ` + Fanecto fee (20%) ${formatNaira(iq.fanectoShare)}` : ""}
                       </p>
                       <p className="text-lg font-semibold tabular-nums">{formatNaira(iq.totalPayable)}</p>
                     </div>
@@ -396,8 +397,8 @@ function PaymentsPage() {
                 ) : null}
                 {detail.kind === "rental" && detail.fanectoFee > 0 && <DetailRow label="Includes Fanecto fee" value={formatNaira(detail.fanectoFee)} />}
                 {detail.kind === "inspection" && <>
-                  <DetailRow label="Inspector" value={formatNaira(detail.inspectorShare)} />
-                  <DetailRow label="Fanecto fee" value={formatNaira(detail.fanectoShare)} />
+                  <DetailRow label="Inspector receives" value={formatNaira(detail.inspectorShare)} />
+                  <DetailRow label="Fanecto fee (20%)" value={formatNaira(detail.fanectoShare)} />
                 </>}
                 <DetailRow label="Status" value={detail.status.replace(/_/g, " ")} />
               </dl>

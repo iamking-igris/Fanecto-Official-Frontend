@@ -286,6 +286,7 @@ export function ProfilePanel() {
           <p className="text-sm text-muted-foreground">
             Give students an idea of your usual inspection fees. Leave both blank if you prefer to discuss pricing
             before sending a quote. This range never sets the amount on an actual payment request.
+            Students pay the quoted fee. Fanecto deducts 20% from that fee, and you receive 80%.
           </p>
           <FeeRangeEditor />
         </section>

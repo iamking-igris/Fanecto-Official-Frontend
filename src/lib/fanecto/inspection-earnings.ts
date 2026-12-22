@@ -2,6 +2,7 @@
  * Single source of truth for inspector earnings buckets.
  * Pure selectors — unit-tested; used by dashboard, earnings page, admin.
  */
+import { platformFeeAddedToStudentBill } from "./inspection-finance.ts";
 import type {
   Inspection,
   InspectionPayment,
@@ -109,9 +110,11 @@ export function selectInspectorEarnings(state: EarningsState, inspectorId: strin
       totalPayable: payment.amount,
       fanectoShare: payment.fanectoShare,
       inspectorShare: payment.inspectorShare,
-      feeBasisNote: quote && quote.totalPayable > quote.inspectionFee + quote.transportFee + quote.otherFee
+      feeBasisNote: quote && platformFeeAddedToStudentBill(quote)
         ? "The student paid the platform fee on top of your quote."
-        : "Amounts reflect the original payment terms.",
+        : quote
+          ? "Fanecto deducted 20% from the inspection fee. You receive 80%."
+          : "Amounts reflect the original payment terms.",
       reportStatus: ins.reportStatus ?? "not_submitted",
       payoutStatus: payout?.status ?? ins.payoutStatus ?? "pending",
       payoutId: payout?.id,

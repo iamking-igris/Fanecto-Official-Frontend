@@ -367,11 +367,11 @@ function View({ id }: { id: string }) {
               <span className="tabular-nums font-medium">{total != null ? formatNaira(total) : "Not quoted"}</span>
             </div>
             <div className="flex justify-between text-muted-foreground">
-              <span>Fanecto fee</span>
+              <span>Fanecto fee (20%, deducted)</span>
               <span className="tabular-nums">{split ? formatNaira(split.fanecto) : "—"}</span>
             </div>
             <div className="flex justify-between border-t pt-2 font-medium">
-              <span>Your estimated amount</span>
+              <span>You receive (80%)</span>
               <span className="tabular-nums">{split ? formatNaira(split.inspector) : "—"}</span>
             </div>
           </div>
@@ -388,7 +388,7 @@ function View({ id }: { id: string }) {
         <Card className="space-y-3 p-4">
           <p className="font-medium">{quote ? "Quote sent" : "Send a quote"}</p>
           <p className="text-sm text-muted-foreground">
-            Set your inspection fee, transport cost, and appointment time. The student sees the full total and pays before chat opens.
+            Set your inspection fee, transport cost, and appointment time. The student pays your quoted total. Fanecto deducts 20% from your payout, and you receive 80%.
           </p>
           {quote ? (
             <p className="text-sm text-muted-foreground">{quote.status === "awaiting_student" ? "Waiting for the student to accept your quote." : "Waiting for payment confirmation."}</p>

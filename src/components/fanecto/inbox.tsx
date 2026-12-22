@@ -1405,7 +1405,7 @@ function ComposerPaymentRequestButton({ inspectionId }: { inspectionId: string }
             <p className="mt-1 text-sm text-muted-foreground">
               {pending
                 ? "This replaces your current request. The student must accept the new terms before paying."
-                : "The student reviews the quote and 20% fee before paying. You keep your full quote."}
+                : "The student pays your quoted fee. Fanecto deducts 20% from your payout, and you receive 80%."}
             </p>
             <div className="mt-4">{formFields}</div>
             <div className="mt-5 flex flex-col gap-2">
@@ -1426,7 +1426,7 @@ function ComposerPaymentRequestButton({ inspectionId }: { inspectionId: string }
               <DialogDescription>
                 {pending
                   ? "This replaces your current request. The student must accept the new terms before paying."
-                  : "The student reviews the quote and 20% fee before paying. You keep your full quote."}
+                  : "The student pays your quoted fee. Fanecto deducts 20% from your payout, and you receive 80%."}
               </DialogDescription>
             </DialogHeader>
             {formFields}
