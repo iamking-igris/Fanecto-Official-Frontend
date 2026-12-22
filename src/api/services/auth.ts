@@ -24,6 +24,7 @@ export interface UserPublicDto {
   display_name: string;
   account_status: string;
   verification_status: string;
+  agent_listing_test_mode?: boolean;
   fanecto_verified: boolean;
   /** Added by the integration gap-fill; optional so older payloads still parse. */
   first_name?: string | null;
@@ -141,6 +142,7 @@ export function toFanectoUser(dto: UserPublicDto): User {
     verificationStatus: KNOWN_VERIFICATION_STATUSES.has(dto.verification_status)
       ? (dto.verification_status as User["verificationStatus"])
       : "unverified",
+    agentListingTestMode: dto.role === "agent" && dto.agent_listing_test_mode === true,
     fanectoVerified: dto.fanecto_verified,
     joinedAt: textOrEmpty(dto.created_at),
     availability: dto.inspector_availability ? {

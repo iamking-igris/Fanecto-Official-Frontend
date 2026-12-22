@@ -9,6 +9,7 @@ import { shallow } from "zustand/shallow";
 // remain in the repo only as reusable test fixtures; nothing in `src/` may
 // import them into the store again.
 import { inspectionSplit } from "./format";
+import { canPublishAgent } from "./agent-listing-policy";
 import { isConversationUnread } from "./unread.ts";
 import { clearAccessToken } from "../../api/session.ts";
 import { isApiError } from "../../api/errors.ts";
@@ -1611,11 +1612,11 @@ export const useFanecto = createWithEqualityFn<FanectoState & FanectoActions>()(
         if (user.role === "student" || user.role === "seeker" || user.role === "inspector") {
           return { ok: false, error: "Only landlords and verified agents can publish listings." };
         }
-        if (user.role === "agent" && user.verificationStatus !== "verified") {
-          return { ok: false, error: "Only verified agents can publish eligible listings." };
-        }
         if (user.accountStatus !== "active") {
           return { ok: false, error: "Your account cannot publish listings right now." };
+        }
+        if (user.role === "agent" && !canPublishAgent(user)) {
+          return { ok: false, error: "Only verified agents can publish eligible listings." };
         }
 
         try {

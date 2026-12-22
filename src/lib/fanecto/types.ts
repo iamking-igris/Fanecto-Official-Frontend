@@ -144,6 +144,8 @@ export interface User {
   bio: string;
   accountStatus: AccountStatus;
   verificationStatus: VerificationStatus;
+  /** Server-authorized testing capability, not an identity verification badge. */
+  agentListingTestMode?: boolean;
   fanectoVerified: boolean;
   school?: string;
   campus?: string;

@@ -1,5 +1,6 @@
 import assert from "node:assert/strict";
 import { describe, it } from "node:test";
+import { canPublishAgent } from "../../lib/fanecto/agent-listing-policy.ts";
 
 import { profileUpdateBody, toFanectoUser, type UserPublicDto } from "./auth.ts";
 
@@ -81,5 +82,20 @@ describe("profileUpdateBody", () => {
         inspector_fee_max: null,
       },
     );
+  });
+});
+
+
+describe("agent listing test capability", () => {
+  it("allows only active agents and preserves real verification", () => {
+    const testAgent = toFanectoUser(dto({ role: "agent", verification_status: "unverified", agent_listing_test_mode: true }));
+    assert.equal(canPublishAgent(testAgent), true);
+    assert.equal(testAgent.verificationStatus, "unverified");
+    assert.equal(testAgent.fanectoVerified, false);
+    assert.equal(canPublishAgent({ ...testAgent, accountStatus: "suspended" }), false);
+    assert.equal(canPublishAgent({ ...testAgent, agentListingTestMode: false }), false);
+    assert.equal(canPublishAgent({ ...testAgent, agentListingTestMode: false, verificationStatus: "verified" }), true);
+    assert.equal(canPublishAgent(toFanectoUser(dto({ role: "landlord", agent_listing_test_mode: true }))), false);
+    assert.equal(canPublishAgent(toFanectoUser(dto({ role: "agent" }))), false);
   });
 });

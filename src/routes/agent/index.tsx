@@ -8,6 +8,7 @@ import { RoleGate } from "@/components/layout/role-gate";
 import { Button } from "@/components/ui/button";
 import { formatNaira, relativeTime } from "@/lib/fanecto/format";
 import { useCurrentFanectoUser, useFanecto } from "@/lib/fanecto/store";
+import { canPublishAgent } from "@/lib/fanecto/agent-listing-policy";
 
 export const Route = createFileRoute("/agent/")({
   component: () => (
@@ -25,14 +26,16 @@ function View() {
     s.conversations.filter((c) => c.context === "rental" && c.participantIds.includes(user?.id ?? "")),
   );
   const agreements = useFanecto((s) => s.agreements.filter((a) => a.agentId === user?.id));
-  const canPublish = user?.verificationStatus === "verified" && user.accountStatus === "active";
+  const canPublish = canPublishAgent(user);
 
   return (
     <div className="space-y-8">
       <PageHeader
         kicker="Agent workspace"
         title={user?.displayName ?? "Agent"}
-        description="No subscription plans. You publish only when verified and authorised by a landlord. Commission is negotiated on Fanecto."
+        description={user?.agentListingTestMode && user.verificationStatus !== "verified"
+          ? "Testing mode: agent verification is temporarily optional. You can publish your own listings."
+          : "Publish your own listings once verified. No subscription plans. Commission is negotiated on Fanecto."}
         actions={
           canPublish ? (
             <Button asChild>
