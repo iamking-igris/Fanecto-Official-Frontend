@@ -91,7 +91,9 @@ export function FundsStatusBanner({
   } else {
     if (state === "not_paid") text = "Waiting for payment.";
     else if (state === "held")
-      text = `${formatNaira(amount)} is held. You get paid once the inspection is completed.`;
+      text = inspectorShare == null
+        ? `${formatNaira(amount)} is held. You get paid once the inspection is completed.`
+        : `${formatNaira(amount)} is held. You receive ${formatNaira(inspectorShare)} after Fanecto’s 20% fee once the inspection is completed.`;
     else if (state === "released") text = inspectorShare == null ? "Payment released." : `Paid out: ${formatNaira(inspectorShare)}.`;
     else if (state === "refund_pending") text = "Cancelled. No payout for this job.";
     else text = "Cancelled. Refunded to student.";

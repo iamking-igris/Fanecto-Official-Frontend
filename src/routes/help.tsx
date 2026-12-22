@@ -14,7 +14,7 @@ const TOPICS = [
   { title: "Finding a home", body: "Use search and filters on Homes. Open a listing to see trust signals, request an inspection, then decide whether to pay rent through Fanecto." },
   { title: "Inspections", body: "Choose an inspector and chat about timing and cost. The inspector sends a payment request; you pay only after you accept it. Payment doesn't give the inspector property access: the landlord or agent must still approve the visit. After the visit, read the report. Inspection is about condition — not legal title." },
   { title: "Roommates", body: "Post free as a student. Connecting costs ₦3,000 for the seeker. Chat opens after payment. No roommate reviews." },
-  { title: "Payments & fees", body: "Students pay rent plus 5% and any refundable caution fee. The platform fee does not apply to the caution fee. Inspections cost the quote plus 20%. Roommate connection: ₦3,000." },
+  { title: "Payments & fees", body: "Students pay rent plus 5% and any refundable caution fee. The platform fee does not apply to the caution fee. Inspections cost the inspector’s quoted fee. Fanecto deducts 20% from the inspector’s payout. Roommate connection: ₦3,000." },
   { title: "Verification", body: "Landlords, agents and inspectors submit identity evidence for review. Status can be pending, approved or rejected with a reason." },
   { title: "Account issues", body: "Use Settings when signed in. For suspension or access problems, contact support with your account email." },
 ];

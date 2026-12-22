@@ -5,6 +5,7 @@ import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
 import { PaymentPendingNotice, usePaymentConfig } from "@/components/fanecto/payment-pending";
 import { formatDateTime, formatNaira, formatPlace } from "@/lib/fanecto/format";
+import { platformFeeAddedToStudentBill } from "@/lib/fanecto/inspection-finance";
 import { useCurrentFanectoUser, useFanecto } from "@/lib/fanecto/store";
 import type { InspectionQuote } from "@/lib/fanecto/types";
 import { cn } from "@/lib/utils";
@@ -183,7 +184,7 @@ export function InspectionQuoteCard({
             </dd>
           </div>
         ) : null}
-        {quote.totalPayable > quote.inspectionFee + quote.transportFee + quote.otherFee && (
+        {platformFeeAddedToStudentBill(quote) && (
           <div className="flex justify-between gap-3">
             <dt>Fanecto fee (20%)</dt>
             <dd className="tabular-nums">{formatNaira(quote.fanectoShare)}</dd>
@@ -200,6 +201,18 @@ export function InspectionQuoteCard({
             {formatNaira(quote.totalPayable)}
           </dd>
         </div>
+        {isInspector && !platformFeeAddedToStudentBill(quote) ? (
+          <>
+            <div className="flex justify-between gap-3">
+              <dt className="text-muted-foreground">Fanecto fee (20%, deducted)</dt>
+              <dd className="tabular-nums">{formatNaira(quote.fanectoShare)}</dd>
+            </div>
+            <div className="flex justify-between gap-3">
+              <dt className="font-medium">You receive</dt>
+              <dd className="tabular-nums font-medium">{formatNaira(quote.inspectorShare)}</dd>
+            </div>
+          </>
+        ) : null}
       </dl>
 
       <button
@@ -212,7 +225,7 @@ export function InspectionQuoteCard({
       {splitOpen ? (
         <div className="space-y-0.5 rounded-lg bg-secondary/40 px-2.5 py-2 text-xs text-muted-foreground">
           <div className="flex justify-between gap-2">
-            <span>Fanecto fee</span>
+            <span>{platformFeeAddedToStudentBill(quote) ? "Fanecto fee" : "Fanecto fee (deducted from inspector)"}</span>
             <span className="tabular-nums">{formatNaira(quote.fanectoShare)}</span>
           </div>
           <div className="flex justify-between gap-2">

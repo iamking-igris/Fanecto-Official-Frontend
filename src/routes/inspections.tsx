@@ -1,4 +1,5 @@
 import { inspectionDisplay, inspectionProperty } from "@/lib/fanecto/inspection-display";
+import { platformFeeAddedToStudentBill } from "@/lib/fanecto/inspection-finance";
 import { InspectionMedia, InspectionMediaNotice } from "@/components/fanecto/inspection-media";
 import { useInspectionDetail, useInspectionFeed } from "@/lib/fanecto/use-inspection-detail";
 import { Loading } from "@/components/fanecto/loading";
@@ -291,7 +292,9 @@ function InspectionDetail({
           <p className="text-xs text-muted-foreground">{!inspection.paidAt && quote ? "Quoted total" : "Student total"}</p>
           <p className="font-medium tabular-nums">{total != null ? formatNaira(total) : "Not quoted"}</p>
           <p className="text-xs text-muted-foreground">
-            {split && <>Inspector {formatNaira(split.inspector)} · Fanecto fee {formatNaira(split.fanecto)}</>}
+            {quote && platformFeeAddedToStudentBill(quote) && split
+              ? <>Inspector {formatNaira(split.inspector)} · Fanecto fee {formatNaira(split.fanecto)}</>
+              : "You pay the inspector’s quoted fee. Fanecto’s 20% is deducted from the inspector’s payout."}
           </p>
         </div>
       </div>

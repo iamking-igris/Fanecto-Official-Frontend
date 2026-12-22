@@ -178,7 +178,8 @@ function HomePage() {
               unit="fee set per inspector"
               points={[
                 "Negotiate in chat, then accept a payment request",
-                "Student pays the quote plus 20%",
+                "Student pays the inspector’s quoted fee",
+                "Fanecto deducts 20% from the inspector payout",
                 "Structured report, not a legal title check",
                 "Walk away free if the unit isn’t right",
               ]}
@@ -279,7 +280,7 @@ function HomePage() {
             <AudienceCard
               icon={<ClipboardCheck className="size-5" />}
               title="Inspectors"
-              body="Accept jobs in your service area, submit structured reports, and keep your full inspection fee."
+              body="Accept jobs in your service area, submit structured reports, and receive 80% of the inspection fee after Fanecto’s 20% platform fee."
               to="/register"
             />
           </div>

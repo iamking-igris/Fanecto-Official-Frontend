@@ -28,7 +28,7 @@ function TermsPage() {
             Communication with an inspector unlocks after successful payment of the inspection fee.
           </Section>
           <Section title="6. Payments">
-            Fanecto adds 5% of the agreed rent to the tenant’s bill. Refundable caution fees are exempt. The provider keeps the agreed rent. Roommate connection costs ₦3,000 for the person connecting. Students pay the inspection quote plus a 20% Fanecto fee. The fee applies to all quoted items except any exempt transport. The inspector keeps the full quote. Existing agreements and quotes retain their original totals. Fanecto does not operate a stored-value wallet.
+            Fanecto adds 5% of the agreed rent to the tenant’s bill. Refundable caution fees are exempt. The provider keeps the agreed rent. Roommate connection costs ₦3,000 for the person connecting. Students pay the inspection quote. Fanecto deducts a 20% platform fee from the inspector’s payout. The fee applies to all quoted items except any exempt transport. The inspector receives 80% of the quote. Existing agreements and quotes retain their original totals. Fanecto does not operate a stored-value wallet.
           </Section>
           <Section title="7. Roommates">
             Roommate listings are free to post. Connecting costs ₦3,000. There are no roommate reviews. Use the feature for housing compatibility only.

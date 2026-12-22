@@ -7,7 +7,7 @@ import { useFanecto } from "@/lib/fanecto/store";
 
 const LOCKED = [
   { label: "Rental platform fee", value: "5% added to rent, excluding caution fees" },
-  { label: "Inspection platform fee", value: "20% added to the student bill" },
+  { label: "Inspection platform fee", value: "20% deducted from the inspector payout" },
   { label: "Roommate connection", value: "₦3,000 paid by the person who wants to connect" },
   { label: "Agent subscriptions", value: "Not part of the product" },
   { label: "Payment provider", value: "Not configured — the backend records mock captures" },

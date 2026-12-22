@@ -38,7 +38,7 @@ function View() {
         invert
         kicker="Money"
         title="Payments"
-        description="Settlement pending means funds are staged — student fees of 20% on inspections and 5% on rent — not legal escrow."
+        description="Settlement pending means funds are staged — 20% deducted from inspection payouts and 5% added to rent — not legal escrow."
       />
       <ul className="space-y-2">
         {payments.map((p) => (

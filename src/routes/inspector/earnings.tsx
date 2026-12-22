@@ -66,7 +66,7 @@ function View() {
       <PageHeader
         kicker="Money"
         title="Earnings"
-        description="Eligible means your report is submitted. It isn't a bank transfer."
+        description="Eligible means your report is submitted. It isn't a bank transfer. Fanecto deducts 20% from each inspection fee, and you receive 80%."
       />
 
       {!hasAccount ? (
