@@ -1,3 +1,4 @@
+import { useManagementAgreements } from "@/components/fanecto/agreement-view";
 import { createFileRoute, Link } from "@tanstack/react-router";
 import { useEffect, useState } from "react";
 import { CalendarCheck, ChevronRight } from "lucide-react";
@@ -83,7 +84,7 @@ function View() {
   const inspectionFeed = useLandlordInspectionFeed(user?.id);
   const pendingAccess = pendingInspectionAccess(inspectionFeed.jobs);
   const users = useFanecto((s) => s.users);
-  const agreements = useFanecto((s) => s.agreements.filter((a) => a.landlordId === user?.id));
+  const { rows: agreements } = useManagementAgreements();
   useRentFeed();
   const { data: record } = useProvider(user?.id);
   const includeTests = usePaymentConfig()?.include_test_history === true;
@@ -206,8 +207,7 @@ function View() {
         <ul className="space-y-2 text-sm">
           {agreements.map((a) => (
             <li key={a.id} className="surface px-4 py-3">
-              {a.commissionValue}
-              {a.commissionType === "percent" ? "%" : ""} · {a.status}
+              {a.property_title} · {a.commission}% · {a.status}
             </li>
           ))}
         </ul>

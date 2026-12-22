@@ -1,4 +1,6 @@
 import { createFileRoute, Link } from "@tanstack/react-router";
+import { z } from "zod";
+import { ListingEditor } from "@/components/fanecto/listing-editor";
 import { EmptyState } from "@/components/fanecto/empty-state";
 import { PageHeader } from "@/components/fanecto/page-header";
 import { PropertyPill } from "@/components/fanecto/status-pill";
@@ -9,6 +11,7 @@ import { useCurrentFanectoUser, useFanecto } from "@/lib/fanecto/store";
 import { canPublishAgent } from "@/lib/fanecto/agent-listing-policy";
 
 export const Route = createFileRoute("/agent/properties/")({
+  validateSearch: z.object({edit: z.string().optional()}),
   component: () => (
     <RoleGate allow={["agent"]}>
       <View />
@@ -20,6 +23,8 @@ function View() {
   const user = useCurrentFanectoUser();
   const rows = useFanecto((s) => s.properties.filter((p) => p.agentId === user?.id));
   const canPublish = canPublishAgent(user);
+  const {edit} = Route.useSearch();
+  if (edit) return <ListingEditor propertyId={edit} />;
   return (
     <div className="space-y-6">
       <PageHeader
@@ -57,7 +62,7 @@ function View() {
                   </p>
                 </div>
               </div>
-              <PropertyPill status={p.status} />
+              <div className="flex items-center gap-2"><PropertyPill status={p.status} /><Button asChild size="sm" variant="outline"><Link to="/agent/properties" search={{edit:p.id}}>Manage</Link></Button></div>
             </li>
           ))}
         </ul>

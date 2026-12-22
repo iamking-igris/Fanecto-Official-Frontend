@@ -325,7 +325,7 @@ export function Inbox({ initialId }: { initialId?: string }) {
     return peerId ? conv.participantProfiles?.[peerId] ?? users.find(u => u.id === peerId) ?? null : null;
   }, [conv, users, user]);
 
-  const screened = conv?.context === "rental" && ((user?.role === "landlord" && other?.role === "student") || (user?.role === "student" && other?.role === "landlord"));
+  const screened = conv?.context === "rental" && ((["landlord", "agent"].includes(user?.role ?? "") && other?.role === "student") || (user?.role === "student" && ["landlord", "agent"].includes(other?.role ?? "")));
   const property = conv?.propertyId ? properties.find((p) => p.id === conv.propertyId) : undefined;
   const inspection = conv?.inspectionId
     ? inspections.find((i) => i.id === conv.inspectionId)

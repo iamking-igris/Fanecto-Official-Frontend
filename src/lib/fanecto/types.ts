@@ -564,6 +564,7 @@ export interface PaymentRequest {
   annualRent: number;
   fanectoFee: number;
   agentCommission?: number;
+  managementParticipant?: boolean;
   totalPayable: number;
   notes?: string;
   dueDate: string;

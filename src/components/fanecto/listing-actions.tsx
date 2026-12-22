@@ -17,7 +17,7 @@ import {
   DialogHeader,
   DialogTitle,
 } from "@/components/ui/dialog";
-import { forgetProperty, rememberProperty } from "@/lib/fanecto/store";
+import { forgetProperty, rememberProperty, useCurrentFanectoUser } from "@/lib/fanecto/store";
 import type { Property } from "@/lib/fanecto/types";
 
 type Pending = "publish" | "unpublish" | "delete" | null;
@@ -45,6 +45,7 @@ export function ListingActions({
   onUpdated?: (row: Property) => void;
   onDeleted?: () => void;
 }) {
+  const user = useCurrentFanectoUser();
   const [pending, setPending] = useState<Pending>(null);
   const [dialog, setDialog] = useState<DialogKind>(null);
   const [conflict, setConflict] = useState<string | null>(null);
@@ -122,7 +123,7 @@ export function ListingActions({
             Relist
           </Button>
         ) : null}
-        <Button
+        {(user?.id === property.landlordId || user?.role === "admin") && <Button
           variant="destructive"
           className="h-11"
           disabled={busy}
@@ -132,7 +133,7 @@ export function ListingActions({
           }}
         >
           Delete
-        </Button>
+        </Button>}
       </div>
 
       <Dialog open={dialog === "relist"} onOpenChange={(open) => !open && pending !== "publish" && setDialog(null)}>
