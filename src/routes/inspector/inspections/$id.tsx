@@ -4,7 +4,9 @@ import { useInspectionDetail } from "@/lib/fanecto/use-inspection-detail";
 import { InspectionPreview } from "@/components/fanecto/inspection-preview";
 import { createFileRoute, Link } from "@tanstack/react-router";
 import { toast } from "sonner";
-import { useMemo, useState } from "react";
+import { useMemo, useRef, useState } from "react";
+import { getUploadReadUrl, uploadFile, PROPERTY_VIDEO_ACCEPT } from "@/api/services/uploads";
+import { InspectionMedia, InspectionMediaNotice } from "@/components/fanecto/inspection-media";
 import { InspectionPill } from "@/components/fanecto/status-pill";
 import { FundsStatusBanner, LockedChatBanner } from "@/components/fanecto/inspection-status-banners";
 import { RoleGate } from "@/components/layout/role-gate";
@@ -47,6 +49,7 @@ function emptyReport(): InspectionReport {
     listingVsObserved: "",
     notes: "",
     evidence: [],
+    evidenceKeys: [],
     disclaimer: INSPECTION_DISCLAIMER,
     propertyType: "",
     generalCondition: "",
@@ -86,6 +89,10 @@ function View({ id }: { id: string }) {
   const [qNote, setQNote] = useState("");
   const [report, setReport] = useState<InspectionReport>(() => inspection?.report ?? emptyReport());
   const [section, setSection] = useState(0);
+  const [uploading, setUploading] = useState<string | null>(null);
+  const [submitting, setSubmitting] = useState(false);
+  const mediaLock = useRef(false);
+  const submitLock = useRef(false);
 
   const conv = useMemo(
     () => conversations.find((c) => c.inspectionId === id),
@@ -154,7 +161,55 @@ function View({ id }: { id: string }) {
     });
   }
 
+  const mediaReport = isDone ? inspection.report ?? report : report;
+
+  async function attachMedia(files: File[], video: boolean) {
+    if (mediaLock.current || submitLock.current || isDone || !files.length) return;
+    if (!video && (report.evidenceKeys?.length ?? 0) + files.length > 20) {
+      toast.error("Choose at most 20 inspection photos.");
+      return;
+    }
+    mediaLock.current = true;
+    setUploading(video ? "Uploading video…" : "Uploading photos…");
+    try {
+      let added = 0;
+      for (const file of files) {
+        try {
+          if (!video && (!["image/jpeg", "image/png", "image/webp"].includes(file.type) || file.size < 1 || file.size > 10 * 1024 * 1024)) {
+            throw new Error("Choose JPEG, PNG or WebP photos up to 10 MB.");
+          }
+          const uploaded = await uploadFile(file, video ? "inspection_video" : "inspection_photo");
+          if (!uploaded.access_url) throw new Error("Upload did not return a preview. Try again.");
+          setReport(r => video
+            ? { ...r, videoKey: uploaded.object_key, videoUrl: uploaded.access_url! }
+            : { ...r, evidenceKeys: [...(r.evidenceKeys ?? []), uploaded.object_key], evidence: [...r.evidence, uploaded.access_url!] });
+          added++;
+        } catch (err) {
+          toast.error(`${file.name}: ${err instanceof Error ? err.message : "Upload failed. Select it again."}`);
+        }
+      }
+      if (added) toast.success(video ? "Video uploaded" : `${added} photo(s) uploaded`);
+    } finally {
+      mediaLock.current = false;
+      setUploading(null);
+    }
+  }
+
+  async function refreshDraftMedia(key: string | undefined, index?: number) {
+    if (!key) { toast.error("This file was not uploaded. Remove it and upload again."); return; }
+    try {
+      const { url } = await getUploadReadUrl(key);
+      setReport(r => index === undefined
+        ? (r.videoKey === key ? { ...r, videoUrl: url } : r)
+        : { ...r, evidence: r.evidence.map((old, i) => r.evidenceKeys?.[i] === key ? url : old) });
+    } catch { toast.error("Could not refresh the media link. Please retry."); }
+  }
+
   function validateForSubmit(): string | null {
+    if (mediaLock.current) return "Wait for the media uploads to finish.";
+    if (report.evidence.length !== (report.evidenceKeys?.length ?? 0) || Boolean(report.videoUrl) !== Boolean(report.videoKey)) {
+      return "Remove any old, unsaved media and upload it again.";
+    }
     if (!report.generalCondition) return "Please set general condition.";
     if (!report.water?.status) return "Please complete the water assessment.";
     if (!report.electricity?.available) return "Please complete the electricity assessment.";
@@ -163,11 +218,14 @@ function View({ id }: { id: string }) {
   }
 
   function handleSaveDraft() {
-    saveDraft(id, report);
-    toast.success("Draft saved");
+    if (mediaLock.current) return;
+    const result = saveDraft(id, report);
+    if (result.ok) toast.success("Draft saved");
+    else toast.error(result.error ?? "Could not save draft");
   }
 
   async function handleSubmit() {
+    if (submitLock.current) return;
     const err = validateForSubmit();
     if (err) {
       toast.error(err);
@@ -188,21 +246,22 @@ function View({ id }: { id: string }) {
       roomsChecked: report.roomsChecked.length
         ? report.roomsChecked
         : ["Living area", "Bedroom", "Kitchen", "Bathroom"],
-      evidence:
-        report.evidence.length > 0
-          ? report.evidence
-          : report.photos?.map((p) => p.url) ?? [],
+      evidence: report.evidence,
       isDraft: false,
       disclaimer: INSPECTION_DISCLAIMER,
     };
-    const r = await completeInspection(id, finalReport);
-    if (!r.ok) {
-      toast.error(r.error ?? "Could not submit report");
-      return;
+    submitLock.current = true;
+    setSubmitting(true);
+    try {
+      const r = await completeInspection(id, finalReport);
+      if (!r.ok) { toast.error(r.error ?? "Could not submit report"); return; }
+      setSubmitOpen(false);
+      setShowReport(false);
+      toast.success("Inspection report submitted");
+    } finally {
+      submitLock.current = false;
+      setSubmitting(false);
     }
-    setSubmitOpen(false);
-    setShowReport(false);
-    toast.success("Inspection report submitted");
   }
 
   function ChoiceRow({
@@ -508,7 +567,7 @@ function View({ id }: { id: string }) {
               </p>
             </div>
             {!isDone ? (
-              <Button variant="outline" size="sm" onClick={handleSaveDraft}>
+              <Button variant="outline" size="sm" disabled={!!uploading || submitting} onClick={handleSaveDraft}>
                 Save progress
               </Button>
             ) : null}
@@ -725,81 +784,39 @@ function View({ id }: { id: string }) {
                   />
                 </div>
                 <div className="space-y-2">
-                  <Label>Inspection photos</Label>
-                  {!isDone ? (
-                    <Input
-                      type="file"
-                      accept="image/jpeg,image/png,image/webp,image/jpg"
-                      multiple
-                      className="mt-1 cursor-pointer"
-                      onChange={(e) => {
-                        const files = Array.from(e.target.files ?? []);
-                        files.forEach((file) => {
-                          const url = URL.createObjectURL(file);
-                          setReport((r) => ({ ...r, evidence: [...r.evidence, url] }));
-                        });
-                        e.target.value = "";
-                      }}
-                    />
-                  ) : null}
+                  <Label>Inspection photos (up to 20)</Label>
+                  {!isDone && <>
+                    <p className="text-xs text-muted-foreground">JPEG, PNG or WebP · up to 10 MB each</p>
+                    <Input type="file" accept="image/jpeg,image/png,image/webp" multiple
+                      disabled={!!uploading || submitting} className="mt-1 cursor-pointer"
+                      onChange={e => { const files = Array.from(e.target.files ?? []); e.target.value = ""; void attachMedia(files, false); }} />
+                  </>}
                   <div className="mt-2 flex flex-wrap gap-2">
-                    {report.evidence.map((url) => (
-                      <div key={url} className="relative">
-                        <img src={url} alt="" className="size-20 rounded-lg object-cover" />
-                        {!isDone ? (
-                          <button
-                            type="button"
-                            className="absolute -right-1 -top-1 rounded-full bg-destructive px-1.5 text-xs text-destructive-foreground"
-                            onClick={() =>
-                              setReport((r) => ({
-                                ...r,
-                                evidence: r.evidence.filter((x) => x !== url),
-                              }))
-                            }
-                          >
-                            ×
-                          </button>
-                        ) : null}
+                    {(mediaReport.evidence ?? []).map((url, index) => (
+                      <div key={mediaReport.evidenceKeys?.[index] ?? index} className="relative">
+                        <InspectionMedia url={url} compact onRetry={isDone ? detail.retry : () => void refreshDraftMedia(report.evidenceKeys?.[index], index)} />
+                        {!isDone && <button type="button" aria-label="Remove photo" disabled={!!uploading || submitting}
+                          className="absolute -right-1 -top-1 rounded-full bg-destructive px-1.5 text-xs text-destructive-foreground"
+                          onClick={() => setReport(r => ({ ...r, evidence: r.evidence.filter((_, i) => i !== index), evidenceKeys: (r.evidenceKeys ?? []).filter((_, i) => i !== index) }))}>×</button>}
                       </div>
                     ))}
-                    {report.evidence.length === 0 ? (
-                      <p className="text-sm text-muted-foreground">No photos yet</p>
-                    ) : null}
                   </div>
+                  {!mediaReport.evidence?.length && <p className="text-sm text-muted-foreground">No photos</p>}
                   <Label className="mt-3 block">Inspection video (max 1)</Label>
-                  {!isDone ? (
-                    <Input
-                      type="file"
-                      accept="video/*"
-                      className="mt-1 cursor-pointer"
-                      onChange={(e) => {
-                        const file = e.target.files?.[0];
-                        if (file) {
-                          const url = URL.createObjectURL(file);
-                          setReport((r) => ({ ...r, videoUrl: url }));
-                        }
-                        e.target.value = "";
-                      }}
-                    />
-                  ) : null}
-                  {report.videoUrl ? (
-                    <div className="relative mt-2">
-                      <video src={report.videoUrl} controls className="max-h-48 w-full rounded-xl" />
-                      {!isDone ? (
-                        <Button
-                          type="button"
-                          size="sm"
-                          variant="outline"
-                          className="mt-1"
-                          onClick={() => setReport((r) => ({ ...r, videoUrl: undefined }))}
-                        >
-                          Remove video
-                        </Button>
-                      ) : null}
-                    </div>
-                  ) : (
-                    <p className="text-sm text-muted-foreground">No video</p>
-                  )}
+                  {!isDone && <>
+                    <p className="text-xs text-muted-foreground">MP4, WebM or MOV · up to 100 MB</p>
+                    <Input type="file" accept={PROPERTY_VIDEO_ACCEPT} disabled={!!uploading || submitting}
+                      className="mt-1 cursor-pointer" onChange={e => {
+                        const file = e.target.files?.[0]; e.target.value = ""; if (file) void attachMedia([file], true);
+                      }} />
+                  </>}
+                  {mediaReport.videoUrl ? <div className="space-y-2">
+                    <InspectionMedia url={mediaReport.videoUrl} video onRetry={isDone ? detail.retry : () => void refreshDraftMedia(report.videoKey)} />
+                    {!isDone && <Button type="button" size="sm" variant="outline" disabled={!!uploading || submitting}
+                      onClick={() => setReport(r => ({ ...r, videoUrl: undefined, videoKey: undefined }))}>Remove video</Button>}
+                  </div> : <p className="text-sm text-muted-foreground">No video</p>}
+                  {uploading && <p role="status" className="animate-pulse text-sm text-primary">{uploading} Please keep this page open.</p>}
+                  <InspectionMediaNotice unavailable={mediaReport.mediaUnavailable} onRetry={detail.retry} />
                 </div>
               </div>
             )}
@@ -850,11 +867,11 @@ function View({ id }: { id: string }) {
                 </Button>
               ) : null}
               {section < sections.length - 1 ? (
-                <Button onClick={() => setSection((s) => s + 1)}>Continue</Button>
+                <Button disabled={!!uploading || submitting} onClick={() => setSection((s) => s + 1)}>Continue</Button>
               ) : (
-                <Button onClick={() => setSubmitOpen(true)}>Submit inspection report</Button>
+                <Button disabled={!!uploading || submitting} onClick={() => setSubmitOpen(true)}>Submit inspection report</Button>
               )}
-              <Button variant="ghost" onClick={() => setShowReport(false)}>
+              <Button variant="ghost" disabled={!!uploading || submitting} onClick={() => setShowReport(false)}>
                 Close
               </Button>
             </div>
@@ -881,11 +898,12 @@ function View({ id }: { id: string }) {
             <Button variant="outline" onClick={() => setSubmitOpen(false)}>
               Go back
             </Button>
-            <Button onClick={handleSubmit}>Submit report</Button>
+            <Button disabled={!!uploading || submitting} onClick={handleSubmit}>{submitting ? "Submitting…" : "Submit report"}</Button>
           </DialogFooter>
         </DialogContent>
       </Dialog>
     </div>
   );
 }
+
 

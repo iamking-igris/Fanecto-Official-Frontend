@@ -14,6 +14,7 @@
  */
 
 import { api } from "../client.ts";
+import { inspectionReportPayload } from "../../lib/fanecto/inspection-report-media.ts";
 import type {
   Inspection,
   InspectionPayoutStatus,
@@ -214,6 +215,7 @@ export function toInspection(dto: InspectionDto): Inspection {
 export function toReport(dto: ReportResponseDto): InspectionReport {
   return {
     ...dto.body,
+    evidence: Array.isArray(dto.body.evidence) ? dto.body.evidence : [],
     completedAt: dto.submitted_at,
     isDraft: false,
   };
@@ -301,9 +303,10 @@ export function submitReport(
 ): Promise<{ report_id: string; inspection_id: string; status: string }> {
   return api.post<{ report_id: string; inspection_id: string; status: string }>(
     `/api/v1/inspections/${encodeURIComponent(inspectionId)}/report`,
-    { body },
+    { body: inspectionReportPayload(body) },
   );
 }
+
 
 
 
@@ -314,3 +317,4 @@ export function startVisit(id: string): Promise<InspectionDto> {
 export function declineInquiry(id: string): Promise<InspectionDto> {
   return api.post<InspectionDto>(`/api/v1/inspections/${encodeURIComponent(id)}/decline`);
 }
+
