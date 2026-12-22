@@ -10,6 +10,8 @@ import { Button } from "@/components/ui/button";
 import { formatNaira, relativeTime } from "@/lib/fanecto/format";
 import { useCurrentFanectoUser, useFanecto } from "@/lib/fanecto/store";
 import { canPublishAgent } from "@/lib/fanecto/agent-listing-policy";
+import { isAgentInventoryListing } from "@/lib/fanecto/property-management";
+import { useEffect } from "react";
 
 export const Route = createFileRoute("/agent/")({
   component: () => (
@@ -22,7 +24,11 @@ export const Route = createFileRoute("/agent/")({
 function View() {
   const user = useCurrentFanectoUser();
   const { data: profile } = useProvider(user?.id);
-  const listings = useFanecto((s) => s.properties.filter((p) => p.agentId === user?.id));
+  const loadMyProperties = useFanecto((s) => s.loadMyProperties);
+  const listings = useFanecto((s) => s.properties.filter((p) => user?.id && isAgentInventoryListing(p, user.id)));
+  useEffect(() => {
+    void loadMyProperties();
+  }, [loadMyProperties]);
   const leads = useFanecto((s) =>
     s.conversations.filter((c) => c.context === "rental" && c.participantIds.includes(user?.id ?? "")),
   );

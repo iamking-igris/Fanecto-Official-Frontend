@@ -12,6 +12,7 @@ import { getProperty, toProperty } from "@/api/services/properties";
 import { ErrorState } from "@/components/fanecto/empty-state";
 import { PropertyTourVideo } from "@/components/fanecto/video-upload";
 import { FanectoVerifiedBadge, IdentityVerifiedBadge, InspectedBadge } from "@/components/fanecto/badges";
+import { inquiryGoesToAgent, inquiryMessageLabel, inquiryPeerNoun, listingContact } from "@/lib/fanecto/property-management";
 import { PropertyMap } from "@/components/fanecto/property-map";
 import { Stars } from "@/components/fanecto/stars";
 import { SmartShell } from "@/components/layout/smart-shell";
@@ -276,7 +277,12 @@ function PropertyDetailPage() {
   const gallery = listing.images.filter(Boolean);
   const selectedInspector = list.find((i) => i.id === inspectorId);
   const unitsLabel = unitsAvailabilityLabel(listing);
-  const isListingLandlord = Boolean(user && user.id === listing.landlordId);
+  const inquiryLabel = inquiryMessageLabel(listing);
+  const inquiryNoun = inquiryPeerNoun(listing);
+  const contact = listingContact(listing);
+  const isInquiryRecipient = Boolean(
+    user && (user.id === listing.inquiryUserId || user.id === listing.agentId || user.id === listing.landlordId),
+  );
 
   function requireSeeker(action: () => void) {
     if (!user) {
@@ -293,7 +299,7 @@ function PropertyDetailPage() {
 
   async function messageLandlord() {
     if (!user) {
-      toast.message("Sign in to message the landlord.");
+      toast.message(`Sign in to message the ${inquiryNoun}.`);
       void navigate({ to: "/login" });
       return;
     }
@@ -304,7 +310,7 @@ function PropertyDetailPage() {
         toast.error(r.error ?? "Could not open a conversation.");
         return;
       }
-      toast.message("Chat opened. You can message the landlord before booking an inspection.");
+      toast.message(`Chat opened. You can message the ${inquiryNoun} before booking an inspection.`);
       const conversationId = r.conversationId;
       if (user.role === "landlord") {
         void navigate({ to: "/landlord/messages", search: { c: conversationId } });
@@ -380,6 +386,11 @@ function PropertyDetailPage() {
           <div>
             <div className="flex flex-wrap gap-2">
               <InspectedBadge inspected={property.inspected} />
+              {property.agentManaged ? (
+                <span className="rounded-full bg-secondary px-2.5 py-0.5 text-[11px] font-medium">
+                  Agent-Managed
+                </span>
+              ) : null}
               {!available ? (
                 <span className="rounded-full bg-secondary px-2.5 py-0.5 text-[11px] font-medium">
                   {property.status === "rented" ? "Rented" : "Unavailable"}
@@ -440,7 +451,31 @@ function PropertyDetailPage() {
             </ul>
 
             <h2 className="mt-10 font-display text-2xl">Who is listing this</h2>
-            {user ? Array.from(new Set([property.agentId,property.landlordId])).map(personId=>personId && (
+            {property.agentManaged && property.managingAgent ? (
+              <div className="mt-3 flex items-center gap-3 rounded-2xl border bg-card p-4">
+                {property.managingAgent.avatarUrl ? (
+                  <img src={property.managingAgent.avatarUrl} alt="" className="size-12 rounded-full object-cover" />
+                ) : null}
+                <div className="min-w-0">
+                  <p className="font-medium">{property.managingAgent.displayName}</p>
+                  <p className="text-xs text-muted-foreground">Managing agent</p>
+                  <div className="mt-1 flex flex-wrap gap-1">
+                    {property.managingAgent.identityVerified ? <IdentityVerifiedBadge compact /> : null}
+                    <FanectoVerifiedBadge
+                      user={{ role: "agent", fanectoVerified: property.managingAgent.fanectoVerified }}
+                      compact
+                    />
+                  </div>
+                </div>
+              </div>
+            ) : null}
+            {contact && !property.agentManaged ? (
+              <p className="mt-2 text-sm text-muted-foreground">
+                Enquiries go to {contact.displayName}
+                {inquiryGoesToAgent(property) ? " (agent)" : " (landlord)"}.
+              </p>
+            ) : null}
+            {user ? Array.from(new Set([property.managingAgent?.id, property.agentId, property.landlordId])).map(personId=>personId && (
               <ProviderLink key={personId} id={personId} from={`/properties/${property.id}`}/>
             )) : <Link to="/login" className="text-sm text-primary">Sign in to view provider profiles</Link>}
 
@@ -477,10 +512,10 @@ function PropertyDetailPage() {
                   >
                     Book an inspection
                   </Button>
-                  {isListingLandlord ? null : (
+                  {isInquiryRecipient ? null : (
                     <Button variant="outline" disabled={messaging} onClick={() => void messageLandlord()}>
                       <MessageSquare className="size-4" />
-                      {messaging ? "Opening chat…" : "Message landlord"}
+                      {messaging ? "Opening chat…" : inquiryLabel}
                     </Button>
                   )}
                   <Button variant="charcoal" onClick={() => requireSeeker(() => setPayOpen(true))}>
@@ -626,7 +661,7 @@ function PropertyDetailPage() {
             </DialogDescription>
           </DialogHeader>
           <Button asChild><Link to="/payments">Review rent requests</Link></Button>
-          <Button variant="outline" disabled={messaging} onClick={()=>void messageLandlord()}>Message landlord</Button>
+          <Button variant="outline" disabled={messaging} onClick={()=>void messageLandlord()}>{inquiryLabel}</Button>
         </DialogContent>
       </Dialog>
 

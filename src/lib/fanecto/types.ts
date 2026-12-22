@@ -44,6 +44,34 @@ export interface PropertyPhoto {
   sortOrder: number;
 }
 
+/** Public person card used on listings, inquiries, and agreements. */
+export interface PublicPerson {
+  id: string;
+  role: string;
+  displayName: string;
+  avatarUrl: string | null;
+  identityVerified: boolean;
+  fanectoVerified: boolean;
+}
+
+export type ListingKind = "owned" | "managed" | "listed";
+export type InquiryRecipient = "agent" | "landlord";
+
+/** Management agreement snapshot on a listing. Public cards omit private terms. */
+export interface PropertyManagement {
+  id: string;
+  status: string;
+  commission?: number;
+  responsibilities?: string;
+  landlordId?: string;
+  agentId?: string;
+  propertyId?: string;
+  version?: number;
+  proposerId?: string;
+  landlord?: PublicPerson | null;
+  agent?: PublicPerson | null;
+}
+
 export type InspectionStatus =
   | "requested"
   | "payment_pending"
@@ -219,6 +247,17 @@ export interface Property {
   lastInspectedAt?: string;
   landlordId: string;
   agentId?: string;
+  /** True only after a landlord listing is handed over via an active agreement. */
+  agentManaged?: boolean;
+  managingAgent?: PublicPerson | null;
+  inquiryRecipient?: InquiryRecipient;
+  inquiryUserId?: string | null;
+  inquiryContact?: PublicPerson | null;
+  /** Viewer-relative: owned (self-posted), managed (handed over), or listed. */
+  listingKind?: ListingKind;
+  canProposeAgreement?: boolean;
+  management?: PropertyManagement | null;
+  landlord?: PublicPerson | null;
   description: string;
   amenities: string[];
   /** Gallery URLs in `sort_order`. The cover may not be first — use `photos`. */

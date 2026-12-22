@@ -3,6 +3,7 @@ import { useEffect, useState } from "react";
 import { toast } from "sonner";
 import {
   decideAgreement,
+  getAgreement,
   listAgreements,
   type Agreement,
   type Terms,
@@ -135,13 +136,28 @@ export function AgreementDetail({
   const { rows, loading, error, reload } = useManagementAgreements();
   const user = useCurrentFanectoUser();
   const refreshProperties = useFanecto((s) => s.loadProperties);
+  const loadMyProperties = useFanecto((s) => s.loadMyProperties);
   const [counter, setCounter] = useState(false);
   const [commission, setCommission] = useState("");
   const [responsibilities, setResponsibilities] = useState("");
   const [busy, setBusy] = useState(false);
-  const a = rows.find((x) => x.id === id);
-  if (loading) return <p role="status">Loading agreement…</p>;
-  if (error)
+  const [fetched, setFetched] = useState<Agreement | null>(null);
+  useEffect(() => {
+    let alive = true;
+    getAgreement(id)
+      .then((row) => {
+        if (alive) setFetched(row);
+      })
+      .catch(() => {
+        if (alive) setFetched(null);
+      });
+    return () => {
+      alive = false;
+    };
+  }, [id]);
+  const a = fetched ?? rows.find((x) => x.id === id);
+  if ((loading && !a) || (!a && !error && !fetched)) return <p role="status">Loading agreement…</p>;
+  if (error && !a)
     return (
       <div role="alert">
         {error} <Button onClick={reload}>Retry</Button>
@@ -163,6 +179,7 @@ export function AgreementDetail({
       setCounter(false);
       reload();
       void refreshProperties({ force: true });
+      void loadMyProperties({ force: true });
     } catch (e) {
       toast.error(
         e instanceof Error ? e.message : "Could not update agreement",

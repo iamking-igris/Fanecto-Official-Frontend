@@ -144,7 +144,7 @@ export const ENDPOINTS: readonly ApiEndpoint[] = [
     status: "not_agreed",
     note: "No separate endpoint. available_units is a content field on POST/PATCH /properties",
   },
-  { operation: "properties.mine", method: "GET", domain: "properties", status: "agreed", note: "GET /properties?mine=true (auth; owner or agent)" },
+  { operation: "properties.mine", method: "GET", domain: "properties", status: "agreed", note: "GET /properties?mine=true and GET /properties/mine (auth; owner, agent-posted, or actively managed)" },
   { operation: "properties.toggleSave", method: "POST", domain: "properties", status: "agreed", note: "POST /properties/{id}/save (idempotent add)" },
   { operation: "properties.unsave", method: "DELETE", domain: "properties", status: "agreed", note: "DELETE /properties/{id}/save" },
   { operation: "properties.saved", method: "GET", domain: "properties", status: "agreed", note: "GET /properties/saved (auth)" },
@@ -216,7 +216,7 @@ export const ENDPOINTS: readonly ApiEndpoint[] = [
 
   // --- Messaging -----------------------------------------------------------
   { operation: "conversations.list", method: "GET", domain: "messaging", status: "agreed" },
-  { operation: "conversations.create", method: "POST", domain: "messaging", status: "agreed", note: "POST /messages/conversations { property_id } opens a rental chat. Inspection payment is not required." },
+  { operation: "conversations.create", method: "POST", domain: "messaging", status: "agreed", note: "POST /messages/conversations { property_id, body? } opens a rental chat. Agent-managed listings route to the managing agent." },
   {
     operation: "conversations.markRead",
     method: "POST",
@@ -278,14 +278,18 @@ export const ENDPOINTS: readonly ApiEndpoint[] = [
   { operation: "roommates.connection.accept", method: "POST", domain: "roommates", status: "agreed", note: "POST /roommates/connections/{id}/decide {accept:true}" },
   { operation: "roommates.connection.decline", method: "POST", domain: "roommates", status: "agreed", note: "POST /roommates/connections/{id}/decide {accept:false}" },
 
-  // --- Rental agreements ---------------------------------------------------
-  { operation: "agreements.create", method: "POST", domain: "agreements", status: "not_agreed" },
-  { operation: "agreements.list", method: "GET", domain: "agreements", status: "not_agreed" },
-  { operation: "agreements.get", method: "GET", domain: "agreements", status: "not_agreed" },
-  { operation: "agreements.propose", method: "POST", domain: "agreements", status: "not_agreed" },
-  { operation: "agreements.accept", method: "POST", domain: "agreements", status: "not_agreed" },
-  { operation: "agreements.reject", method: "POST", domain: "agreements", status: "not_agreed" },
-  { operation: "agreements.end", method: "POST", domain: "agreements", status: "not_agreed" },
+  // --- Agent management agreements ----------------------------------------
+  { operation: "agreements.create", method: "POST", domain: "agreements", status: "agreed", note: "POST /agreements — landlord proposal" },
+  { operation: "agreements.list", method: "GET", domain: "agreements", status: "agreed", note: "GET /agreements — nested landlord/agent cards" },
+  { operation: "agreements.get", method: "GET", domain: "agreements", status: "agreed", note: "GET /agreements/{agreement_id}" },
+  { operation: "agreements.defaults", method: "GET", domain: "agreements", status: "agreed", note: "GET /agreements/defaults → { commission, responsibilities }" },
+  { operation: "agreements.proposalOptions", method: "GET", domain: "agreements", status: "agreed", note: "GET /agreements/proposal-options?property_id=&agent_id=&conversation_id=" },
+  { operation: "agreements.propose", method: "POST", domain: "agreements", status: "agreed", note: "POST /agreements { property_id, agent_id, commission?, responsibilities?, conversation_id? }" },
+  { operation: "agreements.decide", method: "POST", domain: "agreements", status: "agreed", note: "POST /agreements/{id}/decision" },
+  { operation: "agreements.chat", method: "POST", domain: "agreements", status: "agreed", note: "POST /agreements/chat/{peer_id} — landlord↔agent" },
+  { operation: "leads.landlords.list", method: "GET", domain: "leads", status: "agreed", note: "GET /leads/landlords?q=&city=&area=&limit=" },
+  { operation: "leads.landlords.get", method: "GET", domain: "leads", status: "agreed", note: "GET /leads/landlords/{landlord_id}" },
+  { operation: "leads.landlords.chat", method: "POST", domain: "leads", status: "agreed", note: "POST /leads/landlords/{landlord_id}/chat" },
 
   // --- Payments & financial ------------------------------------------------
   { operation: "payments.rent.respond", method: "POST", domain: "payments", status: "agreed", note: "POST /payments/rent-requests/{id}/respond — accept, decline or withdraw" },

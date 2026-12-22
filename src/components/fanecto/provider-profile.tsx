@@ -13,6 +13,7 @@ import { Loading } from "./loading";
 import { PersonAvatar } from "./person-avatar";
 import { Stars } from "./stars";
 import { FanectoVerifiedBadge, IdentityVerifiedBadge } from "./badges";
+import { ProposeAgreementButton } from "./propose-agreement-dialog";
 
 export function useProvider(id?: string) {
   const viewer = useCurrentFanectoUser()?.id;
@@ -210,6 +211,7 @@ export function ProfileRecord({ p, reload }: { p: ProviderProfile; reload: () =>
 }
 
 export function ProviderDetails({ p, reload }: { p: ProviderProfile; reload: () => void }) {
+  const viewer = useCurrentFanectoUser();
   const fields = [
     ["First name", p.first_name],
     ["Last name", p.last_name],
@@ -247,6 +249,9 @@ export function ProviderDetails({ p, reload }: { p: ProviderProfile; reload: () 
           </div>
         ))}
       </dl>
+      {viewer?.role === "landlord" && p.role === "agent" ? (
+        <ProposeAgreementButton agentId={p.id} label="Propose Agreement" variant="default" />
+      ) : null}
       <ProfileRecord p={p} reload={reload} />
     </>
   );

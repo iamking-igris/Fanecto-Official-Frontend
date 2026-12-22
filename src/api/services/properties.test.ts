@@ -59,6 +59,50 @@ describe("property mapping", () => {
     assert.equal(row.images[0], "https://cdn.example/a.jpg");
   });
 
+  it("maps agent-management fields used by inventory and public cards", () => {
+    const row = toProperty(
+      dto({
+        owner_user_id: "agent-1",
+        agent_user_id: "agent-1",
+        listing_kind: "owned",
+        agent_managed: false,
+        inquiry_recipient: "agent",
+        inquiry_user_id: "agent-1",
+        can_propose_agreement: false,
+        managing_agent: {
+          id: "agent-1",
+          role: "agent",
+          display_name: "Tunde",
+          avatar_url: "https://cdn.example/a.png",
+          identity_verified: true,
+          fanecto_verified: true,
+        },
+        inquiry_contact: {
+          id: "agent-1",
+          role: "agent",
+          display_name: "Tunde",
+          avatar_url: null,
+          identity_verified: true,
+          fanecto_verified: false,
+        },
+        landlord: {
+          id: "agent-1",
+          role: "agent",
+          display_name: "Tunde",
+          avatar_url: null,
+          identity_verified: true,
+          fanecto_verified: false,
+        },
+        management: null,
+      }),
+    );
+    assert.equal(row.listingKind, "owned");
+    assert.equal(row.inquiryRecipient, "agent");
+    assert.equal(row.managingAgent?.displayName, "Tunde");
+    assert.equal(row.inquiryContact?.identityVerified, true);
+    assert.equal(row.canProposeAgreement, false);
+  });
+
   it("accepts unpublished without dropping the row to draft", () => {
     assert.equal(toProperty(dto({ status: "unpublished", rented_at: null, rented_by_user_id: null })).status, "unpublished");
   });

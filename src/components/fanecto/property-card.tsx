@@ -1,6 +1,7 @@
 import { Link } from "@tanstack/react-router";
 import { Heart, MapPin } from "lucide-react";
-import { FanectoVerifiedBadge, InspectedBadge } from "@/components/fanecto/badges";
+import { FanectoVerifiedBadge, IdentityVerifiedBadge, InspectedBadge } from "@/components/fanecto/badges";
+import { listingContact } from "@/lib/fanecto/property-management";
 import { Button } from "@/components/ui/button";
 import { bedsLabel, formatNaira, formatPlace, listingCoverUrl, propertyTypeLabel, rentPeriodLabel, unitsAvailabilityLabel } from "@/lib/fanecto/format";
 import { useFanecto } from "@/lib/fanecto/store";
@@ -10,9 +11,11 @@ import { cn } from "@/lib/utils";
 export function PropertyCard({ property, featured }: { property: Property; featured?: boolean }) {
   const saved = useFanecto((s) => s.savedIds.includes(property.id));
   const toggleSave = useFanecto((s) => s.toggleSave);
+  const contact = listingContact(property);
   const provider = useFanecto((s) =>
-    s.users.find((u) => u.id === (property.agentId ?? property.landlordId)),
+    s.users.find((u) => u.id === (contact?.id ?? property.agentId ?? property.landlordId)),
   );
+  const contactName = contact?.displayName ?? provider?.displayName;
   const unavailable = property.status !== "published";
   const cover = listingCoverUrl(property);
   const unitsLabel = unitsAvailabilityLabel(property);
@@ -47,6 +50,11 @@ export function PropertyCard({ property, featured }: { property: Property; featu
         <div className="pointer-events-none absolute inset-x-0 bottom-0 h-24 bg-gradient-to-t from-charcoal/55 to-transparent" />
         <div className="absolute left-3 top-3 flex flex-wrap gap-1.5">
           <InspectedBadge inspected={property.inspected} />
+          {property.agentManaged ? (
+            <span className="rounded-full bg-card/90 px-2.5 py-0.5 text-[11px] font-medium">
+              Agent-Managed
+            </span>
+          ) : null}
           {unavailable ? (
             <span className="rounded-full bg-card/90 px-2.5 py-0.5 text-[11px] font-medium">
               {property.status === "rented" ? "Rented" : "Unavailable"}
@@ -96,10 +104,29 @@ export function PropertyCard({ property, featured }: { property: Property; featu
           {propertyTypeLabel(property.type)} · {bedsLabel(property.bedrooms)} · {property.bathrooms} bath
           {unitsLabel ? ` · ${unitsLabel}` : null}
         </p>
-        {provider ? (
+        {contactName ? (
           <div className="mt-auto flex items-center justify-between gap-2 pt-2">
-            <span className="truncate text-xs text-muted-foreground">{provider.displayName}</span>
-            <FanectoVerifiedBadge user={provider} compact />
+            <span className="flex min-w-0 items-center gap-2">
+              {contact?.avatarUrl ? (
+                <img src={contact.avatarUrl} alt="" className="size-6 rounded-full object-cover" />
+              ) : null}
+              <span className="truncate text-xs text-muted-foreground">{contactName}</span>
+            </span>
+            <span className="flex items-center gap-1">
+              {contact?.identityVerified ? <IdentityVerifiedBadge compact /> : null}
+              <FanectoVerifiedBadge
+                user={
+                  provider ??
+                  (contact
+                    ? {
+                        role: contact.role === "agent" ? "agent" : "landlord",
+                        fanectoVerified: contact.fanectoVerified,
+                      }
+                    : null)
+                }
+                compact
+              />
+            </span>
           </div>
         ) : null}
       </div>

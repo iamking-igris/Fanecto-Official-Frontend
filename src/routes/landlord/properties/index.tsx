@@ -3,6 +3,8 @@ import { createFileRoute, Link } from "@tanstack/react-router";
 import { useEffect, useState } from "react";
 import { EmptyState, ErrorState } from "@/components/fanecto/empty-state";
 import { ListingActions } from "@/components/fanecto/listing-actions";
+import { ProposeAgreementButton } from "@/components/fanecto/propose-agreement-dialog";
+import { canProposeOnListing } from "@/lib/fanecto/property-management";
 import { PageHeader } from "@/components/fanecto/page-header";
 import { PropertyPill } from "@/components/fanecto/status-pill";
 import { RoleGate } from "@/components/layout/role-gate";
@@ -114,6 +116,7 @@ function View() {
 }
 
 function ListingRow({ property }: { property: Property }) {
+  const user = useCurrentFanectoUser();
   const cover = listingCoverUrl(property);
   const place = formatPlace(property.area, property.city || property.state) || "Not set";
   return (
@@ -152,6 +155,9 @@ function ListingRow({ property }: { property: Property }) {
         </p>
       ) : null}
       <ListingActions property={property} />
+      {canProposeOnListing(property, user?.id) ? (
+        <ProposeAgreementButton propertyId={property.id} label="Propose Agreement" />
+      ) : null}
     </li>
   );
 }

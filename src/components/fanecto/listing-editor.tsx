@@ -14,6 +14,8 @@ import {
   type PropertyUpdateInput,
 } from "@/api/services/properties";
 import { ListingActions } from "@/components/fanecto/listing-actions";
+import { ProposeAgreementButton } from "@/components/fanecto/propose-agreement-dialog";
+import { canEditListing, canProposeOnListing } from "@/lib/fanecto/property-management";
 import { VideoUpload } from "@/components/fanecto/video-upload";
 import { LocationPicker } from "@/components/fanecto/location-picker";
 import { PageHeader } from "@/components/fanecto/page-header";
@@ -150,7 +152,7 @@ export function ListingEditor({ propertyId }: { propertyId: string }) {
         if (cancelled) return;
         const row = toProperty(dto);
         const userId = user?.id;
-        if (userId && row.landlordId !== userId && row.agentId !== userId) {
+        if (userId && !canEditListing(row, userId)) {
           setPhase("missing");
           return;
         }
@@ -470,6 +472,10 @@ export function ListingEditor({ propertyId }: { propertyId: string }) {
         }}
         onDeleted={() => void navigate({ to: user?.role === "agent" ? "/agent/properties" : "/landlord/properties" })}
       />
+
+      {user?.role === "landlord" && property && canProposeOnListing(property, user.id) ? (
+        <ProposeAgreementButton propertyId={property.id} label="Assign Agent" />
+      ) : null}
 
       <form
         className="space-y-6"

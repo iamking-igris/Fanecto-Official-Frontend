@@ -60,10 +60,19 @@ import type { ChatAttachment, ChatMessage, ChatProfile, MessagePreview } from "@
 import { analyzeMessageSafety, type MessageSafetyResult } from "@/lib/fanecto/message-safety";
 import * as messaging from "@/api/services/messaging";
 import { isConversationUnread } from "@/lib/fanecto/unread";
+import { ProposeAgreementButton } from "./propose-agreement-dialog";
 import { cn } from "@/lib/utils";
 
 const MAX_FILE_BYTES = 8 * 1024 * 1024;
 const ALLOWED_MIMES = new Set(["image/jpeg", "image/png", "image/gif", "image/webp", "application/pdf", "audio/mpeg", "audio/mp4", "audio/webm", "audio/ogg", "video/mp4", "video/webm"]);
+
+function peerRoleLabel(role: string, context: string) {
+  if (context === "rental" && role === "agent") return "Agent";
+  if (context === "rental" && role === "landlord") return "Landlord";
+  if (context === "agreement" && role === "agent") return "Agent";
+  if (context === "agreement" && role === "landlord") return "Landlord";
+  return role;
+}
 
 function contextLabel(context: string) {
   switch (context) {
@@ -759,7 +768,7 @@ export function Inbox({ initialId }: { initialId?: string }) {
                   <p className="truncate text-sm font-semibold">{peerName}</p>
                   <p className="truncate text-[11px] text-muted-foreground">
                     {contextLabel(conv.context)}
-                    {other?.role ? ` · ${other.role}` : ""}
+                    {other?.role ? ` · ${peerRoleLabel(other.role, conv.context)}` : ""}
                   </p>
                   {(activeActivity || activePresence?.online || activePresence?.last_seen) && (
                     <div className="truncate text-[11px] text-muted-foreground"><PresenceLabel peer={activePresence} activity={activeActivity} /></div>
@@ -800,6 +809,17 @@ export function Inbox({ initialId }: { initialId?: string }) {
                   <RequestRent key={conv.id} chatId={conv.id} propertyId={conv.propertyId} tenant={peerName} tenantId={other.id}/>}
               </div>
             )}
+            {conv.context === "agreement" && user.role === "landlord" && other?.role === "agent" ? (
+              <div className="flex shrink-0 items-center justify-between gap-2 border-b px-3 py-1.5">
+                <p className="text-xs text-muted-foreground">Ready to assign a listing to this agent?</p>
+                <ProposeAgreementButton
+                  conversationId={conv.id}
+                  agentId={other.id}
+                  label="Propose Agreement"
+                />
+              </div>
+            ) : null}
+
             {conv.context === "inspection" && inspection && !inspection.paidAt ? (
               <p className="shrink-0 border-b border-border bg-secondary/40 px-3 py-1.5 text-[11px] text-muted-foreground">
                 Keep negotiating and paying through Fanecto so your inspection and payment stay protected.
