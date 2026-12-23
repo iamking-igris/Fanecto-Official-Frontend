@@ -11,6 +11,11 @@ import { shallow } from "zustand/shallow";
 import { inspectionSplit } from "./format";
 import { canPublishAgent } from "./agent-listing-policy";
 import { isCallerInventoryListing } from "./property-management";
+import {
+  publishListingOnce,
+  resetPendingListingPublish,
+  uniqueById,
+} from "./listing-publish";
 import { isConversationUnread } from "./unread.ts";
 import { clearAccessToken } from "../../api/session.ts";
 import { isApiError } from "../../api/errors.ts";
@@ -140,9 +145,10 @@ function idleLoaders(): Record<LoaderKey, LoaderState> {
 
 /** Union merge: server rows (authoritative for their ids) first, then leftovers. */
 function mergeServerRows<T extends { id: string }>(existing: T[], incoming: T[]): T[] {
-  const incomingIds = new Set(incoming.map((row) => row.id));
-  const leftovers = existing.filter((row) => !incomingIds.has(row.id));
-  return [...incoming, ...leftovers];
+  const uniqueIncoming = uniqueById(incoming);
+  const incomingIds = new Set(uniqueIncoming.map((row) => row.id));
+  const leftovers = uniqueById(existing.filter((row) => !incomingIds.has(row.id)));
+  return [...uniqueIncoming, ...leftovers];
 }
 
 /** User-safe failure copy for store actions (ApiError messages are already safe). */
@@ -169,12 +175,13 @@ async function runLoader(
 ): Promise<void> {
   const current = get().loaders[key];
   if (current.loading) {
-    if (opts?.force && (key === "rentRequests" || key === "payments")) {
+    if (opts?.force && (key === "rentRequests" || key === "payments" || key === "myProperties")) {
       const viewer = get().sessionUserId;
       setTimeout(() => {
         if (viewer && viewer === get().sessionUserId) {
           if (key === "rentRequests") void get().loadRentRequests(opts);
-          else void get().loadPayments(opts);
+          else if (key === "payments") void get().loadPayments(opts);
+          else void get().loadMyProperties(opts);
         }
       }, 500);
     }
@@ -539,7 +546,7 @@ export const useFanecto = createWithEqualityFn<FanectoState & FanectoActions>()(
           // Public catalog is published-only. Drop published rows the server
           // no longer returns (unpublished, rented, deleted) so search and the
           // home grid cannot keep a stale live card.
-          const rows = (await svcProperties.listProperties()).map(svcProperties.toProperty);
+          const rows = uniqueById((await svcProperties.listProperties()).map(svcProperties.toProperty));
           const ids = new Set(rows.map((row) => row.id));
           const userId = get().sessionUserId;
           set((s) => ({
@@ -566,7 +573,7 @@ export const useFanecto = createWithEqualityFn<FanectoState & FanectoActions>()(
         }),
       loadMyProperties: (opts) =>
         runLoader(set, get, "myProperties", opts, async () => {
-          const rows = (await svcProperties.listMyProperties()).map(svcProperties.toProperty);
+          const rows = uniqueById((await svcProperties.listMyProperties()).map(svcProperties.toProperty));
           const userId = get().sessionUserId;
           set((s) => {
             if (!userId) return { properties: mergeServerRows(s.properties, rows) };
@@ -575,7 +582,7 @@ export const useFanecto = createWithEqualityFn<FanectoState & FanectoActions>()(
             const kept = s.properties.filter((property) => !isCallerInventoryListing(property, userId));
             const keptIds = new Set(rows.map((row) => row.id));
             return {
-              properties: [...rows, ...kept.filter((property) => !keptIds.has(property.id))],
+              properties: uniqueById([...rows, ...kept.filter((property) => !keptIds.has(property.id))]),
             };
           });
         }),
@@ -1626,49 +1633,23 @@ export const useFanecto = createWithEqualityFn<FanectoState & FanectoActions>()(
           return { ok: false, error: "Only verified agents can publish eligible listings." };
         }
 
-        try {
-          // Backend flow: POST creates a draft row, POST /publish flips it to
-          // published, then each presigned photo is linked by object_key
-          // (the backend rejects external URLs — attach only accepts
-          // caller-owned property_image keys).
-          const created = await svcProperties.createProperty(svcProperties.toCreateInput(input));
-          const published = await svcProperties.publishProperty(created.id);
-
-          const keys = input.imageKeys ?? [];
-          const imageErrors: string[] = [];
-          let attached = 0;
-          for (let i = 0; i < keys.length; i++) {
-            try {
-              await svcProperties.attachPropertyImage(published.id, {
-                object_key: keys[i],
-                is_cover: i === 0,
-                sort_order: i,
-              });
-              attached += 1;
-            } catch (err) {
-              imageErrors.push(apiErrorText(err, "A photo could not be attached."));
-            }
-          }
-
-          // Re-read the listing so the store carries the server's image URLs.
-          let row = svcProperties.toProperty(published);
-          if (attached > 0) {
-            try {
-              row = svcProperties.toProperty(await svcProperties.getProperty(published.id));
-            } catch {
-              // Keep the pre-attach row; the next list load refreshes images.
-            }
-          }
-
-          set((st) => ({
-            properties: mergeServerRows(st.properties, [row]),
-            listingDraft: null,
-          }));
-          void get().loadMyProperties({ force: true });
-          return { ok: true, id: row.id, attachedImages: attached, imageErrors };
-        } catch (err) {
-          return { ok: false, error: apiErrorText(err, "Publishing failed.") };
+        const result = await publishListingOnce(input);
+        const publishedRow = result.row;
+        if (!result.ok || !publishedRow) {
+          return { ok: false, error: result.error ?? "Publishing failed." };
         }
+
+        set((st) => ({
+          properties: mergeServerRows(st.properties, [publishedRow]),
+          listingDraft: null,
+        }));
+        void get().loadMyProperties({ force: true });
+        return {
+          ok: true,
+          id: result.id,
+          attachedImages: result.attachedImages,
+          imageErrors: result.imageErrors,
+        };
       },
       updatePropertyStatus: async (id, status) => {
         const s = get();
@@ -2098,6 +2079,11 @@ export function forgetProperty(id: string) {
   useFanecto.setState((s) => ({
     properties: s.properties.filter((property) => property.id !== id),
   }));
+}
+
+/** Drop a draft id kept for publish retry when the wizard unmounts. */
+export function abandonListingPublish() {
+  resetPendingListingPublish();
 }
 
 
