@@ -1,10 +1,14 @@
 import { useState } from "react";
 import { Button } from "@/components/ui/button";
 import * as admin from "@/api/services/admin";
-export function Diagnostics() {
+export function Diagnostics({
+  healthOnly = false,
+}: { healthOnly?: boolean } = {}) {
   return (
     <section className="space-y-3">
-      <h2 className="text-xl font-semibold">API Centre</h2>
+      <h2 className="text-xl font-semibold">
+        {healthOnly ? "Connectivity checks" : "API Centre"}
+      </h2>
       <p className="text-sm">
         Runs on the connected backend. Each check is logged. Wait 30 seconds
         between repeats.
@@ -15,9 +19,17 @@ export function Diagnostics() {
         email: "Resend · send a test email to your verified admin address",
         storage: "Cloudflare R2 configuration",
         payments: "Payment configuration",
-      }).map(([k, label]) => (
-        <Probe key={k} service={k} label={label} />
-      ))}
+      })
+        .filter(
+          ([k]) =>
+            !healthOnly ||
+            k === "database" ||
+            k === "storage" ||
+            k === "payments",
+        )
+        .map(([k, label]) => (
+          <Probe key={k} service={k} label={label} />
+        ))}
     </section>
   );
 }
