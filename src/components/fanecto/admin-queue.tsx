@@ -1,5 +1,7 @@
 import { useState, useEffect } from "react";
+import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
+import { Skeleton } from "@/components/ui/skeleton";
 import {
   Dialog,
   DialogContent,
@@ -89,8 +91,11 @@ export function Queue({ kind }: { kind: Kind }) {
       choose(undefined);
       setReason("");
       tell("Decision saved and logged.");
+      toast.success("Decision saved and logged.");
     } catch (e) {
-      tell(e instanceof Error ? e.message : "Unable to confirm this change.");
+      const message = e instanceof Error ? e.message : "Unable to confirm this change.";
+      tell(message);
+      toast.error(message);
     } finally {
       refresh((x) => x + 1);
       lock(false);
@@ -170,12 +175,29 @@ export function Queue({ kind }: { kind: Kind }) {
           </select>
         </div>
       )}
-      <p role="status">
-        {notice ||
-          error ||
-          (!data ? "Loading…" : data.items.length ? "" : "No matching records")}
+      <p role="status" className="text-sm text-ops-foreground/70">
+        {notice || error || (!data ? "Loading records…" : "")}
       </p>
-      {error && notice && <p role="alert">{error}</p>}
+      {error ? (
+        <Button variant="outline" size="sm" onClick={() => refresh((x) => x + 1)}>
+          Retry
+        </Button>
+      ) : null}
+      {!data && !error ? (
+        <div className="space-y-2" aria-busy="true">
+          {Array.from({ length: 4 }).map((_, index) => (
+            <Skeleton key={index} className="h-28 bg-ops-foreground/10" />
+          ))}
+        </div>
+      ) : null}
+      {data && !data.items.length ? (
+        <div className="surface-ops border border-dashed border-ops-foreground/15 p-6">
+          <p className="font-medium">No matching records</p>
+          <p className="mt-1 text-sm text-ops-foreground/60">
+            Try another search or clear the filters.
+          </p>
+        </div>
+      ) : null}
       <div className="space-y-2">
         {data?.items.map((r) => (
           <article

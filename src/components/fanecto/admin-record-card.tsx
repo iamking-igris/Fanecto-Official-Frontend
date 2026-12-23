@@ -1,5 +1,7 @@
+import { Link } from "@tanstack/react-router";
 import { Copy, Star } from "lucide-react";
 import { toast } from "sonner";
+import { adminUserHref } from "@/lib/fanecto/admin-links";
 import { FanectoVerifiedBadge } from "@/components/fanecto/badges";
 import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar";
 import { Badge } from "@/components/ui/badge";
@@ -114,15 +116,12 @@ export function PersonChip({
   const name = person.name?.trim() || person.email || "Unknown user";
   const role = humanizeRole(person.role);
   const ops = tone === "ops";
-  return (
-    <div
-      className={
-        ops
-          ? "flex min-w-0 items-center gap-2 rounded-xl bg-ops-foreground/5 px-2 py-1.5"
-          : "flex min-w-0 items-center gap-2 rounded-xl bg-secondary/60 px-2 py-1.5"
-      }
-      title={person.email ?? undefined}
-    >
+  const href = adminUserHref(person.id);
+  const className = ops
+    ? "flex min-w-0 items-center gap-2 rounded-xl bg-ops-foreground/5 px-2 py-1.5 transition-colors hover:bg-ops-foreground/10"
+    : "flex min-w-0 items-center gap-2 rounded-xl bg-secondary/60 px-2 py-1.5 transition-colors hover:bg-secondary";
+  const body = (
+    <>
       <Avatar className="size-8">
         {person.avatar_url ? (
           <AvatarImage src={person.avatar_url} alt="" />
@@ -172,6 +171,18 @@ export function PersonChip({
           {role}
         </Badge>
       ) : null}
+    </>
+  );
+  if (href) {
+    return (
+      <Link to={href as never} className={className} title={person.email ?? undefined}>
+        {body}
+      </Link>
+    );
+  }
+  return (
+    <div className={className} title={person.email ?? undefined}>
+      {body}
     </div>
   );
 }

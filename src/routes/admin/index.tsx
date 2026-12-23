@@ -1,5 +1,11 @@
 import { createFileRoute } from "@tanstack/react-router";
-import { AdminScreen } from "@/components/fanecto/admin-screen";
+import { AdminOverviewPage } from "@/components/fanecto/admin-overview";
+import { RoleGate } from "@/components/layout/role-gate";
+
 export const Route = createFileRoute("/admin/")({
-  component: () => <AdminScreen section="overview" />,
+  component: () => (
+    <RoleGate allow={["admin"]}>
+      <AdminOverviewPage />
+    </RoleGate>
+  ),
 });

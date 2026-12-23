@@ -88,13 +88,14 @@ export interface MessageAttachmentInput { object_key: string; name: string; dura
 
 // --- Mapping ---------------------------------------------------------------
 
-const CONTEXTS: readonly string[] = ["rental", "inspection", "roommate", "agreement"];
+const CONTEXTS: readonly string[] = ["rental", "inspection", "roommate", "agreement", "support"];
 
 const CONTEXT_LABELS: Record<string, string> = {
   rental: "Rental chat",
   inspection: "Inspection chat",
   roommate: "Roommate chat",
   agreement: "Agreement chat",
+  support: "Fanecto Support",
 };
 
 export type ChatVerificationFallback = {

@@ -39,6 +39,7 @@ import { Route as AdminAuditLogsRouteImport } from './routes/admin/audit-logs'
 import { Route as AdminCommunicationsRouteImport } from './routes/admin/communications'
 import { Route as AdminHealthRouteImport } from './routes/admin/health'
 import { Route as AdminInspectionsRouteImport } from './routes/admin/inspections'
+import { Route as AdminMessagesRouteImport } from './routes/admin/messages'
 import { Route as AdminPaymentsRouteImport } from './routes/admin/payments'
 import { Route as AdminPayoutsRouteImport } from './routes/admin/payouts'
 import { Route as AdminPropertiesRouteImport } from './routes/admin/properties'
@@ -51,7 +52,6 @@ import { Route as AdminRoommatesRouteImport } from './routes/admin/roommates'
 import { Route as AdminSettingsRouteImport } from './routes/admin/settings'
 import { Route as AdminSupportRouteImport } from './routes/admin/support'
 import { Route as AdminSuspensionsRouteImport } from './routes/admin/suspensions'
-import { Route as AdminUsersRouteImport } from './routes/admin/users'
 import { Route as AdminVerificationRouteImport } from './routes/admin/verification'
 import { Route as AdminVerifiedRouteImport } from './routes/admin/verified'
 import { Route as AgentIndexRouteImport } from './routes/agent/index'
@@ -91,6 +91,8 @@ import { Route as SettingsSecurityRouteImport } from './routes/settings.security
 import { Route as SettingsVerificationRouteImport } from './routes/settings.verification'
 import { Route as AdminAgreementsIndexRouteImport } from './routes/admin/agreements/index'
 import { Route as AdminAgreementsIdRouteImport } from './routes/admin/agreements/$id'
+import { Route as AdminUsersIndexRouteImport } from './routes/admin/users/index'
+import { Route as AdminUsersUserIdRouteImport } from './routes/admin/users/$userId'
 import { Route as AgentAgreementsIndexRouteImport } from './routes/agent/agreements/index'
 import { Route as AgentAgreementsIdRouteImport } from './routes/agent/agreements/$id'
 import { Route as AgentPropertiesIndexRouteImport } from './routes/agent/properties/index'
@@ -253,6 +255,11 @@ const AdminInspectionsRoute = AdminInspectionsRouteImport.update({
   path: '/admin/inspections',
   getParentRoute: () => rootRouteImport,
 } as any)
+const AdminMessagesRoute = AdminMessagesRouteImport.update({
+  id: '/admin/messages',
+  path: '/admin/messages',
+  getParentRoute: () => rootRouteImport,
+} as any)
 const AdminPaymentsRoute = AdminPaymentsRouteImport.update({
   id: '/admin/payments',
   path: '/admin/payments',
@@ -311,11 +318,6 @@ const AdminSupportRoute = AdminSupportRouteImport.update({
 const AdminSuspensionsRoute = AdminSuspensionsRouteImport.update({
   id: '/admin/suspensions',
   path: '/admin/suspensions',
-  getParentRoute: () => rootRouteImport,
-} as any)
-const AdminUsersRoute = AdminUsersRouteImport.update({
-  id: '/admin/users',
-  path: '/admin/users',
   getParentRoute: () => rootRouteImport,
 } as any)
 const AdminVerificationRoute = AdminVerificationRouteImport.update({
@@ -513,6 +515,16 @@ const AdminAgreementsIdRoute = AdminAgreementsIdRouteImport.update({
   path: '/admin/agreements/$id',
   getParentRoute: () => rootRouteImport,
 } as any)
+const AdminUsersIndexRoute = AdminUsersIndexRouteImport.update({
+  id: '/admin/users/',
+  path: '/admin/users/',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const AdminUsersUserIdRoute = AdminUsersUserIdRouteImport.update({
+  id: '/admin/users/$userId',
+  path: '/admin/users/$userId',
+  getParentRoute: () => rootRouteImport,
+} as any)
 const AgentAgreementsIndexRoute = AgentAgreementsIndexRouteImport.update({
   id: '/agent/agreements/',
   path: '/agent/agreements/',
@@ -600,6 +612,7 @@ export interface FileRoutesByFullPath {
   '/admin/communications': typeof AdminCommunicationsRoute
   '/admin/health': typeof AdminHealthRoute
   '/admin/inspections': typeof AdminInspectionsRoute
+  '/admin/messages': typeof AdminMessagesRoute
   '/admin/payments': typeof AdminPaymentsRoute
   '/admin/payouts': typeof AdminPayoutsRoute
   '/admin/properties': typeof AdminPropertiesRoute
@@ -612,7 +625,6 @@ export interface FileRoutesByFullPath {
   '/admin/settings': typeof AdminSettingsRoute
   '/admin/support': typeof AdminSupportRoute
   '/admin/suspensions': typeof AdminSuspensionsRoute
-  '/admin/users': typeof AdminUsersRoute
   '/admin/verification': typeof AdminVerificationRoute
   '/admin/verified': typeof AdminVerifiedRoute
   '/agent/availability': typeof AgentAvailabilityRoute
@@ -652,6 +664,7 @@ export interface FileRoutesByFullPath {
   '/roommates/': typeof RoommatesIndexRoute
   '/settings/': typeof SettingsIndexRoute
   '/admin/agreements/$id': typeof AdminAgreementsIdRoute
+  '/admin/users/$userId': typeof AdminUsersUserIdRoute
   '/agent/agreements/$id': typeof AgentAgreementsIdRoute
   '/agent/properties/new': typeof AgentPropertiesNewRoute
   '/inspector/inspections/$id': typeof InspectorInspectionsIdRoute
@@ -659,6 +672,7 @@ export interface FileRoutesByFullPath {
   '/landlord/properties/$id': typeof LandlordPropertiesIdRoute
   '/landlord/properties/new': typeof LandlordPropertiesNewRoute
   '/admin/agreements/': typeof AdminAgreementsIndexRoute
+  '/admin/users/': typeof AdminUsersIndexRoute
   '/agent/agreements/': typeof AgentAgreementsIndexRoute
   '/agent/properties/': typeof AgentPropertiesIndexRoute
   '/inspector/inspections/': typeof InspectorInspectionsIndexRoute
@@ -694,6 +708,7 @@ export interface FileRoutesByTo {
   '/admin/communications': typeof AdminCommunicationsRoute
   '/admin/health': typeof AdminHealthRoute
   '/admin/inspections': typeof AdminInspectionsRoute
+  '/admin/messages': typeof AdminMessagesRoute
   '/admin/payments': typeof AdminPaymentsRoute
   '/admin/payouts': typeof AdminPayoutsRoute
   '/admin/properties': typeof AdminPropertiesRoute
@@ -706,7 +721,6 @@ export interface FileRoutesByTo {
   '/admin/settings': typeof AdminSettingsRoute
   '/admin/support': typeof AdminSupportRoute
   '/admin/suspensions': typeof AdminSuspensionsRoute
-  '/admin/users': typeof AdminUsersRoute
   '/admin/verification': typeof AdminVerificationRoute
   '/admin/verified': typeof AdminVerifiedRoute
   '/agent/availability': typeof AgentAvailabilityRoute
@@ -746,6 +760,7 @@ export interface FileRoutesByTo {
   '/roommates': typeof RoommatesIndexRoute
   '/settings': typeof SettingsIndexRoute
   '/admin/agreements/$id': typeof AdminAgreementsIdRoute
+  '/admin/users/$userId': typeof AdminUsersUserIdRoute
   '/agent/agreements/$id': typeof AgentAgreementsIdRoute
   '/agent/properties/new': typeof AgentPropertiesNewRoute
   '/inspector/inspections/$id': typeof InspectorInspectionsIdRoute
@@ -753,6 +768,7 @@ export interface FileRoutesByTo {
   '/landlord/properties/$id': typeof LandlordPropertiesIdRoute
   '/landlord/properties/new': typeof LandlordPropertiesNewRoute
   '/admin/agreements': typeof AdminAgreementsIndexRoute
+  '/admin/users': typeof AdminUsersIndexRoute
   '/agent/agreements': typeof AgentAgreementsIndexRoute
   '/agent/properties': typeof AgentPropertiesIndexRoute
   '/inspector/inspections': typeof InspectorInspectionsIndexRoute
@@ -790,6 +806,7 @@ export interface FileRoutesById {
   '/admin/communications': typeof AdminCommunicationsRoute
   '/admin/health': typeof AdminHealthRoute
   '/admin/inspections': typeof AdminInspectionsRoute
+  '/admin/messages': typeof AdminMessagesRoute
   '/admin/payments': typeof AdminPaymentsRoute
   '/admin/payouts': typeof AdminPayoutsRoute
   '/admin/properties': typeof AdminPropertiesRoute
@@ -802,7 +819,6 @@ export interface FileRoutesById {
   '/admin/settings': typeof AdminSettingsRoute
   '/admin/support': typeof AdminSupportRoute
   '/admin/suspensions': typeof AdminSuspensionsRoute
-  '/admin/users': typeof AdminUsersRoute
   '/admin/verification': typeof AdminVerificationRoute
   '/admin/verified': typeof AdminVerifiedRoute
   '/agent/availability': typeof AgentAvailabilityRoute
@@ -842,6 +858,7 @@ export interface FileRoutesById {
   '/roommates/': typeof RoommatesIndexRoute
   '/settings/': typeof SettingsIndexRoute
   '/admin/agreements/$id': typeof AdminAgreementsIdRoute
+  '/admin/users/$userId': typeof AdminUsersUserIdRoute
   '/agent/agreements/$id': typeof AgentAgreementsIdRoute
   '/agent/properties/new': typeof AgentPropertiesNewRoute
   '/inspector/inspections/$id': typeof InspectorInspectionsIdRoute
@@ -849,6 +866,7 @@ export interface FileRoutesById {
   '/landlord/properties/$id': typeof LandlordPropertiesIdRoute
   '/landlord/properties/new': typeof LandlordPropertiesNewRoute
   '/admin/agreements/': typeof AdminAgreementsIndexRoute
+  '/admin/users/': typeof AdminUsersIndexRoute
   '/agent/agreements/': typeof AgentAgreementsIndexRoute
   '/agent/properties/': typeof AgentPropertiesIndexRoute
   '/inspector/inspections/': typeof InspectorInspectionsIndexRoute
@@ -887,6 +905,7 @@ export interface FileRouteTypes {
     | '/admin/communications'
     | '/admin/health'
     | '/admin/inspections'
+    | '/admin/messages'
     | '/admin/payments'
     | '/admin/payouts'
     | '/admin/properties'
@@ -899,7 +918,6 @@ export interface FileRouteTypes {
     | '/admin/settings'
     | '/admin/support'
     | '/admin/suspensions'
-    | '/admin/users'
     | '/admin/verification'
     | '/admin/verified'
     | '/agent/availability'
@@ -939,6 +957,7 @@ export interface FileRouteTypes {
     | '/roommates/'
     | '/settings/'
     | '/admin/agreements/$id'
+    | '/admin/users/$userId'
     | '/agent/agreements/$id'
     | '/agent/properties/new'
     | '/inspector/inspections/$id'
@@ -946,6 +965,7 @@ export interface FileRouteTypes {
     | '/landlord/properties/$id'
     | '/landlord/properties/new'
     | '/admin/agreements/'
+    | '/admin/users/'
     | '/agent/agreements/'
     | '/agent/properties/'
     | '/inspector/inspections/'
@@ -981,6 +1001,7 @@ export interface FileRouteTypes {
     | '/admin/communications'
     | '/admin/health'
     | '/admin/inspections'
+    | '/admin/messages'
     | '/admin/payments'
     | '/admin/payouts'
     | '/admin/properties'
@@ -993,7 +1014,6 @@ export interface FileRouteTypes {
     | '/admin/settings'
     | '/admin/support'
     | '/admin/suspensions'
-    | '/admin/users'
     | '/admin/verification'
     | '/admin/verified'
     | '/agent/availability'
@@ -1033,6 +1053,7 @@ export interface FileRouteTypes {
     | '/roommates'
     | '/settings'
     | '/admin/agreements/$id'
+    | '/admin/users/$userId'
     | '/agent/agreements/$id'
     | '/agent/properties/new'
     | '/inspector/inspections/$id'
@@ -1040,6 +1061,7 @@ export interface FileRouteTypes {
     | '/landlord/properties/$id'
     | '/landlord/properties/new'
     | '/admin/agreements'
+    | '/admin/users'
     | '/agent/agreements'
     | '/agent/properties'
     | '/inspector/inspections'
@@ -1076,6 +1098,7 @@ export interface FileRouteTypes {
     | '/admin/communications'
     | '/admin/health'
     | '/admin/inspections'
+    | '/admin/messages'
     | '/admin/payments'
     | '/admin/payouts'
     | '/admin/properties'
@@ -1088,7 +1111,6 @@ export interface FileRouteTypes {
     | '/admin/settings'
     | '/admin/support'
     | '/admin/suspensions'
-    | '/admin/users'
     | '/admin/verification'
     | '/admin/verified'
     | '/agent/availability'
@@ -1128,6 +1150,7 @@ export interface FileRouteTypes {
     | '/roommates/'
     | '/settings/'
     | '/admin/agreements/$id'
+    | '/admin/users/$userId'
     | '/agent/agreements/$id'
     | '/agent/properties/new'
     | '/inspector/inspections/$id'
@@ -1135,6 +1158,7 @@ export interface FileRouteTypes {
     | '/landlord/properties/$id'
     | '/landlord/properties/new'
     | '/admin/agreements/'
+    | '/admin/users/'
     | '/agent/agreements/'
     | '/agent/properties/'
     | '/inspector/inspections/'
@@ -1172,6 +1196,7 @@ export interface RootRouteChildren {
   AdminCommunicationsRoute: typeof AdminCommunicationsRoute
   AdminHealthRoute: typeof AdminHealthRoute
   AdminInspectionsRoute: typeof AdminInspectionsRoute
+  AdminMessagesRoute: typeof AdminMessagesRoute
   AdminPaymentsRoute: typeof AdminPaymentsRoute
   AdminPayoutsRoute: typeof AdminPayoutsRoute
   AdminPropertiesRoute: typeof AdminPropertiesRoute
@@ -1184,7 +1209,6 @@ export interface RootRouteChildren {
   AdminSettingsRoute: typeof AdminSettingsRoute
   AdminSupportRoute: typeof AdminSupportRoute
   AdminSuspensionsRoute: typeof AdminSuspensionsRoute
-  AdminUsersRoute: typeof AdminUsersRoute
   AdminVerificationRoute: typeof AdminVerificationRoute
   AdminVerifiedRoute: typeof AdminVerifiedRoute
   AgentAvailabilityRoute: typeof AgentAvailabilityRoute
@@ -1218,6 +1242,7 @@ export interface RootRouteChildren {
   PropertiesIndexRoute: typeof PropertiesIndexRoute
   RoommatesIndexRoute: typeof RoommatesIndexRoute
   AdminAgreementsIdRoute: typeof AdminAgreementsIdRoute
+  AdminUsersUserIdRoute: typeof AdminUsersUserIdRoute
   AgentAgreementsIdRoute: typeof AgentAgreementsIdRoute
   AgentPropertiesNewRoute: typeof AgentPropertiesNewRoute
   InspectorInspectionsIdRoute: typeof InspectorInspectionsIdRoute
@@ -1225,6 +1250,7 @@ export interface RootRouteChildren {
   LandlordPropertiesIdRoute: typeof LandlordPropertiesIdRoute
   LandlordPropertiesNewRoute: typeof LandlordPropertiesNewRoute
   AdminAgreementsIndexRoute: typeof AdminAgreementsIndexRoute
+  AdminUsersIndexRoute: typeof AdminUsersIndexRoute
   AgentAgreementsIndexRoute: typeof AgentAgreementsIndexRoute
   AgentPropertiesIndexRoute: typeof AgentPropertiesIndexRoute
   InspectorInspectionsIndexRoute: typeof InspectorInspectionsIndexRoute
@@ -1444,6 +1470,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof AdminInspectionsRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/admin/messages': {
+      id: '/admin/messages'
+      path: '/admin/messages'
+      fullPath: '/admin/messages'
+      preLoaderRoute: typeof AdminMessagesRouteImport
+      parentRoute: typeof rootRouteImport
+    }
     '/admin/payments': {
       id: '/admin/payments'
       path: '/admin/payments'
@@ -1526,13 +1559,6 @@ declare module '@tanstack/react-router' {
       path: '/admin/suspensions'
       fullPath: '/admin/suspensions'
       preLoaderRoute: typeof AdminSuspensionsRouteImport
-      parentRoute: typeof rootRouteImport
-    }
-    '/admin/users': {
-      id: '/admin/users'
-      path: '/admin/users'
-      fullPath: '/admin/users'
-      preLoaderRoute: typeof AdminUsersRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/admin/verification': {
@@ -1808,6 +1834,20 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof AdminAgreementsIdRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/admin/users/': {
+      id: '/admin/users/'
+      path: '/admin/users'
+      fullPath: '/admin/users/'
+      preLoaderRoute: typeof AdminUsersIndexRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/admin/users/$userId': {
+      id: '/admin/users/$userId'
+      path: '/admin/users/$userId'
+      fullPath: '/admin/users/$userId'
+      preLoaderRoute: typeof AdminUsersUserIdRouteImport
+      parentRoute: typeof rootRouteImport
+    }
     '/agent/agreements/': {
       id: '/agent/agreements/'
       path: '/agent/agreements'
@@ -1940,6 +1980,7 @@ const rootRouteChildren: RootRouteChildren = {
   AdminCommunicationsRoute: AdminCommunicationsRoute,
   AdminHealthRoute: AdminHealthRoute,
   AdminInspectionsRoute: AdminInspectionsRoute,
+  AdminMessagesRoute: AdminMessagesRoute,
   AdminPaymentsRoute: AdminPaymentsRoute,
   AdminPayoutsRoute: AdminPayoutsRoute,
   AdminPropertiesRoute: AdminPropertiesRoute,
@@ -1952,7 +1993,6 @@ const rootRouteChildren: RootRouteChildren = {
   AdminSettingsRoute: AdminSettingsRoute,
   AdminSupportRoute: AdminSupportRoute,
   AdminSuspensionsRoute: AdminSuspensionsRoute,
-  AdminUsersRoute: AdminUsersRoute,
   AdminVerificationRoute: AdminVerificationRoute,
   AdminVerifiedRoute: AdminVerifiedRoute,
   AgentAvailabilityRoute: AgentAvailabilityRoute,
@@ -1986,6 +2026,7 @@ const rootRouteChildren: RootRouteChildren = {
   PropertiesIndexRoute: PropertiesIndexRoute,
   RoommatesIndexRoute: RoommatesIndexRoute,
   AdminAgreementsIdRoute: AdminAgreementsIdRoute,
+  AdminUsersUserIdRoute: AdminUsersUserIdRoute,
   AgentAgreementsIdRoute: AgentAgreementsIdRoute,
   AgentPropertiesNewRoute: AgentPropertiesNewRoute,
   InspectorInspectionsIdRoute: InspectorInspectionsIdRoute,
@@ -1993,6 +2034,7 @@ const rootRouteChildren: RootRouteChildren = {
   LandlordPropertiesIdRoute: LandlordPropertiesIdRoute,
   LandlordPropertiesNewRoute: LandlordPropertiesNewRoute,
   AdminAgreementsIndexRoute: AdminAgreementsIndexRoute,
+  AdminUsersIndexRoute: AdminUsersIndexRoute,
   AgentAgreementsIndexRoute: AgentAgreementsIndexRoute,
   AgentPropertiesIndexRoute: AgentPropertiesIndexRoute,
   InspectorInspectionsIndexRoute: InspectorInspectionsIndexRoute,
