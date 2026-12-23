@@ -1,4 +1,5 @@
 import { useState, useEffect } from "react";
+import { FanectoVerifiedBadge } from "@/components/fanecto/badges";
 import { Button } from "@/components/ui/button";
 import {
   Dialog,
@@ -178,14 +179,15 @@ export function Queue({ kind }: { kind: Kind }) {
             className="surface-ops space-y-3 p-4 text-sm [overflow-wrap:anywhere]"
           >
             <div className="flex flex-wrap justify-between gap-2">
-              <strong>
-                {String(
+              <strong className="flex min-w-0 items-center gap-1.5">
+                <span className="min-w-0 break-words">{String(
                   r.fields.display_name ||
                     r.fields.title ||
                     r.fields.subject ||
                     r.fields.action ||
                     r.id,
-                )}
+                )}</span>
+                {(r.fields.role === "agent" || r.fields.role === "landlord" || r.fields.role === "inspector") && <FanectoVerifiedBadge user={{role: r.fields.role, fanectoVerified: r.fields.fanecto_verified === true}} compact />}
               </strong>
               <time>{new Date(r.date).toLocaleString("en-NG")}</time>
             </div>
