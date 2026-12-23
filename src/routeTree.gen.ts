@@ -30,16 +30,30 @@ import { Route as SettingsRouteImport } from './routes/settings'
 import { Route as SupportRouteImport } from './routes/support'
 import { Route as TermsRouteImport } from './routes/terms'
 import { Route as AdminIndexRouteImport } from './routes/admin/index'
+import { Route as AdminActionCentreRouteImport } from './routes/admin/action-centre'
+import { Route as AdminAgentsRouteImport } from './routes/admin/agents'
+import { Route as AdminAnalyticsRouteImport } from './routes/admin/analytics'
+import { Route as AdminAnnouncementsRouteImport } from './routes/admin/announcements'
+import { Route as AdminApiCentreRouteImport } from './routes/admin/api-centre'
 import { Route as AdminAuditLogsRouteImport } from './routes/admin/audit-logs'
+import { Route as AdminCommunicationsRouteImport } from './routes/admin/communications'
+import { Route as AdminHealthRouteImport } from './routes/admin/health'
 import { Route as AdminInspectionsRouteImport } from './routes/admin/inspections'
 import { Route as AdminPaymentsRouteImport } from './routes/admin/payments'
+import { Route as AdminPayoutsRouteImport } from './routes/admin/payouts'
 import { Route as AdminPropertiesRouteImport } from './routes/admin/properties'
+import { Route as AdminRefundsRouteImport } from './routes/admin/refunds'
 import { Route as AdminReportsRouteImport } from './routes/admin/reports'
+import { Route as AdminRevenueRouteImport } from './routes/admin/revenue'
 import { Route as AdminReviewsRouteImport } from './routes/admin/reviews'
+import { Route as AdminRolesRouteImport } from './routes/admin/roles'
+import { Route as AdminRoommatesRouteImport } from './routes/admin/roommates'
 import { Route as AdminSettingsRouteImport } from './routes/admin/settings'
+import { Route as AdminSupportRouteImport } from './routes/admin/support'
 import { Route as AdminSuspensionsRouteImport } from './routes/admin/suspensions'
 import { Route as AdminUsersRouteImport } from './routes/admin/users'
 import { Route as AdminVerificationRouteImport } from './routes/admin/verification'
+import { Route as AdminVerifiedRouteImport } from './routes/admin/verified'
 import { Route as AgentIndexRouteImport } from './routes/agent/index'
 import { Route as AgentAvailabilityRouteImport } from './routes/agent/availability'
 import { Route as AgentInspectionsRouteImport } from './routes/agent/inspections'
@@ -194,9 +208,44 @@ const AdminIndexRoute = AdminIndexRouteImport.update({
   path: '/admin/',
   getParentRoute: () => rootRouteImport,
 } as any)
+const AdminActionCentreRoute = AdminActionCentreRouteImport.update({
+  id: '/admin/action-centre',
+  path: '/admin/action-centre',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const AdminAgentsRoute = AdminAgentsRouteImport.update({
+  id: '/admin/agents',
+  path: '/admin/agents',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const AdminAnalyticsRoute = AdminAnalyticsRouteImport.update({
+  id: '/admin/analytics',
+  path: '/admin/analytics',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const AdminAnnouncementsRoute = AdminAnnouncementsRouteImport.update({
+  id: '/admin/announcements',
+  path: '/admin/announcements',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const AdminApiCentreRoute = AdminApiCentreRouteImport.update({
+  id: '/admin/api-centre',
+  path: '/admin/api-centre',
+  getParentRoute: () => rootRouteImport,
+} as any)
 const AdminAuditLogsRoute = AdminAuditLogsRouteImport.update({
   id: '/admin/audit-logs',
   path: '/admin/audit-logs',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const AdminCommunicationsRoute = AdminCommunicationsRouteImport.update({
+  id: '/admin/communications',
+  path: '/admin/communications',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const AdminHealthRoute = AdminHealthRouteImport.update({
+  id: '/admin/health',
+  path: '/admin/health',
   getParentRoute: () => rootRouteImport,
 } as any)
 const AdminInspectionsRoute = AdminInspectionsRouteImport.update({
@@ -209,9 +258,19 @@ const AdminPaymentsRoute = AdminPaymentsRouteImport.update({
   path: '/admin/payments',
   getParentRoute: () => rootRouteImport,
 } as any)
+const AdminPayoutsRoute = AdminPayoutsRouteImport.update({
+  id: '/admin/payouts',
+  path: '/admin/payouts',
+  getParentRoute: () => rootRouteImport,
+} as any)
 const AdminPropertiesRoute = AdminPropertiesRouteImport.update({
   id: '/admin/properties',
   path: '/admin/properties',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const AdminRefundsRoute = AdminRefundsRouteImport.update({
+  id: '/admin/refunds',
+  path: '/admin/refunds',
   getParentRoute: () => rootRouteImport,
 } as any)
 const AdminReportsRoute = AdminReportsRouteImport.update({
@@ -219,14 +278,34 @@ const AdminReportsRoute = AdminReportsRouteImport.update({
   path: '/admin/reports',
   getParentRoute: () => rootRouteImport,
 } as any)
+const AdminRevenueRoute = AdminRevenueRouteImport.update({
+  id: '/admin/revenue',
+  path: '/admin/revenue',
+  getParentRoute: () => rootRouteImport,
+} as any)
 const AdminReviewsRoute = AdminReviewsRouteImport.update({
   id: '/admin/reviews',
   path: '/admin/reviews',
   getParentRoute: () => rootRouteImport,
 } as any)
+const AdminRolesRoute = AdminRolesRouteImport.update({
+  id: '/admin/roles',
+  path: '/admin/roles',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const AdminRoommatesRoute = AdminRoommatesRouteImport.update({
+  id: '/admin/roommates',
+  path: '/admin/roommates',
+  getParentRoute: () => rootRouteImport,
+} as any)
 const AdminSettingsRoute = AdminSettingsRouteImport.update({
   id: '/admin/settings',
   path: '/admin/settings',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const AdminSupportRoute = AdminSupportRouteImport.update({
+  id: '/admin/support',
+  path: '/admin/support',
   getParentRoute: () => rootRouteImport,
 } as any)
 const AdminSuspensionsRoute = AdminSuspensionsRouteImport.update({
@@ -242,6 +321,11 @@ const AdminUsersRoute = AdminUsersRouteImport.update({
 const AdminVerificationRoute = AdminVerificationRouteImport.update({
   id: '/admin/verification',
   path: '/admin/verification',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const AdminVerifiedRoute = AdminVerifiedRouteImport.update({
+  id: '/admin/verified',
+  path: '/admin/verified',
   getParentRoute: () => rootRouteImport,
 } as any)
 const AgentIndexRoute = AgentIndexRouteImport.update({
@@ -507,16 +591,30 @@ export interface FileRoutesByFullPath {
   '/settings': typeof SettingsRouteWithChildren
   '/support': typeof SupportRoute
   '/terms': typeof TermsRoute
+  '/admin/action-centre': typeof AdminActionCentreRoute
+  '/admin/agents': typeof AdminAgentsRoute
+  '/admin/analytics': typeof AdminAnalyticsRoute
+  '/admin/announcements': typeof AdminAnnouncementsRoute
+  '/admin/api-centre': typeof AdminApiCentreRoute
   '/admin/audit-logs': typeof AdminAuditLogsRoute
+  '/admin/communications': typeof AdminCommunicationsRoute
+  '/admin/health': typeof AdminHealthRoute
   '/admin/inspections': typeof AdminInspectionsRoute
   '/admin/payments': typeof AdminPaymentsRoute
+  '/admin/payouts': typeof AdminPayoutsRoute
   '/admin/properties': typeof AdminPropertiesRoute
+  '/admin/refunds': typeof AdminRefundsRoute
   '/admin/reports': typeof AdminReportsRoute
+  '/admin/revenue': typeof AdminRevenueRoute
   '/admin/reviews': typeof AdminReviewsRoute
+  '/admin/roles': typeof AdminRolesRoute
+  '/admin/roommates': typeof AdminRoommatesRoute
   '/admin/settings': typeof AdminSettingsRoute
+  '/admin/support': typeof AdminSupportRoute
   '/admin/suspensions': typeof AdminSuspensionsRoute
   '/admin/users': typeof AdminUsersRoute
   '/admin/verification': typeof AdminVerificationRoute
+  '/admin/verified': typeof AdminVerifiedRoute
   '/agent/availability': typeof AgentAvailabilityRoute
   '/agent/inspections': typeof AgentInspectionsRoute
   '/agent/leads': typeof AgentLeadsRoute
@@ -587,16 +685,30 @@ export interface FileRoutesByTo {
   '/saved': typeof SavedRoute
   '/support': typeof SupportRoute
   '/terms': typeof TermsRoute
+  '/admin/action-centre': typeof AdminActionCentreRoute
+  '/admin/agents': typeof AdminAgentsRoute
+  '/admin/analytics': typeof AdminAnalyticsRoute
+  '/admin/announcements': typeof AdminAnnouncementsRoute
+  '/admin/api-centre': typeof AdminApiCentreRoute
   '/admin/audit-logs': typeof AdminAuditLogsRoute
+  '/admin/communications': typeof AdminCommunicationsRoute
+  '/admin/health': typeof AdminHealthRoute
   '/admin/inspections': typeof AdminInspectionsRoute
   '/admin/payments': typeof AdminPaymentsRoute
+  '/admin/payouts': typeof AdminPayoutsRoute
   '/admin/properties': typeof AdminPropertiesRoute
+  '/admin/refunds': typeof AdminRefundsRoute
   '/admin/reports': typeof AdminReportsRoute
+  '/admin/revenue': typeof AdminRevenueRoute
   '/admin/reviews': typeof AdminReviewsRoute
+  '/admin/roles': typeof AdminRolesRoute
+  '/admin/roommates': typeof AdminRoommatesRoute
   '/admin/settings': typeof AdminSettingsRoute
+  '/admin/support': typeof AdminSupportRoute
   '/admin/suspensions': typeof AdminSuspensionsRoute
   '/admin/users': typeof AdminUsersRoute
   '/admin/verification': typeof AdminVerificationRoute
+  '/admin/verified': typeof AdminVerifiedRoute
   '/agent/availability': typeof AgentAvailabilityRoute
   '/agent/inspections': typeof AgentInspectionsRoute
   '/agent/leads': typeof AgentLeadsRoute
@@ -669,16 +781,30 @@ export interface FileRoutesById {
   '/settings': typeof SettingsRouteWithChildren
   '/support': typeof SupportRoute
   '/terms': typeof TermsRoute
+  '/admin/action-centre': typeof AdminActionCentreRoute
+  '/admin/agents': typeof AdminAgentsRoute
+  '/admin/analytics': typeof AdminAnalyticsRoute
+  '/admin/announcements': typeof AdminAnnouncementsRoute
+  '/admin/api-centre': typeof AdminApiCentreRoute
   '/admin/audit-logs': typeof AdminAuditLogsRoute
+  '/admin/communications': typeof AdminCommunicationsRoute
+  '/admin/health': typeof AdminHealthRoute
   '/admin/inspections': typeof AdminInspectionsRoute
   '/admin/payments': typeof AdminPaymentsRoute
+  '/admin/payouts': typeof AdminPayoutsRoute
   '/admin/properties': typeof AdminPropertiesRoute
+  '/admin/refunds': typeof AdminRefundsRoute
   '/admin/reports': typeof AdminReportsRoute
+  '/admin/revenue': typeof AdminRevenueRoute
   '/admin/reviews': typeof AdminReviewsRoute
+  '/admin/roles': typeof AdminRolesRoute
+  '/admin/roommates': typeof AdminRoommatesRoute
   '/admin/settings': typeof AdminSettingsRoute
+  '/admin/support': typeof AdminSupportRoute
   '/admin/suspensions': typeof AdminSuspensionsRoute
   '/admin/users': typeof AdminUsersRoute
   '/admin/verification': typeof AdminVerificationRoute
+  '/admin/verified': typeof AdminVerifiedRoute
   '/agent/availability': typeof AgentAvailabilityRoute
   '/agent/inspections': typeof AgentInspectionsRoute
   '/agent/leads': typeof AgentLeadsRoute
@@ -752,16 +878,30 @@ export interface FileRouteTypes {
     | '/settings'
     | '/support'
     | '/terms'
+    | '/admin/action-centre'
+    | '/admin/agents'
+    | '/admin/analytics'
+    | '/admin/announcements'
+    | '/admin/api-centre'
     | '/admin/audit-logs'
+    | '/admin/communications'
+    | '/admin/health'
     | '/admin/inspections'
     | '/admin/payments'
+    | '/admin/payouts'
     | '/admin/properties'
+    | '/admin/refunds'
     | '/admin/reports'
+    | '/admin/revenue'
     | '/admin/reviews'
+    | '/admin/roles'
+    | '/admin/roommates'
     | '/admin/settings'
+    | '/admin/support'
     | '/admin/suspensions'
     | '/admin/users'
     | '/admin/verification'
+    | '/admin/verified'
     | '/agent/availability'
     | '/agent/inspections'
     | '/agent/leads'
@@ -832,16 +972,30 @@ export interface FileRouteTypes {
     | '/saved'
     | '/support'
     | '/terms'
+    | '/admin/action-centre'
+    | '/admin/agents'
+    | '/admin/analytics'
+    | '/admin/announcements'
+    | '/admin/api-centre'
     | '/admin/audit-logs'
+    | '/admin/communications'
+    | '/admin/health'
     | '/admin/inspections'
     | '/admin/payments'
+    | '/admin/payouts'
     | '/admin/properties'
+    | '/admin/refunds'
     | '/admin/reports'
+    | '/admin/revenue'
     | '/admin/reviews'
+    | '/admin/roles'
+    | '/admin/roommates'
     | '/admin/settings'
+    | '/admin/support'
     | '/admin/suspensions'
     | '/admin/users'
     | '/admin/verification'
+    | '/admin/verified'
     | '/agent/availability'
     | '/agent/inspections'
     | '/agent/leads'
@@ -913,16 +1067,30 @@ export interface FileRouteTypes {
     | '/settings'
     | '/support'
     | '/terms'
+    | '/admin/action-centre'
+    | '/admin/agents'
+    | '/admin/analytics'
+    | '/admin/announcements'
+    | '/admin/api-centre'
     | '/admin/audit-logs'
+    | '/admin/communications'
+    | '/admin/health'
     | '/admin/inspections'
     | '/admin/payments'
+    | '/admin/payouts'
     | '/admin/properties'
+    | '/admin/refunds'
     | '/admin/reports'
+    | '/admin/revenue'
     | '/admin/reviews'
+    | '/admin/roles'
+    | '/admin/roommates'
     | '/admin/settings'
+    | '/admin/support'
     | '/admin/suspensions'
     | '/admin/users'
     | '/admin/verification'
+    | '/admin/verified'
     | '/agent/availability'
     | '/agent/inspections'
     | '/agent/leads'
@@ -995,16 +1163,30 @@ export interface RootRouteChildren {
   SettingsRoute: typeof SettingsRouteWithChildren
   SupportRoute: typeof SupportRoute
   TermsRoute: typeof TermsRoute
+  AdminActionCentreRoute: typeof AdminActionCentreRoute
+  AdminAgentsRoute: typeof AdminAgentsRoute
+  AdminAnalyticsRoute: typeof AdminAnalyticsRoute
+  AdminAnnouncementsRoute: typeof AdminAnnouncementsRoute
+  AdminApiCentreRoute: typeof AdminApiCentreRoute
   AdminAuditLogsRoute: typeof AdminAuditLogsRoute
+  AdminCommunicationsRoute: typeof AdminCommunicationsRoute
+  AdminHealthRoute: typeof AdminHealthRoute
   AdminInspectionsRoute: typeof AdminInspectionsRoute
   AdminPaymentsRoute: typeof AdminPaymentsRoute
+  AdminPayoutsRoute: typeof AdminPayoutsRoute
   AdminPropertiesRoute: typeof AdminPropertiesRoute
+  AdminRefundsRoute: typeof AdminRefundsRoute
   AdminReportsRoute: typeof AdminReportsRoute
+  AdminRevenueRoute: typeof AdminRevenueRoute
   AdminReviewsRoute: typeof AdminReviewsRoute
+  AdminRolesRoute: typeof AdminRolesRoute
+  AdminRoommatesRoute: typeof AdminRoommatesRoute
   AdminSettingsRoute: typeof AdminSettingsRoute
+  AdminSupportRoute: typeof AdminSupportRoute
   AdminSuspensionsRoute: typeof AdminSuspensionsRoute
   AdminUsersRoute: typeof AdminUsersRoute
   AdminVerificationRoute: typeof AdminVerificationRoute
+  AdminVerifiedRoute: typeof AdminVerifiedRoute
   AgentAvailabilityRoute: typeof AgentAvailabilityRoute
   AgentInspectionsRoute: typeof AgentInspectionsRoute
   AgentLeadsRoute: typeof AgentLeadsRoute
@@ -1199,11 +1381,60 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof AdminIndexRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/admin/action-centre': {
+      id: '/admin/action-centre'
+      path: '/admin/action-centre'
+      fullPath: '/admin/action-centre'
+      preLoaderRoute: typeof AdminActionCentreRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/admin/agents': {
+      id: '/admin/agents'
+      path: '/admin/agents'
+      fullPath: '/admin/agents'
+      preLoaderRoute: typeof AdminAgentsRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/admin/analytics': {
+      id: '/admin/analytics'
+      path: '/admin/analytics'
+      fullPath: '/admin/analytics'
+      preLoaderRoute: typeof AdminAnalyticsRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/admin/announcements': {
+      id: '/admin/announcements'
+      path: '/admin/announcements'
+      fullPath: '/admin/announcements'
+      preLoaderRoute: typeof AdminAnnouncementsRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/admin/api-centre': {
+      id: '/admin/api-centre'
+      path: '/admin/api-centre'
+      fullPath: '/admin/api-centre'
+      preLoaderRoute: typeof AdminApiCentreRouteImport
+      parentRoute: typeof rootRouteImport
+    }
     '/admin/audit-logs': {
       id: '/admin/audit-logs'
       path: '/admin/audit-logs'
       fullPath: '/admin/audit-logs'
       preLoaderRoute: typeof AdminAuditLogsRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/admin/communications': {
+      id: '/admin/communications'
+      path: '/admin/communications'
+      fullPath: '/admin/communications'
+      preLoaderRoute: typeof AdminCommunicationsRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/admin/health': {
+      id: '/admin/health'
+      path: '/admin/health'
+      fullPath: '/admin/health'
+      preLoaderRoute: typeof AdminHealthRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/admin/inspections': {
@@ -1220,11 +1451,25 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof AdminPaymentsRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/admin/payouts': {
+      id: '/admin/payouts'
+      path: '/admin/payouts'
+      fullPath: '/admin/payouts'
+      preLoaderRoute: typeof AdminPayoutsRouteImport
+      parentRoute: typeof rootRouteImport
+    }
     '/admin/properties': {
       id: '/admin/properties'
       path: '/admin/properties'
       fullPath: '/admin/properties'
       preLoaderRoute: typeof AdminPropertiesRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/admin/refunds': {
+      id: '/admin/refunds'
+      path: '/admin/refunds'
+      fullPath: '/admin/refunds'
+      preLoaderRoute: typeof AdminRefundsRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/admin/reports': {
@@ -1234,6 +1479,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof AdminReportsRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/admin/revenue': {
+      id: '/admin/revenue'
+      path: '/admin/revenue'
+      fullPath: '/admin/revenue'
+      preLoaderRoute: typeof AdminRevenueRouteImport
+      parentRoute: typeof rootRouteImport
+    }
     '/admin/reviews': {
       id: '/admin/reviews'
       path: '/admin/reviews'
@@ -1241,11 +1493,32 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof AdminReviewsRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/admin/roles': {
+      id: '/admin/roles'
+      path: '/admin/roles'
+      fullPath: '/admin/roles'
+      preLoaderRoute: typeof AdminRolesRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/admin/roommates': {
+      id: '/admin/roommates'
+      path: '/admin/roommates'
+      fullPath: '/admin/roommates'
+      preLoaderRoute: typeof AdminRoommatesRouteImport
+      parentRoute: typeof rootRouteImport
+    }
     '/admin/settings': {
       id: '/admin/settings'
       path: '/admin/settings'
       fullPath: '/admin/settings'
       preLoaderRoute: typeof AdminSettingsRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/admin/support': {
+      id: '/admin/support'
+      path: '/admin/support'
+      fullPath: '/admin/support'
+      preLoaderRoute: typeof AdminSupportRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/admin/suspensions': {
@@ -1267,6 +1540,13 @@ declare module '@tanstack/react-router' {
       path: '/admin/verification'
       fullPath: '/admin/verification'
       preLoaderRoute: typeof AdminVerificationRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/admin/verified': {
+      id: '/admin/verified'
+      path: '/admin/verified'
+      fullPath: '/admin/verified'
+      preLoaderRoute: typeof AdminVerifiedRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/agent/': {
@@ -1651,16 +1931,30 @@ const rootRouteChildren: RootRouteChildren = {
   SettingsRoute: SettingsRouteWithChildren,
   SupportRoute: SupportRoute,
   TermsRoute: TermsRoute,
+  AdminActionCentreRoute: AdminActionCentreRoute,
+  AdminAgentsRoute: AdminAgentsRoute,
+  AdminAnalyticsRoute: AdminAnalyticsRoute,
+  AdminAnnouncementsRoute: AdminAnnouncementsRoute,
+  AdminApiCentreRoute: AdminApiCentreRoute,
   AdminAuditLogsRoute: AdminAuditLogsRoute,
+  AdminCommunicationsRoute: AdminCommunicationsRoute,
+  AdminHealthRoute: AdminHealthRoute,
   AdminInspectionsRoute: AdminInspectionsRoute,
   AdminPaymentsRoute: AdminPaymentsRoute,
+  AdminPayoutsRoute: AdminPayoutsRoute,
   AdminPropertiesRoute: AdminPropertiesRoute,
+  AdminRefundsRoute: AdminRefundsRoute,
   AdminReportsRoute: AdminReportsRoute,
+  AdminRevenueRoute: AdminRevenueRoute,
   AdminReviewsRoute: AdminReviewsRoute,
+  AdminRolesRoute: AdminRolesRoute,
+  AdminRoommatesRoute: AdminRoommatesRoute,
   AdminSettingsRoute: AdminSettingsRoute,
+  AdminSupportRoute: AdminSupportRoute,
   AdminSuspensionsRoute: AdminSuspensionsRoute,
   AdminUsersRoute: AdminUsersRoute,
   AdminVerificationRoute: AdminVerificationRoute,
+  AdminVerifiedRoute: AdminVerifiedRoute,
   AgentAvailabilityRoute: AgentAvailabilityRoute,
   AgentInspectionsRoute: AgentInspectionsRoute,
   AgentLeadsRoute: AgentLeadsRoute,
