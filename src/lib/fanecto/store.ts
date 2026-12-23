@@ -10,6 +10,7 @@ import { shallow } from "zustand/shallow";
 // import them into the store again.
 import { inspectionSplit } from "./format";
 import { canPublishAgent } from "./agent-listing-policy";
+import { isCallerInventoryListing } from "./property-management";
 import { isConversationUnread } from "./unread.ts";
 import { clearAccessToken } from "../../api/session.ts";
 import { isApiError } from "../../api/errors.ts";
@@ -548,9 +549,7 @@ export const useFanecto = createWithEqualityFn<FanectoState & FanectoActions>()(
                 // A caller's own live listing may sit outside this public page.
                 // Everyone else's published rows that the server omitted are gone
                 // (unpublished, rented, or deleted).
-                return Boolean(
-                  userId && (property.landlordId === userId || property.agentId === userId),
-                );
+                return Boolean(userId && isCallerInventoryListing(property, userId));
               }),
               rows,
             ),
@@ -573,9 +572,7 @@ export const useFanecto = createWithEqualityFn<FanectoState & FanectoActions>()(
             if (!userId) return { properties: mergeServerRows(s.properties, rows) };
             // Replace this caller's listings so a soft-delete disappears.
             // Other people's published rows stay for search.
-            const kept = s.properties.filter(
-              (property) => property.landlordId !== userId && property.agentId !== userId,
-            );
+            const kept = s.properties.filter((property) => !isCallerInventoryListing(property, userId));
             const keptIds = new Set(rows.map((row) => row.id));
             return {
               properties: [...rows, ...kept.filter((property) => !keptIds.has(property.id))],
@@ -1305,7 +1302,7 @@ export const useFanecto = createWithEqualityFn<FanectoState & FanectoActions>()(
       },
       startRentalConversation: async (propertyId) => {
         const user = get().currentUser();
-        if (!user) return { ok: false, error: "Sign in to message the landlord." };
+        if (!user) return { ok: false, error: "Sign in to send a message." };
         try {
           // Inspection is optional. POST { property_id } opens the rental chat
           // (or returns the one that already exists for this viewer).
@@ -1657,6 +1654,7 @@ export const useFanecto = createWithEqualityFn<FanectoState & FanectoActions>()(
             properties: mergeServerRows(st.properties, [row]),
             listingDraft: null,
           }));
+          void get().loadMyProperties({ force: true });
           return { ok: true, id: row.id, attachedImages: attached, imageErrors };
         } catch (err) {
           return { ok: false, error: apiErrorText(err, "Publishing failed.") };

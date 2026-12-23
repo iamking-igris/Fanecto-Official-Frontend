@@ -24,7 +24,14 @@
  */
 
 import { api } from "../client.ts";
+import { isApiError } from "../errors.ts";
 import type { Property, PropertyPhoto, PropertyStatus, PropertyType } from "../../lib/fanecto/types.ts";
+import {
+  readInquiryRecipient,
+  readListingKind,
+  toPropertyManagement,
+  toPublicPerson,
+} from "../../lib/fanecto/property-management.ts";
 import { propertyListGeoParams, propertyLocationPayload, readPropertyLocation } from "./property-location.ts";
 
 // --- Backend DTOs (verified against app/api/v1/endpoints/properties.py) ----
@@ -90,6 +97,15 @@ export interface PropertyDto {
   rented_at?: string | null;
   /** Null on every listing this schema returns. Delete is the only call that sets it. */
   deleted_at?: string | null;
+  agent_managed?: boolean;
+  managing_agent?: unknown;
+  inquiry_recipient?: string;
+  inquiry_user_id?: string | null;
+  inquiry_contact?: unknown;
+  listing_kind?: string;
+  can_propose_agreement?: boolean;
+  management?: unknown;
+  landlord?: unknown;
 }
 
 export interface PropertyCreateInput {
@@ -260,6 +276,16 @@ export function toProperty(dto: PropertyDto): Property {
     lastInspectedAt: dto.last_inspected_at ?? undefined,
     landlordId: dto.owner_user_id,
     agentId: dto.agent_user_id ?? undefined,
+    agentManaged: Boolean(dto.agent_managed),
+    managingAgent: toPublicPerson(dto.managing_agent),
+    inquiryRecipient: readInquiryRecipient(dto.inquiry_recipient),
+    inquiryUserId: dto.inquiry_user_id ?? null,
+    inquiryContact: toPublicPerson(dto.inquiry_contact),
+    listingKind: readListingKind(dto.listing_kind),
+    canProposeAgreement:
+      typeof dto.can_propose_agreement === "boolean" ? dto.can_propose_agreement : undefined,
+    management: toPropertyManagement(dto.management),
+    landlord: toPublicPerson(dto.landlord),
     description: dto.description ?? "",
     amenities: dto.amenities ?? [],
     images,
@@ -324,9 +350,26 @@ export function listProperties(options: PropertyListOptions = {}): Promise<Prope
   });
 }
 
-/** GET /api/v1/properties?mine=true — listings the caller owns or agents for. */
-export function listMyProperties(): Promise<PropertyDto[]> {
-  return api.get<PropertyDto[]>("/api/v1/properties", { query: { mine: true } });
+export interface MineListOptions {
+  status?: string;
+  limit?: number;
+}
+
+/**
+ * Caller's inventory. Prefers `GET /api/v1/properties/mine`, and falls back to
+ * `GET /api/v1/properties?mine=true` when the alias is not deployed yet.
+ * Default page size is 200 so owned and managed rows are not truncated.
+ */
+export async function listMyProperties(options: MineListOptions = {}): Promise<PropertyDto[]> {
+  const query = { status: options.status, limit: options.limit ?? 200 };
+  try {
+    return await api.get<PropertyDto[]>("/api/v1/properties/mine", { query });
+  } catch (err) {
+    if (isApiError(err) && err.kind === "not_found") {
+      return api.get<PropertyDto[]>("/api/v1/properties", { query: { mine: true, ...query } });
+    }
+    throw err;
+  }
 }
 
 /** GET /api/v1/properties/saved — the caller's saved listings (auth). */

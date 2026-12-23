@@ -16,6 +16,7 @@ import {
 } from "@/components/ui/dialog";
 import { formatDateTime, formatNaira, formatPlace } from "@/lib/fanecto/format";
 import { useCurrentFanectoUser, useFanecto } from "@/lib/fanecto/store";
+import { isAgentInventoryListing } from "@/lib/fanecto/property-management";
 
 export const Route = createFileRoute("/agent/inspections")({
   component: () => (
@@ -28,7 +29,7 @@ export const Route = createFileRoute("/agent/inspections")({
 function View() {
   const user = useCurrentFanectoUser();
   // Only properties this agent manages
-  const properties = useFanecto((s) => s.properties.filter((p) => p.agentId === user?.id));
+  const properties = useFanecto((s) => s.properties.filter((p) => user?.id && isAgentInventoryListing(p, user.id)));
   const propertyIds = new Set(properties.map((p) => p.id));
   const inspections = useFanecto((s) => s.inspections.filter((i) => propertyIds.has(i.propertyId)));
   const users = useFanecto((s) => s.users);

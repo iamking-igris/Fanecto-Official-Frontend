@@ -18,6 +18,7 @@ import {
   DialogTitle,
 } from "@/components/ui/dialog";
 import { forgetProperty, rememberProperty, useCurrentFanectoUser } from "@/lib/fanecto/store";
+import { canDeleteListing } from "@/lib/fanecto/property-management";
 import type { Property } from "@/lib/fanecto/types";
 
 type Pending = "publish" | "unpublish" | "delete" | null;
@@ -103,9 +104,15 @@ export function ListingActions({
       <div className="flex flex-wrap gap-2">
         {showEdit ? (
           <Button asChild variant="outline" className="h-11">
-            <Link to="/landlord/properties/$id" params={{ id: property.id }}>
-              Edit
-            </Link>
+            {user?.role === "agent" ? (
+              <Link to="/agent/properties" search={{ edit: property.id }}>
+                Edit
+              </Link>
+            ) : (
+              <Link to="/landlord/properties/$id" params={{ id: property.id }}>
+                Edit
+              </Link>
+            )}
           </Button>
         ) : null}
         {property.status === "draft" || property.status === "unpublished" ? (
@@ -123,7 +130,7 @@ export function ListingActions({
             Relist
           </Button>
         ) : null}
-        {(user?.id === property.landlordId || user?.role === "admin") && <Button
+        {canDeleteListing(property, user?.id ?? "", user?.role) && <Button
           variant="destructive"
           className="h-11"
           disabled={busy}

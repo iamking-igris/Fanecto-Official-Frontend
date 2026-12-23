@@ -18,6 +18,7 @@ import {
   DialogTitle,
 } from "@/components/ui/dialog";
 import { formatDateTime, formatNaira, formatPlace } from "@/lib/fanecto/format";
+import { isAgentInventoryListing } from "@/lib/fanecto/property-management";
 import { useCurrentFanectoUser, useFanecto } from "@/lib/fanecto/store";
 
 export const Route = createFileRoute("/landlord/inspections")({ component: Page });
@@ -37,7 +38,7 @@ function View() {
   useEffect(() => { void loadMyProperties({ force: true }); }, [loadMyProperties]);
   const properties = useFanecto((s) =>
     s.properties.filter((p) =>
-      user?.role === "agent" ? p.agentId === user.id : p.landlordId === user?.id,
+      user?.role === "agent" ? Boolean(user.id && isAgentInventoryListing(p, user.id)) : p.landlordId === user?.id,
     ),
   );
   const propertyIds = new Set(properties.map((p) => p.id));

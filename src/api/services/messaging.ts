@@ -149,15 +149,18 @@ export function toMessage(dto: MessageDto): ChatMessage {
 
 export interface ConversationCreateInput {
   property_id: string;
+  body?: string;
 }
 
 /**
  * POST /api/v1/messages/conversations — open or reuse a rental chat.
- * Body is exactly `{ property_id }`. Response is `ConversationDto`.
+ * Body is `{ property_id, body? }`. The backend routes agent-managed listings
+ * to the managing agent. Response is `ConversationDto`.
  */
 export function createConversation(input: ConversationCreateInput): Promise<ConversationDto> {
   return api.post<ConversationDto>("/api/v1/messages/conversations", {
     property_id: input.property_id,
+    ...(input.body ? { body: input.body } : {}),
   });
 }
 

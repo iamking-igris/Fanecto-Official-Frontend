@@ -1,5 +1,7 @@
 import { api } from "../client.ts";
 import type { ProviderProfile } from "./profiles";
+import type { PublicPerson } from "../../lib/fanecto/types.ts";
+import { toPublicPerson } from "../../lib/fanecto/property-management.ts";
 
 export type AgentCard = ProviderProfile & { eligible: boolean };
 export type Terms = { commission: number; responsibilities: string };
@@ -14,6 +16,9 @@ export type Agreement = Terms & {
   proposer_id: string;
   version: number;
   status: "pending" | "active" | "rejected" | "ended";
+  conversation_id?: string;
+  landlord?: PublicPerson | null;
+  agent?: PublicPerson | null;
   history: (Terms & {
     actor: string;
     action: string;
@@ -21,12 +26,98 @@ export type Agreement = Terms & {
     at: string;
   })[];
 };
+
+export type AgreementDefaults = Terms;
+
+export interface ProposalPropertyOption {
+  id: string;
+  title: string;
+  status: string;
+  area?: string | null;
+  city?: string | null;
+  state?: string | null;
+  agent_user_id?: string | null;
+  agent_managed?: boolean;
+  can_propose_agreement?: boolean;
+  management?: {
+    id: string;
+    status: string;
+    agent_id?: string;
+    commission?: number;
+  } | null;
+}
+
+export interface ProposalOptions {
+  property_id: string | null;
+  agent_id: string | null;
+  conversation_id: string | null;
+  defaults: AgreementDefaults;
+  property: {
+    id: string;
+    title: string;
+    status: string;
+    agent_managed: boolean;
+    can_propose_agreement: boolean;
+  } | null;
+  agent: (PublicPerson & { eligible: boolean }) | null;
+  agreement: {
+    id: string;
+    status: string;
+    commission: number;
+    agent_id: string;
+  } | null;
+  can_propose: boolean;
+  properties: ProposalPropertyOption[];
+  agents: (PublicPerson & { eligible: boolean })[];
+}
+
+export interface ProposeAgreementInput {
+  property_id: string;
+  agent_id: string;
+  commission?: number;
+  responsibilities?: string;
+  conversation_id?: string;
+}
+
 const base = "/api/v1/agreements";
+
+function mapAgreement(raw: Agreement): Agreement {
+  return {
+    ...raw,
+    landlord: toPublicPerson(raw.landlord) ?? raw.landlord ?? null,
+    agent: toPublicPerson(raw.agent) ?? raw.agent ?? null,
+  };
+}
+
+function mapProposalAgent(raw: unknown): (PublicPerson & { eligible: boolean }) | null {
+  const person = toPublicPerson(raw);
+  if (!person) return null;
+  const eligible = Boolean(raw && typeof raw === "object" && (raw as { eligible?: boolean }).eligible);
+  return { ...person, eligible };
+}
+
 export const listAgents = () => api.get<AgentCard[]>("/api/v1/profiles/agents");
-export const listAgreements = () => api.get<Agreement[]>(base);
-export const proposeAgreement = (
-  input: Terms & { property_id: string; agent_id: string },
-) => api.post<Agreement>(base, input);
+export const listAgreements = async () => (await api.get<Agreement[]>(base)).map(mapAgreement);
+export const getAgreement = async (id: string) =>
+  mapAgreement(await api.get<Agreement>(base + "/" + encodeURIComponent(id)));
+export const getAgreementDefaults = () => api.get<AgreementDefaults>(base + "/defaults");
+
+export async function getProposalOptions(query: {
+  property_id?: string;
+  agent_id?: string;
+  conversation_id?: string;
+} = {}): Promise<ProposalOptions> {
+  const raw = await api.get<ProposalOptions>(base + "/proposal-options", { query });
+  return {
+    ...raw,
+    agent: mapProposalAgent(raw.agent),
+    agents: (raw.agents ?? []).map(mapProposalAgent).filter((row): row is PublicPerson & { eligible: boolean } => row !== null),
+  };
+}
+
+export const proposeAgreement = (input: ProposeAgreementInput) =>
+  api.post<Agreement>(base, input).then(mapAgreement);
+
 export const decideAgreement = (
   id: string,
   version: number,
@@ -37,6 +128,9 @@ export const decideAgreement = (
     version,
     action,
     terms,
-  });
+  }).then(mapAgreement);
+
+/** Bidirectional: landlord → agent or agent → landlord. */
 export const openAgentChat = (id: string) =>
   api.post<{ id: string }>(base + "/chat/" + encodeURIComponent(id), {});
+export const openAgreementChat = openAgentChat;
