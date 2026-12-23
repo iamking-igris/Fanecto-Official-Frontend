@@ -10,6 +10,12 @@ import { PayoutSettings } from "@/components/fanecto/payout-settings";
 import { AgreementList } from "@/components/fanecto/agreement-view";
 import { Button } from "@/components/ui/button";
 import * as admin from "@/api/services/admin";
+import {
+  formatAdminNaira,
+  humanizeLabel,
+  humanizeProvider,
+  humanizeStatus,
+} from "@/lib/fanecto/admin-display";
 
 const pages: Record<
   string,
@@ -234,7 +240,7 @@ function Dashboard({ section }: { section: string }) {
     ],
     ["Refunds initiated", stats?.refunds.initiated ?? 0, "/admin/refunds"],
   ] as const;
-  const money = (n: number) => "₦" + n.toLocaleString("en-NG");
+  const money = (n: number) => formatAdminNaira(n);
   return (
     <section className="space-y-5">
       <div className="flex items-center justify-between">
@@ -311,13 +317,11 @@ function Dashboard({ section }: { section: string }) {
             ] as const
           ).map((k) => (
             <div className="surface-ops p-5" key={k}>
-              <h2 className="mb-4 font-semibold capitalize">{k}</h2>
+              <h2 className="mb-4 font-semibold">{humanizeLabel(k)}</h2>
               {Object.entries(stats[k]).map(([label, n]) => (
                 <div key={label} className="mb-3">
                   <div className="flex justify-between text-sm">
-                    <span className="capitalize">
-                      {label.replaceAll("_", " ")}
-                    </span>
+                    <span>{humanizeStatus(label)}</span>
                     <span>{n}</span>
                   </div>
                   <div className="mt-1 h-2 rounded bg-ops-foreground/10">
@@ -360,8 +364,8 @@ function Dashboard({ section }: { section: string }) {
                   key={r.provider + r.status}
                   className="border-t border-ops-foreground/10"
                 >
-                  <td className="py-3">{r.provider}</td>
-                  <td>{r.status}</td>
+                  <td className="py-3">{humanizeProvider(r.provider)}</td>
+                  <td>{humanizeStatus(r.status)}</td>
                   <td>{r.count}</td>
                   <td>{money(r.amount)}</td>
                   <td>{money(r.fee)}</td>
@@ -426,7 +430,7 @@ function Configuration() {
             key={k}
             className="flex flex-wrap justify-between gap-3 border-t border-ops-foreground/10 py-3"
           >
-            <span className="capitalize">{k.replaceAll("_", " ")}</span>
+            <span>{humanizeLabel(k)}</span>
             <strong>
               {typeof v === "boolean"
                 ? v
@@ -434,7 +438,9 @@ function Configuration() {
                   : "Disabled"
                 : k.endsWith("_rate")
                   ? Number(v) * 100 + "%"
-                  : String(v)}
+                  : k.endsWith("_ngn")
+                    ? formatAdminNaira(v)
+                    : humanizeStatus(v) || String(v)}
             </strong>
           </div>
         ))}
@@ -487,7 +493,7 @@ function Announcements() {
           {["all", "student", "seeker", "landlord", "agent", "inspector"].map(
             (x) => (
               <option key={x} value={x}>
-                {x === "all" ? "All active non-admin users" : x}
+                {x === "all" ? "All active non-admin users" : humanizeStatus(x)}
               </option>
             ),
           )}

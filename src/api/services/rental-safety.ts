@@ -10,6 +10,13 @@ export type Incident = {
   appeal: string | null;
   resolution: string | null;
 };
+export type StandingUserCard = {
+  id: string;
+  name: string;
+  email: string | null;
+  role: string | null;
+  avatar_url: string | null;
+};
 export type Standing = {
   id: string;
   name: string;
@@ -18,6 +25,11 @@ export type Standing = {
   status: string;
   until: string | null;
   cases: Incident[];
+  email?: string | null;
+  role?: string | null;
+  title?: string | null;
+  subtitle?: string | null;
+  display?: { user?: StandingUserCard | null } | null;
 };
 export const standing = () => api.get<Standing>("/api/v1/messages/standing");
 export const queue = (offset: number) =>

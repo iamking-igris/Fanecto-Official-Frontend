@@ -46,7 +46,14 @@ function Probe({ service, label }: { service: string; label: string }) {
           " · " +
           r.ms +
           " ms · " +
-          new Date(r.at).toLocaleTimeString(),
+          new Date(r.at).toLocaleString("en-GB", {
+            day: "numeric",
+            month: "short",
+            year: "numeric",
+            hour: "numeric",
+            minute: "2-digit",
+            hour12: true,
+          }),
       );
     } catch (e) {
       set(e instanceof Error ? e.message : "Check failed");

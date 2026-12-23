@@ -66,7 +66,7 @@ export function useManagementAgreements() {
 function Status({ status }: { status: Agreement["status"] }) {
   return (
     <span className="rounded-full bg-secondary px-3 py-1 text-xs font-medium capitalize">
-      {status}
+      {status.replaceAll("_", " ")}
     </span>
   );
 }
