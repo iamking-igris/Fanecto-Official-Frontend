@@ -1882,15 +1882,14 @@ export const useFanecto = createWithEqualityFn<FanectoState & FanectoActions>()(
           return { ok: false, error: apiErrorText(err, "Could not update verification.") };
         }
       },
-      adminToggleFanectoVerified: async (_userId, _award, _reason) => {
-        // No backend endpoint toggles fanecto_verified — it is set by other
-        // backend flows only. A local flip would claim an admin action the
-        // server never recorded.
-        return {
-          ok: false,
-          error:
-            "Awarding or revoking Fanecto Verified is not supported by the backend yet.",
-        };
+      adminToggleFanectoVerified: async (id, award, reason) => {
+        try {
+          await svcAdmin.decide("people", id, award ? "award" : "revoke", reason);
+          set(s => ({users: s.users.map(u => u.id === id ? {...u, fanectoVerified: award} : u)}));
+          return {ok:true};
+        } catch(err) {
+          return {ok:false,error:apiErrorText(err,"Badge change failed. Refresh and try again.")};
+        }
       },
       adminSuspend: async (userId, reason) => {
         try {
