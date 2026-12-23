@@ -45,7 +45,8 @@ test("dashboard shows only pending access decisions, earliest scheduled first", 
     { ...pending, id: "earlier", scheduledAt: "2026-12-22T10:00:00Z" },
     { ...pending, id: "approved", propertyAuthorizationStatus: "approved" as const },
     { ...pending, id: "declined", status: "access_declined" as const },
+    { ...pending, id: "suggested", propertyAuthorizationStatus: "reschedule_suggested" as const, scheduledAt: "2026-12-23T10:00:00Z" },
     job,
   ];
-  assert.deepEqual(pendingInspectionAccess(jobs).map((item) => item.id), ["earlier", "later"]);
+  assert.deepEqual(pendingInspectionAccess(jobs).map((item) => item.id), ["earlier", "suggested", "later"]);
 });

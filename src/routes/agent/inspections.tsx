@@ -8,6 +8,10 @@ import {
   CancelInspectionButton,
   InspectionRefundNotice,
 } from "@/components/fanecto/cancel-inspection-dialog";
+import { InspectionReschedulePanel } from "@/components/fanecto/inspection-reschedule";
+import { pendingInspectionAccess } from "@/lib/fanecto/inspection-display";
+import { useInspectionFeed } from "@/lib/fanecto/use-inspection-detail";
+import { Loading } from "@/components/fanecto/loading";
 import { RoleGate } from "@/components/layout/role-gate";
 import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
@@ -32,6 +36,7 @@ export const Route = createFileRoute("/agent/inspections")({
 
 function View() {
   const user = useCurrentFanectoUser();
+  const feed = useInspectionFeed();
   // Only properties this agent manages
   const properties = useFanecto((s) => s.properties.filter((p) => user?.id && isAgentInventoryListing(p, user.id)));
   const propertyIds = new Set(properties.map((p) => p.id));
@@ -39,16 +44,11 @@ function View() {
   const users = useFanecto((s) => s.users);
   const approve = useFanecto((s) => s.approvePropertyAccess);
   const decline = useFanecto((s) => s.declinePropertyAccess);
-  const suggestTime = useFanecto((s) => s.suggestInspectionTime);
 
   const [declineId, setDeclineId] = useState<string | null>(null);
   const [selectedId, setSelectedId] = useState<string | null>(null);
 
-  const pendingAuth = inspections.filter(
-    (i) =>
-      i.status === "awaiting_property_authorization" &&
-      i.propertyAuthorizationStatus === "pending",
-  );
+  const pendingAuth = pendingInspectionAccess(inspections);
   const others = inspections.filter((i) => !pendingAuth.some((p) => p.id === i.id));
   const selected = inspections.find((i) => i.id === selectedId);
 
@@ -62,7 +62,9 @@ function View() {
 
       <section className="space-y-3">
         <h2 className="font-display text-lg font-medium">Access requests</h2>
-        {pendingAuth.length === 0 ? (
+        {!inspections.length && feed.error ? (
+          <div className="space-y-2"><p role="alert" className="text-sm text-muted-foreground">{feed.error}</p><Button variant="outline" size="sm" onClick={feed.retry}>Retry</Button></div>
+        ) : !inspections.length && !feed.loaded ? <Loading /> : pendingAuth.length === 0 ? (
           <p className="text-sm text-muted-foreground">
             No pending access requests on your managed listings.
           </p>
@@ -113,6 +115,7 @@ function View() {
                     You are the authorized agent on this listing. Approving authorizes this inspector for this
                     appointment only.
                   </p>
+                  <InspectionReschedulePanel inspection={i} compact />
                   <div className="flex flex-wrap gap-2">
                     <Button
                       size="sm"
@@ -126,19 +129,6 @@ function View() {
                     </Button>
                     <Button size="sm" variant="outline" onClick={() => setDeclineId(i.id)}>
                       Decline access
-                    </Button>
-                    <Button
-                      size="sm"
-                      variant="ghost"
-                      onClick={() => {
-                        const next = new Date();
-                        next.setDate(next.getDate() + 2);
-                        next.setHours(14, 0, 0, 0);
-                        suggestTime(i.id, next.toISOString());
-                        toast.success("Suggested another time — waiting for confirmation");
-                      }}
-                    >
-                      Suggest another time
                     </Button>
                     {p ? (
                       <Button asChild size="sm" variant="ghost">
@@ -171,11 +161,14 @@ function View() {
               const p = properties.find((x) => x.id === i.propertyId);
               const inspector = users.find((u) => u.id === i.inspectorId);
               return (
-                <li key={i.id}>
+                <li
+                  key={i.id}
+                  className="space-y-3 rounded-xl bg-card px-4 py-3 shadow-[var(--shadow-border)]"
+                >
                   <button
                     type="button"
                     onClick={() => setSelectedId(i.id === selectedId ? null : i.id)}
-                    className="flex w-full flex-wrap items-center justify-between gap-3 rounded-xl bg-card px-4 py-3 text-left shadow-[var(--shadow-border)] transition-colors hover:bg-secondary/40"
+                    className="flex w-full flex-wrap items-center justify-between gap-3 text-left"
                   >
                     <div className="min-w-0">
                       <p className="truncate text-sm font-medium">{p?.title}</p>
@@ -187,6 +180,7 @@ function View() {
                     </div>
                     <InspectionPill status={i.status} />
                   </button>
+                  <InspectionReschedulePanel inspection={i} compact />
                 </li>
               );
             })}
@@ -204,6 +198,7 @@ function View() {
                 ? ` · Auth: ${selected.propertyAuthorizationStatus}`
                 : ""}
             </p>
+            <InspectionReschedulePanel inspection={selected} compact />
             <div className="flex flex-wrap gap-2">
               <Button asChild size="sm" variant="outline">
                 <Link

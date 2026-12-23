@@ -98,6 +98,8 @@ export type PropertyAuthorizationStatus =
   | "declined"
   | "reschedule_suggested";
 
+export type InspectionRescheduleStatus = "none" | "pending" | "accepted";
+
 export type InspectionReportStatus = "not_submitted" | "draft" | "ready";
 export type InspectionPayoutStatus =
   | "not_applicable"
@@ -382,6 +384,16 @@ export interface Inspection {
   payoutStatus?: InspectionPayoutStatus;
   propertyAuthorizationStatus?: PropertyAuthorizationStatus;
   suggestedScheduledAt?: string;
+  suggestedDate?: string;
+  suggestedTime?: string;
+  suggestedByUserId?: string;
+  suggestedByRole?: string;
+  suggestedNote?: string;
+  rescheduleStatus?: InspectionRescheduleStatus;
+  canSuggestTime?: boolean;
+  canAcceptSuggestedTime?: boolean;
+  canChatInspector?: boolean;
+  inspectorConversationId?: string;
   submittedAt?: string;
   completedAt?: string;
   refundStatus?: RefundStatus;

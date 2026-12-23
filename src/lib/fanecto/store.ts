@@ -360,7 +360,16 @@ interface FanectoActions {
       | "property_unavailable"
       | "missed_appointment_closed",
   ) => Promise<{ ok: boolean; error?: string; refundId?: string }>;
-  suggestInspectionTime: (inspectionId: string, iso: string) => Promise<{ ok: boolean; error?: string }>;
+  suggestInspectionTime: (
+    inspectionId: string,
+    iso: string,
+    note?: string,
+  ) => Promise<{ ok: boolean; error?: string }>;
+  acceptSuggestedInspectionTime: (inspectionId: string) => Promise<{ ok: boolean; error?: string }>;
+  openInspectorChat: (
+    inspectionId: string,
+    message?: string,
+  ) => Promise<{ ok: boolean; conversationId?: string; error?: string }>;
   startInspection: (inspectionId: string) => Promise<{ ok: boolean; error?: string }>;
   saveInspectionReportDraft: (
     inspectionId: string,
@@ -1514,31 +1523,69 @@ export const useFanecto = createWithEqualityFn<FanectoState & FanectoActions>()(
           return { ok: false, error: apiErrorText(err, "Could not decline access.") };
         }
       },
-      suggestInspectionTime: async (inspectionId, iso) => {
+      suggestInspectionTime: async (inspectionId, iso, note) => {
         const user = get().currentUser();
         if (!user) return { ok: false, error: "Not signed in." };
         const ins = get().inspections.find((i) => i.id === inspectionId);
         if (!ins) return { ok: false, error: "Inspection not found." };
-        const prop = get().properties.find((p) => p.id === ins.propertyId);
-        await get().loadPayments({ force: true });
-        const hasPay = get().payments.some(
-          (p) =>
-            p.kind === "inspection" &&
-            (p as { inspectionId?: string }).inspectionId === inspectionId &&
-            (p.status === "captured" || p.status === "settled"),
-        );
-        const guard = canDecideAccess(ins, user, prop, hasPay);
-        if (!guard.ok) return { ok: false, error: guard.reason };
         try {
-          const dto = await svcInspections.decideAccess(inspectionId, {
-            decision: "suggest_time",
+          const trimmed = note?.trim();
+          const dto = await svcInspections.suggestInspectionTime(inspectionId, {
             suggested_scheduled_at: iso,
+            ...(trimmed ? { note: trimmed } : {}),
           });
+          if (get().sessionUserId !== user.id) return { ok: false, error: "Session changed." };
           const row = svcInspections.toInspection(dto);
           set((st) => ({ inspections: mergeServerRows(st.inspections, [row]) }));
+          void get().loadInspections({ force: true });
           return { ok: true };
         } catch (err) {
           return { ok: false, error: apiErrorText(err, "Could not suggest a time.") };
+        }
+      },
+      acceptSuggestedInspectionTime: async (inspectionId) => {
+        const user = get().currentUser();
+        if (!user) return { ok: false, error: "Not signed in." };
+        const ins = get().inspections.find((i) => i.id === inspectionId);
+        if (!ins) return { ok: false, error: "Inspection not found." };
+        try {
+          const dto = await svcInspections.acceptSuggestedTime(inspectionId);
+          if (get().sessionUserId !== user.id) return { ok: false, error: "Session changed." };
+          const row = svcInspections.toInspection(dto);
+          set((st) => ({ inspections: mergeServerRows(st.inspections, [row]) }));
+          void get().loadInspections({ force: true });
+          return { ok: true };
+        } catch (err) {
+          return { ok: false, error: apiErrorText(err, "Could not accept the suggested time.") };
+        }
+      },
+      openInspectorChat: async (inspectionId, message) => {
+        const user = get().currentUser();
+        if (!user) return { ok: false, error: "Not signed in." };
+        const ins = get().inspections.find((i) => i.id === inspectionId);
+        if (!ins) return { ok: false, error: "Inspection not found." };
+        if (ins.inspectorConversationId) {
+          void get().loadConversations({ force: true });
+          void get().loadMessages(ins.inspectorConversationId, { force: true });
+          return { ok: true, conversationId: ins.inspectorConversationId };
+        }
+        try {
+          const dto = await svcInspections.chatInspector(inspectionId, message);
+          if (get().sessionUserId !== user.id) return { ok: false, error: "Session changed." };
+          const row = svcMessaging.toConversation(dto);
+          set((st) => ({
+            conversations: mergeServerRows(st.conversations, [row]),
+            inspections: st.inspections.map((item) =>
+              item.id === inspectionId ? { ...item, inspectorConversationId: row.id } : item,
+            ),
+          }));
+          void get().loadMessages(row.id, { force: true });
+          void get().loadConversations({ force: true });
+          void get().loadInspections({ force: true });
+          void get().loadBadges({ force: true });
+          return { ok: true, conversationId: row.id };
+        } catch (err) {
+          return { ok: false, error: apiErrorText(err, "Could not open inspector chat.") };
         }
       },
       startInspection: async (inspectionId) => {
