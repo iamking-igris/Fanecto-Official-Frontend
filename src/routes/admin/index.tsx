@@ -1,10 +1,11 @@
 import { PayoutSettings } from "@/components/fanecto/payout-settings";
 import { createFileRoute } from "@tanstack/react-router";
 import { PageHeader } from "@/components/fanecto/page-header";
-import { Section, StatCard } from "@/components/fanecto/kit";
 import { RoleGate } from "@/components/layout/role-gate";
-import { formatDateTime } from "@/lib/fanecto/format";
-import { useFanecto } from "@/lib/fanecto/store";
+import { useState, useEffect } from "react";
+import { Button } from "@/components/ui/button";
+import { Queue, queues, type Kind } from "@/components/fanecto/admin-queue";
+import * as admin from "@/api/services/admin";
 
 export const Route = createFileRoute("/admin/")({
   component: () => (
@@ -15,49 +16,130 @@ export const Route = createFileRoute("/admin/")({
 });
 
 function View() {
-  const users = useFanecto((s) => s.users);
-  const properties = useFanecto((s) => s.properties);
-  const pendingVer = useFanecto((s) => s.users.filter((u) => u.verificationStatus === "pending"));
-  const inspections = useFanecto((s) =>
-    s.inspections.filter((i) => ["paid", "scheduled", "in_progress", "disputed"].includes(i.status)),
-  );
-  const payIssues = useFanecto((s) =>
-    s.payments.filter((p) => ["disputed", "failed", "settlement_pending"].includes(p.status)),
-  );
-  const reports = useFanecto((s) => s.reports.filter((r) => r.status === "open" || r.status === "reviewing"));
-  const suspensions = useFanecto((s) => s.suspensions.filter((x) => x.status === "active"));
-  const audit = useFanecto((s) => s.auditLogs.slice(0, 6));
-  const auditCount = useFanecto((s) => s.auditLogs.length);
-
+  const [kind, select] = useState<Kind | "api">("people");
+  const [counts, set] = useState<Record<string, number>>({});
+  useEffect(() => {
+    let active = true;
+    admin
+      .platformStats()
+      .then((a) => {
+        if (active)
+          set({
+            people: a.users,
+            listings: a.properties,
+            inspections: a.inspections,
+            payments: a.payments,
+          });
+      })
+      .catch(() => set({}));
+    return () => {
+      active = false;
+    };
+  }, []);
   return (
-    <div className="space-y-8">
+    <div className="space-y-6 min-w-0">
       <PageHeader
         invert
-        kicker="Operations"
+        kicker="Administration"
         title="Fanecto control"
-        description="Internal console. Identity data stays private. Fanecto Verified is awarded here, not bought."
+        description="Review activity across the platform. Decisions are recorded in the audit log."
       />
-      <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
-        <StatCard invert label="Users" value={users.length} href="/admin/users" />
-        <StatCard invert label="Properties" value={properties.length} href="/admin/properties" />
-        <StatCard invert label="Pending verification" value={pendingVer.length} href="/admin/verification" />
-        <StatCard invert label="Active inspections" value={inspections.length} href="/admin/inspections" />
-        <StatCard invert label="Payment issues" value={payIssues.length} href="/admin/payments" />
-        <StatCard invert label="Open reports" value={reports.length} href="/admin/reports" />
-        <StatCard invert label="Suspensions" value={suspensions.length} href="/admin/suspensions" />
-        <StatCard invert label="Audit events" value={auditCount} href="/admin/audit-logs" />
+      <div className="grid grid-cols-2 gap-3 lg:grid-cols-4">
+        {(["people", "listings", "inspections", "payments"] as const).map(
+          (k) => (
+            <button
+              key={k}
+              onClick={() => select(k)}
+              className="surface-ops p-4 text-left"
+            >
+              <span className="text-sm opacity-75">{queues[k]}</span>
+              <strong className="block text-2xl">{counts[k] ?? "—"}</strong>
+            </button>
+          ),
+        )}
       </div>
-      <details><summary className="cursor-pointer font-medium">Payout & refund approvals</summary><PayoutSettings /></details>
-      <Section title="Recent audit">
-        <ul className="space-y-2">
-          {audit.map((a) => (
-            <li key={a.id} className="surface-ops px-4 py-3 text-sm text-ops-foreground/80">
-              {formatDateTime(a.createdAt)} · {a.action} · {a.target}
-            </li>
-          ))}
-        </ul>
-      </Section>
+      <div className="flex flex-wrap gap-2">
+        <Button
+          variant={kind === "api" ? "default" : "outline"}
+          onClick={() => select("api")}
+        >
+          API Centre
+        </Button>
+        {(Object.keys(queues) as Kind[]).map((k) => (
+          <Button
+            key={k}
+            size="sm"
+            aria-pressed={kind === k}
+            variant={kind === k ? "default" : "outline"}
+            onClick={() => select(k)}
+          >
+            {queues[k]}
+          </Button>
+        ))}
+      </div>
+      {kind === "api" ? <Diagnostics /> : <Queue key={kind} kind={kind} />}
+      <details className="surface-ops p-4">
+        <summary className="cursor-pointer font-medium">
+          Payout & refund approvals
+        </summary>
+        <PayoutSettings />
+      </details>
     </div>
   );
 }
 
+function Diagnostics() {
+  return (
+    <section className="space-y-3">
+      <h2 className="text-xl font-semibold">API Centre</h2>
+      <p className="text-sm">
+        Runs on the connected backend. Each check is logged. Wait 30 seconds
+        between repeats.
+      </p>
+      {Object.entries({
+        database: "Database query",
+        identity: "Identity review queue",
+        email: "Resend · send a test email to your verified admin address",
+        storage: "Cloudflare R2 configuration",
+        payments: "Payment configuration",
+      }).map(([k, label]) => (
+        <Probe key={k} service={k} label={label} />
+      ))}
+    </section>
+  );
+}
+function Probe({ service, label }: { service: string; label: string }) {
+  const [busy, lock] = useState(false),
+    [status, set] = useState("");
+  async function run() {
+    lock(true);
+    set("");
+    try {
+      const r = await admin.diagnostic(service);
+      set(
+        r.result +
+          " · " +
+          r.ms +
+          " ms · " +
+          new Date(r.at).toLocaleTimeString(),
+      );
+    } catch (e) {
+      set(e instanceof Error ? e.message : "Check failed");
+    } finally {
+      lock(false);
+    }
+  }
+  return (
+    <div className="surface-ops flex flex-wrap items-center justify-between gap-3 p-4">
+      <div className="min-w-0 flex-1">
+        <strong>{label}</strong>
+        <p className="text-sm" role="status">
+          {status}
+        </p>
+      </div>
+      <Button disabled={busy} onClick={run}>
+        {busy ? "Checking…" : service === "email" ? "Send test" : "Run check"}
+      </Button>
+    </div>
+  );
+}

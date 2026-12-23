@@ -18,12 +18,17 @@ export const Route = createFileRoute("/admin/verification")({
 
 function View() {
   const users = useFanecto((s) =>
-    s.users.filter((u) => ["pending", "rejected", "verified"].includes(u.verificationStatus)),
+    s.users.filter((u) =>
+      ["pending", "rejected", "verified"].includes(u.verificationStatus),
+    ),
   );
   const records = useFanecto((s) => s.verifications);
   const adminSetVerification = useFanecto((s) => s.adminSetVerification);
-  const adminToggleFanectoVerified = useFanecto((s) => s.adminToggleFanectoVerified);
+  const adminToggleFanectoVerified = useFanecto(
+    (s) => s.adminToggleFanectoVerified,
+  );
   const [rejectId, setRejectId] = useState<string | null>(null);
+  const [notice, setNotice] = useState("");
   const [badgeId, setBadgeId] = useState<string | null>(null);
   return (
     <div className="space-y-6">
@@ -33,6 +38,7 @@ function View() {
         title="Verification queue"
         description="National ID remains private. Approving verification is not the same as awarding Fanecto Verified."
       />
+      <p role="status">{notice}</p>
       <ul className="space-y-3">
         {users.map((u) => {
           const rec = records.find((r) => r.userId === u.id);
@@ -47,21 +53,38 @@ function View() {
                     <VerificationPill status={u.verificationStatus} />
                   </div>
                   <p className="mt-2 text-xs text-ops-foreground/50">
-                    ID on file: {rec?.hasIdOnFile ? "yes (hidden)" : "no"} · Phone on file:{" "}
-                    {rec?.phoneOnFile ? "yes" : "no"}
+                    ID on file: {rec?.hasIdOnFile ? "yes (hidden)" : "no"} ·
+                    Phone on file: {rec?.phoneOnFile ? "yes" : "no"}
                   </p>
-                  {rec?.reason ? <p className="text-xs text-destructive">{rec.reason}</p> : null}
+                  {rec?.reason ? (
+                    <p className="text-xs text-destructive">{rec.reason}</p>
+                  ) : null}
                 </div>
                 <div className="flex flex-wrap gap-2">
-                  <Button size="sm" onClick={() => adminSetVerification(u.id, "verified")}>
+                  <Button
+                    size="sm"
+                    onClick={() => adminSetVerification(u.id, "verified")}
+                  >
                     Approve
                   </Button>
-                  <Button size="sm" variant="outline" onClick={() => setRejectId(u.id)}>
+                  <Button
+                    size="sm"
+                    variant="outline"
+                    onClick={() => setRejectId(u.id)}
+                  >
                     Reject / resubmit
                   </Button>
-                  <Button size="sm" variant="secondary" onClick={() => setBadgeId(u.id)}>
-                    {u.fanectoVerified ? "Revoke badge" : "Award Fanecto Verified"}
-                  </Button>
+                  {["landlord", "agent", "inspector"].includes(u.role) && (
+                    <Button
+                      size="sm"
+                      variant="secondary"
+                      onClick={() => setBadgeId(u.id)}
+                    >
+                      {u.fanectoVerified
+                        ? "Revoke badge"
+                        : "Award Fanecto Verified"}
+                    </Button>
+                  )}
                 </div>
               </div>
             </li>
@@ -73,7 +96,9 @@ function View() {
         onOpenChange={() => setRejectId(null)}
         title="Reject verification"
         description="Explain what to resubmit. Never display ID numbers in public UI."
-        onConfirm={(reason) => rejectId && adminSetVerification(rejectId, "rejected", reason)}
+        onConfirm={(reason) =>
+          rejectId && adminSetVerification(rejectId, "rejected", reason)
+        }
       />
       <ReasonDialog
         open={Boolean(badgeId)}
@@ -83,7 +108,14 @@ function View() {
         onConfirm={(reason) => {
           if (!badgeId) return;
           const u = useFanecto.getState().users.find((x) => x.id === badgeId);
-          adminToggleFanectoVerified(badgeId, !u?.fanectoVerified, reason);
+          if (u)
+            void adminToggleFanectoVerified(
+              badgeId,
+              !u.fanectoVerified,
+              reason,
+            ).then((r) =>
+              setNotice(r.ok ? "Badge updated" : r.error || "Update failed"),
+            );
         }}
       />
     </div>

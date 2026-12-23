@@ -29,10 +29,13 @@ export function setUserStatus(
   reason?: string,
 ): Promise<User> {
   return api
-    .post<UserPublicDto>(`/api/v1/admin/users/${encodeURIComponent(userId)}/status`, {
-      status,
-      ...(reason ? { reason } : {}),
-    })
+    .post<UserPublicDto>(
+      `/api/v1/admin/users/${encodeURIComponent(userId)}/status`,
+      {
+        status,
+        ...(reason ? { reason } : {}),
+      },
+    )
     .then(toFanectoUser);
 }
 
@@ -42,16 +45,21 @@ export function setVerificationStatus(
   verification_status: VerificationStatus,
 ): Promise<User> {
   return api
-    .post<UserPublicDto>(`/api/v1/admin/users/${encodeURIComponent(userId)}/verification`, {
-      verification_status,
-    })
+    .post<UserPublicDto>(
+      `/api/v1/admin/users/${encodeURIComponent(userId)}/verification`,
+      {
+        verification_status,
+      },
+    )
     .then(toFanectoUser);
 }
 
 /** POST /api/v1/admin/inspectors/{id}/activate — allow an inspector to work. */
 export function activateInspector(userId: string): Promise<User> {
   return api
-    .post<UserPublicDto>(`/api/v1/admin/inspectors/${encodeURIComponent(userId)}/activate`)
+    .post<UserPublicDto>(
+      `/api/v1/admin/inspectors/${encodeURIComponent(userId)}/activate`,
+    )
     .then(toFanectoUser);
 }
 
@@ -80,10 +88,50 @@ export function toAuditLog(dto: AuditLogDto): AuditLog {
 
 /** GET /api/v1/admin/audit-logs — newest server-written events (admin only). */
 export function listAuditLogs(limit = 100): Promise<AuditLog[]> {
-  return api.get<AuditLogDto[]>("/api/v1/admin/audit-logs", { query: { limit } }).then((rows) => {
-    if (!Array.isArray(rows)) {
-      throw new Error("Audit log response was not a list.");
-    }
-    return rows.map((row) => toAuditLog(row));
-  });
+  return api
+    .get<AuditLogDto[]>("/api/v1/admin/audit-logs", { query: { limit } })
+    .then((rows) => {
+      if (!Array.isArray(rows)) {
+        throw new Error("Audit log response was not a list.");
+      }
+      return rows.map((row) => toAuditLog(row));
+    });
+}
+
+export type AdminRecord = {
+  id: string;
+  date: string;
+  fields: Record<string, string | number | boolean | null>;
+  actions: string[];
+};
+export function records(kind: string, page: number, q: string) {
+  return api.get<{ items: AdminRecord[]; total: number }>(
+    "/api/v1/admin/operations/" + kind,
+    { query: { page, q } },
+  );
+}
+export function decide(
+  kind: string,
+  id: string,
+  action: string,
+  reason: string,
+) {
+  return api.post<{ action: string }>(
+    "/api/v1/admin/operations/" + kind + "/" + encodeURIComponent(id),
+    { action, reason },
+  );
+}
+export function diagnostic(service: string) {
+  return api.post<{ result: string; ms: number; at: string }>(
+    "/api/v1/admin/diagnostics/" + service,
+    {},
+  );
+}
+export function platformStats() {
+  return api.get<{
+    users: number;
+    properties: number;
+    inspections: number;
+    payments: number;
+  }>("/api/v1/admin/stats");
 }
