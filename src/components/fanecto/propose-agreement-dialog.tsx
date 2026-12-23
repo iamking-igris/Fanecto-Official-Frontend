@@ -22,6 +22,11 @@ import {
   DEFAULT_AGREEMENT_COMMISSION,
   DEFAULT_AGREEMENT_RESPONSIBILITIES,
 } from "@/lib/fanecto/property-management";
+import {
+  canSubmitProposal,
+  parseAgreementCommission,
+  proposalBlockReason,
+} from "@/lib/fanecto/proposal-eligibility";
 import { useFanecto } from "@/lib/fanecto/store";
 
 export function ProposeAgreementDialog({
@@ -49,9 +54,13 @@ export function ProposeAgreementDialog({
   const [commission, setCommission] = useState(String(DEFAULT_AGREEMENT_COMMISSION));
   const [responsibilities, setResponsibilities] = useState(DEFAULT_AGREEMENT_RESPONSIBILITIES);
   const [busy, setBusy] = useState(false);
+  const [hydrated, setHydrated] = useState(false);
 
   useEffect(() => {
-    if (!open) return;
+    if (!open) {
+      setHydrated(false);
+      return;
+    }
     let active = true;
     setLoading(true);
     setError("");
@@ -67,6 +76,7 @@ export function ProposeAgreementDialog({
         setAgent(row.agent_id ?? agentId ?? "");
         setCommission(String(row.defaults?.commission ?? DEFAULT_AGREEMENT_COMMISSION));
         setResponsibilities(row.defaults?.responsibilities ?? DEFAULT_AGREEMENT_RESPONSIBILITIES);
+        setHydrated(true);
         setLoading(false);
       })
       .catch((err: unknown) => {
@@ -79,20 +89,57 @@ export function ProposeAgreementDialog({
     };
   }, [open, propertyId, agentId, conversationId]);
 
+  useEffect(() => {
+    if (!open || !hydrated) return;
+    if (!property && !agent) return;
+    let active = true;
+    getProposalOptions({
+      property_id: property || undefined,
+      agent_id: agent || undefined,
+      conversation_id: conversationId,
+    })
+      .then((row) => {
+        if (!active) return;
+        setOptions(row);
+      })
+      .catch(() => {
+        if (!active) return;
+        // Keep the already loaded lists so a refresh failure does not hide the form.
+      });
+    return () => {
+      active = false;
+    };
+  }, [open, hydrated, property, agent, conversationId]);
+
   const eligibleProperties = (options?.properties ?? []).filter(
-    (row) => row.can_propose_agreement !== false,
+    (row) => row.can_propose_agreement !== false || row.id === property,
   );
-  const eligibleAgents = (options?.agents ?? []).filter((row) => row.eligible);
-  const canSubmit = Boolean(property && agent && options?.can_propose !== false);
+  const eligibleAgents = (options?.agents ?? []).filter(
+    (row) => row.eligible || row.id === agent,
+  );
+  const submitInput = {
+    propertyId: property,
+    agentId: agent,
+    commission,
+    responsibilities,
+    options,
+  };
+  const blockReason = proposalBlockReason(submitInput);
+  const canSubmit = canSubmitProposal(submitInput);
+  const showBlockReason =
+    Boolean(property && agent && blockReason) &&
+    blockReason !== "Choose a listing to continue." &&
+    blockReason !== "Choose an agent to continue.";
 
   async function submit() {
-    if (!property || !agent) return;
+    const parsedCommission = parseAgreementCommission(commission);
+    if (!property || !agent || parsedCommission == null || !canSubmit) return;
     setBusy(true);
     try {
       const agreement = await proposeAgreement({
         property_id: property,
         agent_id: agent,
-        commission: Number(commission) || DEFAULT_AGREEMENT_COMMISSION,
+        commission: parsedCommission,
         responsibilities: responsibilities.trim() || DEFAULT_AGREEMENT_RESPONSIBILITIES,
         conversation_id: conversationId,
       });
@@ -186,6 +233,11 @@ export function ProposeAgreementDialog({
                 onChange={(e) => setResponsibilities(e.target.value)}
               />
             </div>
+            {showBlockReason ? (
+              <p role="alert" className="text-sm text-destructive">
+                {blockReason}
+              </p>
+            ) : null}
           </div>
         ) : null}
         <DialogFooter>

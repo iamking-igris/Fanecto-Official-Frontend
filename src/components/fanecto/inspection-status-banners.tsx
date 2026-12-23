@@ -71,7 +71,10 @@ export function FundsStatusBanner({
   className?: string;
 }) {
   const state = resolveFundsState(inspection);
-  const amount = inspection.fee || 0;
+  const amount =
+    typeof inspection.refundAmount === "number" && inspection.refundAmount > 0
+      ? inspection.refundAmount
+      : inspection.fee || 0;
   const inspectorShare = inspection.quotedAmounts?.inspector;
 
   let text = "";

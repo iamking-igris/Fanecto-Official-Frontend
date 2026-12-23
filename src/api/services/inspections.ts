@@ -2,9 +2,8 @@
  * Inspections service — the ONLY module that talks to `/api/v1/inspections/*`.
  *
  * Contract: `src/api/contracts.ts` (request/list/get/quote.create/respond/pay,
- * accept/decline, suggestTime, access.*, complete, report.get are `agreed`;
- * quote.withdraw / schedule / start / cancel / rate / refund.start /
- * availability.* are NOT — see notes there) and
+ * accept/decline, suggestTime, access.*, complete, report.get, cancel are `agreed`;
+ * quote.withdraw / schedule / rate / refund.start are NOT — see notes there) and
  * `docs/integration/INTEGRATION_AUDIT.md`.
  *
  * Lifecycle (backend-authoritative):
@@ -61,6 +60,13 @@ export interface InspectionDto {
   paid_at: string | null;
   created_at: string;
   refund_status?: string | null;
+  cancelled?: boolean;
+  can_cancel?: boolean;
+  full_refund_if_cancelled?: boolean;
+  refund_eligible?: boolean;
+  refund_amount?: number;
+  cancelled_at?: string | null;
+  cancellation_reason?: string | null;
   conversation_id?: string | null;
   latest_quote?: QuoteDto | null;
   property_summary?: {
@@ -204,9 +210,17 @@ export function toInspection(dto: InspectionDto): Inspection {
       ? asEnum<RefundStatus>(
           dto.refund_status,
           ["not_applicable", "eligible", "initiated", "processing", "refunded", "failed", "under_review"],
-          "not_applicable",
+          dto.refund_status === "processed" ? "refunded" : "not_applicable",
         )
       : undefined,
+    cancelled: dto.cancelled ?? dto.status === "cancelled",
+    canCancel: typeof dto.can_cancel === "boolean" ? dto.can_cancel : undefined,
+    fullRefundIfCancelled:
+      typeof dto.full_refund_if_cancelled === "boolean" ? dto.full_refund_if_cancelled : undefined,
+    refundEligible: typeof dto.refund_eligible === "boolean" ? dto.refund_eligible : undefined,
+    refundAmount: typeof dto.refund_amount === "number" ? dto.refund_amount : undefined,
+    cancelledAt: dto.cancelled_at ?? undefined,
+    cancellationReason: dto.cancellation_reason ?? undefined,
     createdAt: dto.created_at,
   };
 }
@@ -316,5 +330,17 @@ export function startVisit(id: string): Promise<InspectionDto> {
 
 export function declineInquiry(id: string): Promise<InspectionDto> {
   return api.post<InspectionDto>(`/api/v1/inspections/${encodeURIComponent(id)}/decline`);
+}
+
+/** POST /api/v1/inspections/{id}/cancel — optional `{ reason }` body. */
+export function cancelInspection(
+  inspectionId: string,
+  reason?: string,
+): Promise<InspectionDto> {
+  const trimmed = reason?.trim();
+  return api.post<InspectionDto>(
+    `/api/v1/inspections/${encodeURIComponent(inspectionId)}/cancel`,
+    trimmed ? { reason: trimmed } : {},
+  );
 }
 

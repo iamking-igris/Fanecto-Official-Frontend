@@ -14,9 +14,12 @@ import type {
 export const INSPECTION_CANCELLABLE: readonly InspectionStatus[] = [
   "requested",
   "payment_pending",
+  "paid",
+  "awaiting_confirmation",
   "awaiting_property_authorization",
   "confirmed",
   "scheduled",
+  "in_progress",
 ] as const;
 
 const TERMINAL: readonly InspectionStatus[] = [
@@ -37,11 +40,10 @@ export function canCancelInspection(inspection: Inspection): GuardResult {
   if (inspection.status === "cancelled") {
     return { ok: false, reason: "Already cancelled." };
   }
-  if (inspection.status === "in_progress") {
-    return {
-      ok: false,
-      reason: "Visit already started. Contact support.",
-    };
+  if (typeof inspection.canCancel === "boolean") {
+    return inspection.canCancel
+      ? { ok: true }
+      : { ok: false, reason: "This inspection can't be cancelled." };
   }
   if (
     inspection.status === "completed" ||
@@ -53,6 +55,9 @@ export function canCancelInspection(inspection: Inspection): GuardResult {
       ok: false,
       reason: "This inspection is already completed. Use Help & support if there's a problem.",
     };
+  }
+  if (inspection.reportStatus === "ready") {
+    return { ok: false, reason: "This inspection can't be cancelled." };
   }
   if (!INSPECTION_CANCELLABLE.includes(inspection.status)) {
     return { ok: false, reason: "This inspection can't be cancelled." };

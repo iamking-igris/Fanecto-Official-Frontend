@@ -16,6 +16,7 @@ export type Agreement = Terms & {
   proposer_id: string;
   version: number;
   status: "pending" | "active" | "rejected" | "ended";
+  can_end?: boolean;
   conversation_id?: string;
   landlord?: PublicPerson | null;
   agent?: PublicPerson | null;

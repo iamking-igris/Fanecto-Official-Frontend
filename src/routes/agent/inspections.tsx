@@ -4,6 +4,10 @@ import { toast } from "sonner";
 import { EmptyState } from "@/components/fanecto/empty-state";
 import { PageHeader } from "@/components/fanecto/page-header";
 import { InspectionPill } from "@/components/fanecto/status-pill";
+import {
+  CancelInspectionButton,
+  InspectionRefundNotice,
+} from "@/components/fanecto/cancel-inspection-dialog";
 import { RoleGate } from "@/components/layout/role-gate";
 import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
@@ -143,6 +147,7 @@ function View() {
                         </Link>
                       </Button>
                     ) : null}
+                    <CancelInspectionButton inspectionId={i.id} />
                   </div>
                 </Card>
               );
@@ -199,14 +204,20 @@ function View() {
                 ? ` · Auth: ${selected.propertyAuthorizationStatus}`
                 : ""}
             </p>
-            <Button asChild size="sm" variant="outline">
-              <Link
-                to="/properties/$id"
-                params={{ id: selected.propertyId }}
-              >
-                View property
-              </Link>
-            </Button>
+            <div className="flex flex-wrap gap-2">
+              <Button asChild size="sm" variant="outline">
+                <Link
+                  to="/properties/$id"
+                  params={{ id: selected.propertyId }}
+                >
+                  View property
+                </Link>
+              </Button>
+              <CancelInspectionButton inspectionId={selected.id} />
+            </div>
+            {["cancelled", "access_declined", "no_show"].includes(selected.status) ? (
+              <InspectionRefundNotice inspection={selected} />
+            ) : null}
           </Card>
         ) : null}
       </section>

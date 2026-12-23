@@ -7,6 +7,10 @@ import { toast } from "sonner";
 import { EmptyState } from "@/components/fanecto/empty-state";
 import { PageHeader } from "@/components/fanecto/page-header";
 import { InspectionPill } from "@/components/fanecto/status-pill";
+import {
+  CancelInspectionButton,
+  InspectionRefundNotice,
+} from "@/components/fanecto/cancel-inspection-dialog";
 import { RoleGate } from "@/components/layout/role-gate";
 import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
@@ -151,6 +155,7 @@ function View() {
                         </Link>
                       </Button>
                     ) : null}
+                    <CancelInspectionButton inspectionId={i.id} />
                   </div>
                 </Card>
               );
@@ -176,17 +181,24 @@ function View() {
               return (
                 <li
                   key={i.id}
-                  className="flex flex-wrap items-center justify-between gap-3 rounded-xl bg-card px-4 py-3 shadow-[var(--shadow-border)]"
+                  className="space-y-3 rounded-xl bg-card px-4 py-3 shadow-[var(--shadow-border)]"
                 >
-                  <div className="min-w-0">
-                    <p className="truncate text-sm font-medium">{p.title}</p>
-                    <p className="text-xs text-muted-foreground">
-                      {i.inspectorName ?? inspector?.displayName ?? "Inspector"} ·{" "}
-                      {i.scheduledAt ? formatDateTime(i.scheduledAt) : "—"}
-                      {i.propertyAuthorizationStatus === "approved" ? " · Access authorized" : ""}
-                    </p>
+                  <div className="flex flex-wrap items-center justify-between gap-3">
+                    <div className="min-w-0">
+                      <p className="truncate text-sm font-medium">{p.title}</p>
+                      <p className="text-xs text-muted-foreground">
+                        {i.inspectorName ?? inspector?.displayName ?? "Inspector"} ·{" "}
+                        {i.scheduledAt ? formatDateTime(i.scheduledAt) : "—"}
+                        {i.propertyAuthorizationStatus === "approved" ? " · Access authorized" : ""}
+                      </p>
+                    </div>
+                    <InspectionPill status={i.status} />
                   </div>
-                  <InspectionPill status={i.status} />
+                  {["cancelled", "access_declined", "no_show"].includes(i.status) ? (
+                    <InspectionRefundNotice inspection={i} />
+                  ) : (
+                    <CancelInspectionButton inspectionId={i.id} />
+                  )}
                 </li>
               );
             })}

@@ -395,6 +395,7 @@ describe("api contracts registry", () => {
     assert.equal(endpointStatus("inspections.quote.pay"), "agreed");
     assert.equal(endpointStatus("auth.login"), "agreed");
     assert.equal(endpointStatus("agreements.create"), "agreed", "management agreements are on the backend");
+    assert.equal(endpointStatus("inspections.cancel"), "agreed", "inspection cancellation is on the backend");
     assert.equal(endpointStatus("leads.landlords.list"), "agreed", "agent landlord leads are on the backend");
     assert.equal(endpointStatus("does.not.exist"), undefined);
   });

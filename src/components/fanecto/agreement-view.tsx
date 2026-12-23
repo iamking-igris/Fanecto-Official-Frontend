@@ -13,6 +13,11 @@ import { Card } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
 import { useCurrentFanectoUser, useFanecto } from "@/lib/fanecto/store";
 import { formatDateTime } from "@/lib/fanecto/format";
+import {
+  AGREEMENT_END_BUTTON_CLASS,
+  agreementCanEnd,
+  agreementEndLabel,
+} from "@/lib/fanecto/agreement-actions";
 
 export function useManagementAgreements() {
   const user = useCurrentFanectoUser();
@@ -167,7 +172,7 @@ export function AgreementDetail({
   const agreement = a;
   const canRespond =
     role !== "admin" && a.status === "pending" && a.proposer_id !== user?.id;
-  const canEnd = role !== "admin" && ["pending", "active"].includes(a.status);
+  const canEnd = agreementCanEnd(a, role);
   async function act(
     action: "accept" | "reject" | "counter" | "end",
     terms?: Terms,
@@ -248,7 +253,8 @@ export function AgreementDetail({
         )}
         {canEnd && (
           <Button
-            variant="ghost"
+            variant="outline"
+            className={AGREEMENT_END_BUTTON_CLASS}
             disabled={busy}
             onClick={() => {
               if (
@@ -259,7 +265,7 @@ export function AgreementDetail({
                 void act("end");
             }}
           >
-            {a.status === "active" ? "End agreement" : "Cancel proposal"}
+            {agreementEndLabel(a.status)}
           </Button>
         )}
       </div>
