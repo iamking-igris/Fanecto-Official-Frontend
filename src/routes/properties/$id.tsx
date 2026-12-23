@@ -12,7 +12,8 @@ import { getProperty, toProperty } from "@/api/services/properties";
 import { ErrorState } from "@/components/fanecto/empty-state";
 import { PropertyTourVideo } from "@/components/fanecto/video-upload";
 import { FanectoVerifiedBadge, IdentityVerifiedBadge, InspectedBadge } from "@/components/fanecto/badges";
-import { inquiryGoesToAgent, inquiryMessageLabel, inquiryPeerNoun, listingContact } from "@/lib/fanecto/property-management";
+import { canProposeOnListing, inquiryGoesToAgent, inquiryMessageLabel, inquiryPeerNoun, listingContact } from "@/lib/fanecto/property-management";
+import { ProposeAgreementButton } from "@/components/fanecto/propose-agreement-dialog";
 import { PropertyMap } from "@/components/fanecto/property-map";
 import { Stars } from "@/components/fanecto/stars";
 import { SmartShell } from "@/components/layout/smart-shell";
@@ -521,6 +522,14 @@ function PropertyDetailPage() {
                       {messaging ? "Opening chat…" : inquiryLabel}
                     </Button>
                   )}
+                  {user?.role === "agent" && canProposeOnListing(listing, user.id, user.role) ? (
+                    <ProposeAgreementButton
+                      propertyId={listing.id}
+                      landlordId={listing.landlordId}
+                      label="Send proposal"
+                      variant="outline"
+                    />
+                  ) : null}
                   <Button variant="charcoal" onClick={() => requireSeeker(() => setPayOpen(true))}>
                     Pay rent
                   </Button>

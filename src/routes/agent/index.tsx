@@ -11,6 +11,9 @@ import { formatNaira, relativeTime } from "@/lib/fanecto/format";
 import { useCurrentFanectoUser, useFanecto } from "@/lib/fanecto/store";
 import { canPublishAgent } from "@/lib/fanecto/agent-listing-policy";
 import { isAgentInventoryListing } from "@/lib/fanecto/property-management";
+import { agentLeadMessagesSearch, openAgentLeads } from "@/lib/fanecto/agent-leads";
+import { pendingInspectionAccess } from "@/lib/fanecto/inspection-display";
+import { useInspectionFeed } from "@/lib/fanecto/use-inspection-detail";
 import { useEffect } from "react";
 
 export const Route = createFileRoute("/agent/")({
@@ -25,15 +28,18 @@ function View() {
   const user = useCurrentFanectoUser();
   const { data: profile } = useProvider(user?.id);
   const loadMyProperties = useFanecto((s) => s.loadMyProperties);
+  const loadConversations = useFanecto((s) => s.loadConversations);
   const listings = useFanecto((s) => s.properties.filter((p) => user?.id && isAgentInventoryListing(p, user.id)));
+  const inspectionFeed = useInspectionFeed();
+  const inspections = useFanecto((s) => s.inspections);
   useEffect(() => {
     void loadMyProperties();
-  }, [loadMyProperties]);
-  const leads = useFanecto((s) =>
-    s.conversations.filter((c) => c.context === "rental" && c.participantIds.includes(user?.id ?? "")),
-  );
+    void loadConversations();
+  }, [loadMyProperties, loadConversations]);
+  const leads = useFanecto((s) => openAgentLeads(s.conversations, user?.id ?? ""));
   const { rows: agreements } = useManagementAgreements();
   const canPublish = canPublishAgent(user);
+  const pendingAccess = pendingInspectionAccess(inspections);
 
   return (
     <div className="space-y-8">
@@ -61,9 +67,15 @@ function View() {
         <VerificationPill status={user?.verificationStatus ?? "unverified"} />
       </div>
 
-      <div className="grid gap-3 sm:grid-cols-3">
+      <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
         <StatCard label="Listings" value={listings.length} href="/agent/properties" />
         <StatCard label="Open leads" value={leads.length} href="/agent/leads" />
+        <StatCard
+          label="Inspections"
+          value={inspectionFeed.loaded ? inspections.length : "—"}
+          hint={pendingAccess.length > 0 ? `${pendingAccess.length} awaiting access approval` : undefined}
+          href="/agent/inspections"
+        />
         <StatCard label="Agreements" value={agreements.length} href="/agent/agreements" />
         {profile && <StatCard label="Successful jobs" value={profile.completed} href="/agent/profile" />}
       </div>
@@ -91,7 +103,7 @@ function View() {
                 <p className="text-xs text-muted-foreground">{relativeTime(c.updatedAt)}</p>
               </div>
               <Button asChild size="sm" variant="outline">
-                <Link to="/agent/messages">Open</Link>
+                <Link to="/agent/messages" search={agentLeadMessagesSearch(c.id)}>Open</Link>
               </Button>
             </li>
           ))}
@@ -114,4 +126,3 @@ function View() {
     </div>
   );
 }
-

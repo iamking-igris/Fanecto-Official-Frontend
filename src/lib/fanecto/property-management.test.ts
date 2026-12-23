@@ -94,4 +94,10 @@ describe("landlord proposal entry", () => {
     assert.equal(canProposeOnListing(row, "ll-1"), true);
     assert.equal(canProposeOnListing(listing({ landlordId: "ll-1", agentId: "agent-1" }), "ll-1"), false);
   });
+
+  it("lets an active agent propose on an unmanaged landlord listing", () => {
+    const row = listing({ landlordId: "ll-1", canProposeAgreement: true });
+    assert.equal(canProposeOnListing(row, "agent-1", "agent"), true);
+    assert.equal(canProposeOnListing(listing({ landlordId: "ll-1", canProposeAgreement: false }), "agent-1", "agent"), false);
+  });
 });

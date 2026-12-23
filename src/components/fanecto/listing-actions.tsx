@@ -18,7 +18,7 @@ import {
   DialogTitle,
 } from "@/components/ui/dialog";
 import { forgetProperty, rememberProperty, useCurrentFanectoUser } from "@/lib/fanecto/store";
-import { canDeleteListing } from "@/lib/fanecto/property-management";
+import { canDeleteListing, managedListingDeleteNote } from "@/lib/fanecto/property-management";
 import type { Property } from "@/lib/fanecto/types";
 
 type Pending = "publish" | "unpublish" | "delete" | null;
@@ -51,6 +51,7 @@ export function ListingActions({
   const [dialog, setDialog] = useState<DialogKind>(null);
   const [conflict, setConflict] = useState<string | null>(null);
   const busy = pending !== null;
+  const deleteNote = managedListingDeleteNote(property, user?.id ?? "", user?.role);
 
   async function runPublish(relist: boolean) {
     setPending("publish");
@@ -141,7 +142,15 @@ export function ListingActions({
         >
           Delete
         </Button>}
+        {deleteNote ? (
+          <Button variant="outline" className="h-11" disabled title={deleteNote}>
+            Delete
+          </Button>
+        ) : null}
       </div>
+      {deleteNote ? (
+        <p className="text-xs text-muted-foreground">{deleteNote}</p>
+      ) : null}
 
       <Dialog open={dialog === "relist"} onOpenChange={(open) => !open && pending !== "publish" && setDialog(null)}>
         <DialogContent>

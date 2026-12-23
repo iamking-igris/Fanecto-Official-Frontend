@@ -45,6 +45,7 @@ export interface UserPublicDto {
   city?: string | null;
   inspector_fee_min?: number | null;
   inspector_fee_max?: number | null;
+  service_areas?: string[] | null;
   created_at?: string | null;
   identity_document_label?: string | null;
   identity_document_on_file?: boolean;
@@ -151,7 +152,9 @@ export function toFanectoUser(dto: UserPublicDto): User {
       serviceAreas: dto.inspector_availability.service_areas,
       updatedAt: dto.inspector_availability.updated_at ?? undefined,
     } : undefined,
-    serviceAreas: dto.inspector_availability?.service_areas,
+    serviceAreas: Array.isArray(dto.service_areas)
+      ? dto.service_areas
+      : dto.inspector_availability?.service_areas,
     feeRangeMin: feeMin,
     feeRangeMax: feeMax,
     identityDocumentLabel: documentLabel || undefined,
@@ -219,11 +222,14 @@ export interface ProfileUpdateInput {
   city?: string | null;
   feeRangeMin?: number | null;
   feeRangeMax?: number | null;
+  serviceAreas?: string[];
 }
 
 /** JSON body for PATCH /api/v1/auth/me. Only keys the caller set are included. */
-export function profileUpdateBody(input: ProfileUpdateInput): Record<string, string | number | null> {
-  const body: Record<string, string | number | null> = {};
+export function profileUpdateBody(
+  input: ProfileUpdateInput,
+): Record<string, string | number | string[] | null> {
+  const body: Record<string, string | number | string[] | null> = {};
   if (input.firstName !== undefined) body.first_name = input.firstName;
   if (input.lastName !== undefined) body.last_name = input.lastName;
   if (input.phone !== undefined) body.phone = input.phone;
@@ -236,6 +242,7 @@ export function profileUpdateBody(input: ProfileUpdateInput): Record<string, str
   if (input.city !== undefined) body.city = input.city;
   if (input.feeRangeMin !== undefined) body.inspector_fee_min = input.feeRangeMin;
   if (input.feeRangeMax !== undefined) body.inspector_fee_max = input.feeRangeMax;
+  if (input.serviceAreas !== undefined) body.service_areas = input.serviceAreas;
   return body;
 }
 

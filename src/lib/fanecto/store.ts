@@ -851,6 +851,7 @@ export const useFanecto = createWithEqualityFn<FanectoState & FanectoActions>()(
           "city",
           "feeRangeMin",
           "feeRangeMax",
+          "serviceAreas",
         ] as const;
         const LOCAL_ONLY = new Set<string>([
           "notificationPreferences",
@@ -894,6 +895,9 @@ export const useFanecto = createWithEqualityFn<FanectoState & FanectoActions>()(
               ...("city" in serverPatch && { city: nullableText(serverPatch.city) }),
               ...("feeRangeMin" in serverPatch && { feeRangeMin: nullableFee(serverPatch.feeRangeMin) }),
               ...("feeRangeMax" in serverPatch && { feeRangeMax: nullableFee(serverPatch.feeRangeMax) }),
+              ...("serviceAreas" in serverPatch && {
+                serviceAreas: Array.isArray(serverPatch.serviceAreas) ? serverPatch.serviceAreas : [],
+              }),
             });
           } catch (err) {
             return { ok: false, error: apiErrorText(err, "Could not save your profile.") };

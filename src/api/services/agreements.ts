@@ -38,6 +38,7 @@ export interface ProposalPropertyOption {
   city?: string | null;
   state?: string | null;
   agent_user_id?: string | null;
+  landlord_id?: string | null;
   agent_managed?: boolean;
   can_propose_agreement?: boolean;
   management?: {
@@ -51,6 +52,7 @@ export interface ProposalPropertyOption {
 export interface ProposalOptions {
   property_id: string | null;
   agent_id: string | null;
+  landlord_id?: string | null;
   conversation_id: string | null;
   defaults: AgreementDefaults;
   property: {
@@ -70,11 +72,14 @@ export interface ProposalOptions {
   can_propose: boolean;
   properties: ProposalPropertyOption[];
   agents: (PublicPerson & { eligible: boolean })[];
+  landlords?: (PublicPerson & { eligible?: boolean })[];
+  landlord?: PublicPerson | null;
 }
 
 export interface ProposeAgreementInput {
   property_id: string;
-  agent_id: string;
+  agent_id?: string;
+  landlord_id?: string;
   commission?: number;
   responsibilities?: string;
   conversation_id?: string;
@@ -103,9 +108,20 @@ export const getAgreement = async (id: string) =>
   mapAgreement(await api.get<Agreement>(base + "/" + encodeURIComponent(id)));
 export const getAgreementDefaults = () => api.get<AgreementDefaults>(base + "/defaults");
 
+function mapProposalLandlord(raw: unknown): (PublicPerson & { eligible?: boolean }) | null {
+  const person = toPublicPerson(raw);
+  if (!person) return null;
+  const eligible =
+    raw && typeof raw === "object" && "eligible" in raw
+      ? Boolean((raw as { eligible?: boolean }).eligible)
+      : undefined;
+  return eligible === undefined ? person : { ...person, eligible };
+}
+
 export async function getProposalOptions(query: {
   property_id?: string;
   agent_id?: string;
+  landlord_id?: string;
   conversation_id?: string;
 } = {}): Promise<ProposalOptions> {
   const raw = await api.get<ProposalOptions>(base + "/proposal-options", { query });
@@ -113,6 +129,10 @@ export async function getProposalOptions(query: {
     ...raw,
     agent: mapProposalAgent(raw.agent),
     agents: (raw.agents ?? []).map(mapProposalAgent).filter((row): row is PublicPerson & { eligible: boolean } => row !== null),
+    landlord: toPublicPerson(raw.landlord) ?? raw.landlord ?? null,
+    landlords: (raw.landlords ?? [])
+      .map(mapProposalLandlord)
+      .filter((row): row is PublicPerson & { eligible?: boolean } => row !== null),
   };
 }
 

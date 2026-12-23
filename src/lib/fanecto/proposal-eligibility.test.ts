@@ -100,7 +100,8 @@ describe("propose management agreement modal", () => {
       "utf8",
     );
     assert.match(dialog, /property_id: property \|\| undefined/);
-    assert.match(dialog, /agent_id: agent \|\| undefined/);
+    assert.match(dialog, /agent_id: \(isAgent \? user\?\.id : agent\) \|\| undefined/);
+    assert.match(dialog, /landlord_id: landlord \|\| undefined/);
     assert.match(dialog, /canSubmitProposal/);
     assert.match(dialog, /proposalBlockReason/);
     assert.doesNotMatch(dialog, /options\?\.can_propose !== false/);

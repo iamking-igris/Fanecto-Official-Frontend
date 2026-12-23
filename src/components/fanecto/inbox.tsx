@@ -62,6 +62,8 @@ import { analyzeMessageSafety, type MessageSafetyResult } from "@/lib/fanecto/me
 import * as messaging from "@/api/services/messaging";
 import { isConversationUnread } from "@/lib/fanecto/unread";
 import { ProposeAgreementButton } from "./propose-agreement-dialog";
+import { inspectionWorkspaceTarget } from "@/lib/fanecto/inspection-links";
+import { canProposeOnListing } from "@/lib/fanecto/property-management";
 import { cn } from "@/lib/utils";
 
 const MAX_FILE_BYTES = 8 * 1024 * 1024;
@@ -843,6 +845,27 @@ export function Inbox({ initialId }: { initialId?: string }) {
                 />
               </div>
             ) : null}
+            {conv.context === "agreement" && user.role === "agent" && other?.role === "landlord" ? (
+              <div className="flex shrink-0 items-center justify-between gap-2 border-b px-3 py-1.5">
+                <p className="text-xs text-muted-foreground">Ready to propose managing one of this landlord’s listings?</p>
+                <ProposeAgreementButton
+                  conversationId={conv.id}
+                  landlordId={other.id}
+                  label="Send proposal"
+                />
+              </div>
+            ) : null}
+            {conv.context === "rental" && user.role === "agent" && property && canProposeOnListing(property, user.id, user.role) ? (
+              <div className="flex shrink-0 items-center justify-between gap-2 border-b px-3 py-1.5">
+                <p className="text-xs text-muted-foreground">This listing is unmanaged. You can send a management proposal.</p>
+                <ProposeAgreementButton
+                  conversationId={conv.id}
+                  propertyId={property.id}
+                  landlordId={property.landlordId}
+                  label="Send proposal"
+                />
+              </div>
+            ) : null}
 
             {conv.context === "inspection" && inspection && !inspection.paidAt ? (
               <p className="shrink-0 border-b border-border bg-secondary/40 px-3 py-1.5 text-[11px] text-muted-foreground">
@@ -1581,23 +1604,7 @@ function DetailsBody({
               </Link>
             </Button>
           ) : null}
-          {userRole === "inspector" ? (
-            <Button asChild size="sm" className="w-full">
-              <Link
-                to="/inspector/inspections/$id"
-                params={{ id: inspection.id }}
-                onClick={onNavigate}
-              >
-                Open inspection
-              </Link>
-            </Button>
-          ) : (
-            <Button asChild size="sm" variant="outline" className="w-full">
-              <Link to="/inspections" search={{ id: inspection.id }} onClick={onNavigate}>
-                Open inspection
-              </Link>
-            </Button>
-          )}
+          <OpenInspectionLink role={userRole} inspectionId={inspection.id} onNavigate={onNavigate} />
         </div>
       ) : null}
 
@@ -1675,6 +1682,43 @@ function DetailsBody({
         <p className="text-sm text-muted-foreground">No inspection linked.</p>
       ) : null}
     </div>
+  );
+}
+
+function OpenInspectionLink({
+  role,
+  inspectionId,
+  onNavigate,
+}: {
+  role: string;
+  inspectionId: string;
+  onNavigate?: () => void;
+}) {
+  const target = inspectionWorkspaceTarget(role, inspectionId);
+  if (target.to === "/inspector/inspections/$id") {
+    return (
+      <Button asChild size="sm" className="w-full">
+        <Link to={target.to} params={target.params} onClick={onNavigate}>
+          Open inspection
+        </Link>
+      </Button>
+    );
+  }
+  if (target.to === "/inspections" && "search" in target) {
+    return (
+      <Button asChild size="sm" variant="outline" className="w-full">
+        <Link to={target.to} search={target.search} onClick={onNavigate}>
+          Open inspection
+        </Link>
+      </Button>
+    );
+  }
+  return (
+    <Button asChild size="sm" variant="outline" className="w-full">
+      <Link to={target.to} onClick={onNavigate}>
+        Open inspection
+      </Link>
+    </Button>
   );
 }
 

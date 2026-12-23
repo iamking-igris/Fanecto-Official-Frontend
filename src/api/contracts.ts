@@ -81,7 +81,7 @@ export const ENDPOINTS: readonly ApiEndpoint[] = [
     method: "PATCH",
     domain: "auth",
     status: "agreed",
-    note: "PATCH /auth/me — names, phone, display_name, avatar_object_key, bio, school, campus, area, city, inspector_fee_min/max (null clears). Role and email stay server-owned.",
+    note: "PATCH /auth/me — names, phone, display_name, avatar_object_key, bio, school, campus, area, city, inspector_fee_min/max, agent service_areas (null clears). Role and email stay server-owned.",
   },
   {
     operation: "me.verifyIdentity",
@@ -212,7 +212,7 @@ export const ENDPOINTS: readonly ApiEndpoint[] = [
     method: "GET",
     domain: "inspections",
     status: "agreed",
-    note: "GET /inspections/{id}/report (viewer-scoped: seeker/inspector/landlord; 404 when no report)",
+    note: "GET /inspections/{id}/report (viewer-scoped: seeker/inspector/landlord/managing agent; 404 when no report)",
   },
   {
     operation: "inspections.complete",
@@ -233,6 +233,8 @@ export const ENDPOINTS: readonly ApiEndpoint[] = [
   { operation: "inspections.refund.start", method: "POST", domain: "inspections", status: "not_agreed", note: "server auto-creates refund on access decline only" },
   { operation: "inspections.availability.get", method: "GET", domain: "inspections", status: "agreed", note: "GET /auth/me includes inspector_availability" },
   { operation: "inspections.availability.save", method: "PUT", domain: "inspections", status: "agreed", note: "PUT /inspections/availability" },
+  { operation: "agents.availability.get", method: "GET", domain: "agents", status: "agreed", note: "GET /agents/me/availability" },
+  { operation: "agents.availability.save", method: "PUT", domain: "agents", status: "agreed", note: "PUT /agents/me/availability { on, days, notes?, service_areas? }" },
 
   // --- Messaging -----------------------------------------------------------
   { operation: "conversations.list", method: "GET", domain: "messaging", status: "agreed" },
@@ -299,12 +301,12 @@ export const ENDPOINTS: readonly ApiEndpoint[] = [
   { operation: "roommates.connection.decline", method: "POST", domain: "roommates", status: "agreed", note: "POST /roommates/connections/{id}/decide {accept:false}" },
 
   // --- Agent management agreements ----------------------------------------
-  { operation: "agreements.create", method: "POST", domain: "agreements", status: "agreed", note: "POST /agreements — landlord proposal" },
+  { operation: "agreements.create", method: "POST", domain: "agreements", status: "agreed", note: "POST /agreements — landlord or agent proposal" },
   { operation: "agreements.list", method: "GET", domain: "agreements", status: "agreed", note: "GET /agreements — nested landlord/agent cards" },
   { operation: "agreements.get", method: "GET", domain: "agreements", status: "agreed", note: "GET /agreements/{agreement_id}" },
   { operation: "agreements.defaults", method: "GET", domain: "agreements", status: "agreed", note: "GET /agreements/defaults → { commission, responsibilities }" },
-  { operation: "agreements.proposalOptions", method: "GET", domain: "agreements", status: "agreed", note: "GET /agreements/proposal-options?property_id=&agent_id=&conversation_id=" },
-  { operation: "agreements.propose", method: "POST", domain: "agreements", status: "agreed", note: "POST /agreements { property_id, agent_id, commission?, responsibilities?, conversation_id? }" },
+  { operation: "agreements.proposalOptions", method: "GET", domain: "agreements", status: "agreed", note: "GET /agreements/proposal-options?property_id=&agent_id=&landlord_id=&conversation_id=" },
+  { operation: "agreements.propose", method: "POST", domain: "agreements", status: "agreed", note: "POST /agreements { property_id, agent_id?, landlord_id?, commission?, responsibilities?, conversation_id? }" },
   { operation: "agreements.decide", method: "POST", domain: "agreements", status: "agreed", note: "POST /agreements/{id}/decision" },
   { operation: "agreements.chat", method: "POST", domain: "agreements", status: "agreed", note: "POST /agreements/chat/{peer_id} — landlord↔agent" },
   { operation: "leads.landlords.list", method: "GET", domain: "leads", status: "agreed", note: "GET /leads/landlords?q=&city=&area=&limit=" },
@@ -319,7 +321,7 @@ export const ENDPOINTS: readonly ApiEndpoint[] = [
   { operation: "payments.request.create", method: "POST", domain: "payments", status: "agreed" },
   { operation: "payments.request.pay", method: "POST", domain: "payments", status: "agreed", note: "same endpoint as rent.pay" },
   { operation: "payouts.request", method: "POST", domain: "payments", status: "not_agreed" },
-  { operation: "payouts.list", method: "GET", domain: "payments", status: "not_agreed" },
+  { operation: "payouts.list", method: "GET", domain: "payments", status: "agreed", note: "GET /payouts/me includes pending_payouts, commission_ledger, and totals" },
   { operation: "payoutAccounts.save", method: "POST", domain: "payments", status: "not_agreed" },
   { operation: "payoutAccounts.list", method: "GET", domain: "payments", status: "not_agreed" },
 

@@ -15,6 +15,8 @@ import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { formatNaira, relativeTime } from "@/lib/fanecto/format";
 import { useCurrentFanectoUser, useFanecto } from "@/lib/fanecto/store";
+import { openAgentLeads } from "@/lib/fanecto/agent-leads";
+import { ProposeAgreementButton } from "@/components/fanecto/propose-agreement-dialog";
 import { cn } from "@/lib/utils";
 
 export const Route = createFileRoute("/agent/leads")({
@@ -62,9 +64,7 @@ function View() {
 function EnquiryLeads() {
   const user = useCurrentFanectoUser();
   const users = useFanecto((s) => s.users);
-  const leads = useFanecto((s) =>
-    s.conversations.filter((c) => c.context === "rental" && c.participantIds.includes(user?.id ?? "")),
-  );
+  const leads = useFanecto((s) => openAgentLeads(s.conversations, user?.id ?? ""));
   if (leads.length === 0) {
     return <EmptyState title="No open leads." body="When a seeker messages a listing you manage, it will appear here." />;
   }
@@ -190,6 +190,7 @@ function LandlordDiscovery() {
               <Button disabled={busyId === row.id} onClick={() => void pitch(row.id)}>
                 {busyId === row.id ? "Opening…" : "Pitch management"}
               </Button>
+              <ProposeAgreementButton landlordId={row.id} label="Send proposal" />
             </div>
           </article>
         ))}
@@ -212,9 +213,12 @@ function LandlordDiscovery() {
               </li>
             ))}
           </ul>
-          <Button disabled={busyId === selected.id} onClick={() => void pitch(selected.id)}>
-            Pitch management
-          </Button>
+          <div className="flex flex-wrap gap-2">
+            <Button disabled={busyId === selected.id} onClick={() => void pitch(selected.id)}>
+              Pitch management
+            </Button>
+            <ProposeAgreementButton landlordId={selected.id} label="Send proposal" />
+          </div>
         </section>
       ) : null}
     </div>
