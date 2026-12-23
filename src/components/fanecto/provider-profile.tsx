@@ -66,7 +66,7 @@ export function ProviderLink({ id, from }: { id: string; from: string }) {
     >
       <PersonAvatar name={p.display_name} src={p.avatar_url ?? undefined} />
       <div className="min-w-0 flex-1">
-        <p className="truncate font-semibold">{p.display_name}</p>
+        <p className="flex min-w-0 items-center gap-1.5 font-semibold"><span className="truncate">{p.display_name}</span><FanectoVerifiedBadge user={{ role: p.role, fanectoVerified: p.fanecto_verified }} compact passive /></p>
         <p className="text-xs text-muted-foreground">
           {ROLE_LABEL[p.role]} · {p.completed} completed {p.role === "inspector" ? (p.completed === 1 ? "inspection" : "inspections") : (p.completed === 1 ? "rental" : "rentals")}
         </p>
@@ -230,14 +230,13 @@ export function ProviderDetails({ p, reload }: { p: ProviderProfile; reload: () 
       <Card className="flex items-center gap-4 bg-gradient-to-br from-primary/10 to-card p-5">
         <PersonAvatar name={p.display_name} src={p.avatar_url ?? undefined} large />
         <div className="min-w-0 space-y-2">
-          <h1 className="font-display text-2xl">{p.display_name}</h1>
+          <h1 className="flex min-w-0 items-center gap-1.5 font-display text-2xl"><span className="min-w-0 break-words">{p.display_name}</span><FanectoVerifiedBadge user={{ role: p.role, fanectoVerified: p.fanecto_verified }} /></h1>
           <div className="flex flex-wrap gap-2">
             {p.identity_verified ? (
               <IdentityVerifiedBadge compact />
             ) : (
               <span className="rounded-full bg-secondary px-2 py-1 text-xs">Unverified</span>
             )}
-            <FanectoVerifiedBadge user={{ role: p.role, fanectoVerified: p.fanecto_verified }} />
           </div>
           <ProfileRating p={p} />
           <p className="text-xs text-muted-foreground">Member since {formatDate(p.created_at)}</p>
