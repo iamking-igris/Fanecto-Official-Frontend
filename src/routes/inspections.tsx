@@ -15,6 +15,8 @@ import {
   CancelInspectionButton,
   InspectionRefundNotice,
 } from "@/components/fanecto/cancel-inspection-dialog";
+import { InspectionReschedulePanel } from "@/components/fanecto/inspection-reschedule";
+import { isPendingReschedule } from "@/lib/fanecto/inspection-reschedule";
 import { inspectionCanCancel } from "@/lib/fanecto/inspection-cancel";
 import { RoleGate } from "@/components/layout/role-gate";
 import { Button } from "@/components/ui/button";
@@ -78,7 +80,12 @@ function InspectionsPage() {
 
   const selected = id ? inspections.find((i) => i.id === id) : filtered[0];
   const detail = useInspectionDetail(id ?? selected?.id);
-  const conv = conversations.find((c) => c.inspectionId === selected?.id);
+  const conv = conversations.find(
+    (c) =>
+      c.inspectionId === selected?.id &&
+      c.id !== selected?.inspectorConversationId &&
+      (!selected?.seekerId || c.participantIds.includes(selected.seekerId)),
+  );
   const hasReport = selected?.reportStatus === "ready" || (!!selected?.report &&
     ["report_ready", "completed", "settlement_pending", "settled"].includes(selected.status));
   const showReport = view === "report" && selected;
@@ -190,6 +197,9 @@ function InspectionsPage() {
                         {total != null ? formatNaira(total) : "Quote not sent"}
                         {when ? ` · ${proposed ? "Proposed: " : ""}${formatDateTime(when)}` : ""}
                       </p>
+                      {isPendingReschedule(i) ? (
+                        <p className="mt-1 text-xs font-medium text-primary">New time suggested</p>
+                      ) : null}
                     </div>
                     <div className="flex shrink-0 flex-col items-end gap-1">
                       <InspectionPill status={i.status} />
@@ -315,6 +325,7 @@ function InspectionDetail({
           ✓ Property access authorized · visit confirmed
         </p>
       ) : null}
+      <InspectionReschedulePanel inspection={inspection} />
       {inspection.status === "awaiting_confirmation" || inspection.status === "paid" ? (
         <p className="rounded-xl bg-secondary/60 px-3 py-2 text-sm">
           Payment received. Waiting for property access approval.

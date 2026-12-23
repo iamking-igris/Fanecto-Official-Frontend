@@ -1,3 +1,4 @@
+import { needsAccessAttention } from "./inspection-reschedule.ts";
 import type { Inspection, InspectionPropertySummary, InspectionQuote, Property } from "./types.ts";
 
 /** Job context is independent from the public (and possibly paginated) listings feed. */
@@ -38,10 +39,8 @@ export function retainInspectionReport(job: Inspection, previous?: Inspection): 
   return job;
 }
 
-/** Only requests needing a property-access decision belong in the dashboard inbox. */
+/** Access requests still waiting on a landlord/agent decision, including a suggested time. */
 export function pendingInspectionAccess(jobs: Inspection[]): Inspection[] {
-  return jobs.filter((job) =>
-    job.status === "awaiting_property_authorization" && job.propertyAuthorizationStatus === "pending",
-  ).sort((a, b) => (a.scheduledAt ?? "\uffff").localeCompare(b.scheduledAt ?? "\uffff") ||
+  return jobs.filter(needsAccessAttention).sort((a, b) => (a.scheduledAt ?? "\uffff").localeCompare(b.scheduledAt ?? "\uffff") ||
     b.createdAt.localeCompare(a.createdAt));
 }

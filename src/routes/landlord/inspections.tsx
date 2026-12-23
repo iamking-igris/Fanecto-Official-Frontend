@@ -11,6 +11,7 @@ import {
   CancelInspectionButton,
   InspectionRefundNotice,
 } from "@/components/fanecto/cancel-inspection-dialog";
+import { InspectionReschedulePanel } from "@/components/fanecto/inspection-reschedule";
 import { RoleGate } from "@/components/layout/role-gate";
 import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
@@ -50,7 +51,6 @@ function View() {
   const users = useFanecto((s) => s.users);
   const approve = useFanecto((s) => s.approvePropertyAccess);
   const decline = useFanecto((s) => s.declinePropertyAccess);
-  const suggestTime = useFanecto((s) => s.suggestInspectionTime);
 
   const [declineId, setDeclineId] = useState<string | null>(null);
 
@@ -121,6 +121,7 @@ function View() {
                     Approving authorizes this inspector to access the property for this appointment only. You are
                     not hiring the inspector through Fanecto.
                   </p>
+                  <InspectionReschedulePanel inspection={i} compact />
                   <div className="flex flex-wrap gap-2">
                     <Button
                       size="sm"
@@ -134,19 +135,6 @@ function View() {
                     </Button>
                     <Button size="sm" variant="outline" onClick={() => setDeclineId(i.id)}>
                       Decline access
-                    </Button>
-                    <Button
-                      size="sm"
-                      variant="ghost"
-                      onClick={() => {
-                        const next = new Date();
-                        next.setDate(next.getDate() + 2);
-                        next.setHours(14, 0, 0, 0);
-                        suggestTime(i.id, next.toISOString());
-                        toast.success("Suggested another time — waiting for confirmation");
-                      }}
-                    >
-                      Suggest another time
                     </Button>
                     {p.listingAvailable ? (
                       <Button asChild size="sm" variant="ghost">
@@ -194,6 +182,7 @@ function View() {
                     </div>
                     <InspectionPill status={i.status} />
                   </div>
+                  <InspectionReschedulePanel inspection={i} compact />
                   {["cancelled", "access_declined", "no_show"].includes(i.status) ? (
                     <InspectionRefundNotice inspection={i} />
                   ) : (

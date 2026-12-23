@@ -13,6 +13,7 @@ import {
   CancelInspectionButton,
   InspectionRefundNotice,
 } from "@/components/fanecto/cancel-inspection-dialog";
+import { InspectionReschedulePanel } from "@/components/fanecto/inspection-reschedule";
 import { RoleGate } from "@/components/layout/role-gate";
 import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
@@ -99,8 +100,14 @@ function View({ id }: { id: string }) {
   const submitLock = useRef(false);
 
   const conv = useMemo(
-    () => conversations.find((c) => c.inspectionId === id),
-    [conversations, id],
+    () =>
+      conversations.find(
+        (c) =>
+          c.inspectionId === id &&
+          c.id !== inspection?.inspectorConversationId &&
+          (!inspection?.seekerId || c.participantIds.includes(inspection.seekerId)),
+      ),
+    [conversations, id, inspection?.inspectorConversationId, inspection?.seekerId],
   );
 
   if (detail.loading) return <Loading />;
@@ -421,6 +428,8 @@ function View({ id }: { id: string }) {
           </p>
         </Card>
       ) : null}
+
+      <InspectionReschedulePanel inspection={inspection} />
 
       {inspection.status === "access_declined" ? (
         <Card className="p-4 text-sm text-muted-foreground">

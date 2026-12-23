@@ -2,6 +2,7 @@ import { createFileRoute, Link } from "@tanstack/react-router";
 import { useMemo, useState } from "react";
 import { Loading } from "@/components/fanecto/loading";
 import { inspectionProperty, inspectionDisplay } from "@/lib/fanecto/inspection-display";
+import { isPendingReschedule } from "@/lib/fanecto/inspection-reschedule";
 import { useInspectionFeed } from "@/lib/fanecto/use-inspection-detail";
 import { PageHeader } from "@/components/fanecto/page-header";
 import { InspectionPill } from "@/components/fanecto/status-pill";
@@ -102,6 +103,9 @@ function View() {
                     <p className="text-sm text-muted-foreground">
                       {when ? (proposed ? "Proposed: " : "") + formatDateTime(when) : "Schedule not set"}
                     </p>
+                    {isPendingReschedule(i) ? (
+                      <p className="text-sm font-medium text-primary">New time suggested — open to accept or counter</p>
+                    ) : null}
                     <p className="mt-1 text-sm tabular-nums">
                       {total != null ? `${i.paidAt ? "Paid" : quote ? "Quote" : "Total"} ${formatNaira(total)}` : "Quote not sent"} {split && <>· You receive {formatNaira(split.inspector)}</>}
                     </p>

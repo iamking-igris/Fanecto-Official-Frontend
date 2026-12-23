@@ -2,18 +2,21 @@
  * Inspections service — the ONLY module that talks to `/api/v1/inspections/*`.
  *
  * Contract: `src/api/contracts.ts` (request/list/get/quote.create/respond/pay,
- * accept/decline, suggestTime, access.*, complete, report.get, cancel are `agreed`;
+ * accept/decline, suggestTime, acceptSuggestedTime, chatInspector, access.*,
+ * complete, report.get, cancel are `agreed`;
  * quote.withdraw / schedule / rate / refund.start are NOT — see notes there) and
  * `docs/integration/INTEGRATION_AUDIT.md`.
  *
  * Lifecycle (backend-authoritative):
  *   request → quote(awaiting_student) → respond(accept|decline)
- *   → pay → awaiting_property_authorization → access(approve|decline|suggest_time)
- *   → confirmed → report submit (GET/POST /{id}/report) → report_ready
+ *   → pay → awaiting_property_authorization → access(approve|decline)
+ *   → suggest-time / accept-suggested-time → confirmed
+ *   → report submit (GET/POST /{id}/report) → report_ready
  */
 
 import { api } from "../client.ts";
 import { inspectionReportPayload } from "../../lib/fanecto/inspection-report-media.ts";
+import type { ConversationDto } from "./messaging.ts";
 import type {
   Inspection,
   InspectionPayoutStatus,
@@ -21,6 +24,7 @@ import type {
   InspectionQuoteStatus,
   InspectionReport,
   InspectionReportStatus,
+  InspectionRescheduleStatus,
   InspectionStatus,
   PropertyAuthorizationStatus,
   RefundStatus,
@@ -68,6 +72,17 @@ export interface InspectionDto {
   cancelled_at?: string | null;
   cancellation_reason?: string | null;
   conversation_id?: string | null;
+  suggested_scheduled_at?: string | null;
+  suggested_date?: string | null;
+  suggested_time?: string | null;
+  suggested_by_user_id?: string | null;
+  suggested_by_role?: string | null;
+  suggested_note?: string | null;
+  reschedule_status?: string | null;
+  can_suggest_time?: boolean;
+  can_accept_suggested_time?: boolean;
+  can_chat_inspector?: boolean;
+  inspector_conversation_id?: string | null;
   latest_quote?: QuoteDto | null;
   property_summary?: {
     id: string;
@@ -131,6 +146,8 @@ const QUOTE_STATUSES: readonly string[] = [
   "paid",
   "cancelled",
 ];
+
+const RESCHEDULE_STATUSES: readonly string[] = ["none", "pending", "accepted"];
 
 function asEnum<T extends string>(value: string, known: readonly string[], fallback: T): T {
   return (known.includes(value) ? value : fallback) as T;
@@ -206,6 +223,20 @@ export function toInspection(dto: InspectionDto): Inspection {
       ["not_required", "pending", "approved", "declined", "reschedule_suggested"],
       "not_required",
     ),
+    suggestedScheduledAt: dto.suggested_scheduled_at ?? undefined,
+    suggestedDate: dto.suggested_date ?? undefined,
+    suggestedTime: dto.suggested_time ?? undefined,
+    suggestedByUserId: dto.suggested_by_user_id ?? undefined,
+    suggestedByRole: dto.suggested_by_role ?? undefined,
+    suggestedNote: dto.suggested_note ?? undefined,
+    rescheduleStatus: dto.reschedule_status
+      ? asEnum<InspectionRescheduleStatus>(dto.reschedule_status, RESCHEDULE_STATUSES, "none")
+      : undefined,
+    canSuggestTime: typeof dto.can_suggest_time === "boolean" ? dto.can_suggest_time : undefined,
+    canAcceptSuggestedTime:
+      typeof dto.can_accept_suggested_time === "boolean" ? dto.can_accept_suggested_time : undefined,
+    canChatInspector: typeof dto.can_chat_inspector === "boolean" ? dto.can_chat_inspector : undefined,
+    inspectorConversationId: dto.inspector_conversation_id ?? undefined,
     refundStatus: dto.refund_status
       ? asEnum<RefundStatus>(
           dto.refund_status,
@@ -300,6 +331,47 @@ export function decideAccess(
   return api.post<InspectionDto>(
     `/api/v1/inspections/${encodeURIComponent(inspectionId)}/access`,
     input,
+  );
+}
+
+export interface SuggestTimeInput {
+  suggested_scheduled_at?: string;
+  suggested_date?: string;
+  suggested_time?: string;
+  note?: string;
+  reason?: string;
+}
+
+/** POST /api/v1/inspections/{id}/suggest-time — propose or counter a visit time. */
+export function suggestInspectionTime(
+  inspectionId: string,
+  input: SuggestTimeInput,
+): Promise<InspectionDto> {
+  return api.post<InspectionDto>(
+    `/api/v1/inspections/${encodeURIComponent(inspectionId)}/suggest-time`,
+    input,
+  );
+}
+
+/** POST /api/v1/inspections/{id}/accept-suggested-time — non-suggester accepts. */
+export function acceptSuggestedTime(inspectionId: string): Promise<InspectionDto> {
+  return api.post<InspectionDto>(
+    `/api/v1/inspections/${encodeURIComponent(inspectionId)}/accept-suggested-time`,
+  );
+}
+
+/**
+ * POST /api/v1/inspections/{id}/chat-inspector — landlord/agent opens or reuses
+ * the dedicated manager↔inspector conversation.
+ */
+export function chatInspector(
+  inspectionId: string,
+  message?: string,
+): Promise<ConversationDto> {
+  const trimmed = message?.trim();
+  return api.post<ConversationDto>(
+    `/api/v1/inspections/${encodeURIComponent(inspectionId)}/chat-inspector`,
+    trimmed ? { message: trimmed } : {},
   );
 }
 
