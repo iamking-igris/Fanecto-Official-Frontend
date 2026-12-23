@@ -461,14 +461,10 @@ function PropertyDetailPage() {
                   <img src={property.managingAgent.avatarUrl} alt="" className="size-12 rounded-full object-cover" />
                 ) : null}
                 <div className="min-w-0">
-                  <p className="font-medium">{property.managingAgent.displayName}</p>
+                  <p className="flex min-w-0 items-center gap-1.5 font-medium"><span className="min-w-0 break-words">{property.managingAgent.displayName}</span><FanectoVerifiedBadge user={{ role: "agent", fanectoVerified: property.managingAgent.fanectoVerified }} compact /></p>
                   <p className="text-xs text-muted-foreground">Managing agent</p>
                   <div className="mt-1 flex flex-wrap gap-1">
                     {property.managingAgent.identityVerified ? <IdentityVerifiedBadge compact /> : null}
-                    <FanectoVerifiedBadge
-                      user={{ role: "agent", fanectoVerified: property.managingAgent.fanectoVerified }}
-                      compact
-                    />
                   </div>
                 </div>
               </div>
@@ -617,9 +613,9 @@ function PropertyDetailPage() {
                         className="size-11 shrink-0 rounded-full object-cover ring-1 ring-border"
                       />
                       <div className="min-w-0 flex-1">
-                        <div className="flex flex-wrap items-center gap-2">
-                          <span className="font-medium">{ins.displayName}</span>
-                          <FanectoVerifiedBadge user={ins} compact />
+                        <div className="flex min-w-0 items-center gap-1.5">
+                          <span className="min-w-0 break-words font-medium">{ins.displayName}</span>
+                          <FanectoVerifiedBadge user={ins} compact passive />
                         </div>
                         <InspectorCardMeta inspector={ins} />
                       </div>
