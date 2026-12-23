@@ -105,7 +105,7 @@ export function PropertyCard({ property, featured }: { property: Property; featu
           {unitsLabel ? ` · ${unitsLabel}` : null}
         </p>
         {contactName ? (
-          <div className="mt-auto flex items-center justify-between gap-2 pt-2">
+          <div className="mt-auto flex min-w-0 items-center gap-1.5 pt-2">
             <span className="flex min-w-0 items-center gap-2">
               {contact?.avatarUrl ? (
                 <img src={contact.avatarUrl} alt="" className="size-6 rounded-full object-cover" />
