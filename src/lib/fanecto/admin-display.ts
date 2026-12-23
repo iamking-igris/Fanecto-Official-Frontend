@@ -370,10 +370,14 @@ function meaningfulDetails(record: AdminRecord): Array<{ label: string; value: s
     "account_status",
     "verification_status",
     "fanecto_verified",
+    "property_authorization_status",
+    "report_status",
+    "payout_status",
+    "restricted",
   ]);
   const details: Array<{ label: string; value: string }> = [];
   for (const [key, value] of Object.entries(record.fields)) {
-    if (skip.has(key) || key === "id" || key.endsWith("_id")) continue;
+    if (skip.has(key) || key === "id" || key.endsWith("_id") || key.endsWith("_status")) continue;
     if (value == null || value === "") continue;
     if (typeof value === "string" && looksLikeId(value)) continue;
     const rendered =

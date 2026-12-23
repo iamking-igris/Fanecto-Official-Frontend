@@ -165,7 +165,7 @@ export function PersonChip({
           variant="outline"
           className={
             ops
-              ? "ml-auto hidden border-ops-foreground/20 text-ops-foreground sm:inline-flex"
+              ? "ml-auto hidden border-ops-foreground/20 bg-ops-foreground/10 text-ops-foreground sm:inline-flex"
               : "ml-auto hidden sm:inline-flex"
           }
         >
