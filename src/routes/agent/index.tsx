@@ -45,7 +45,7 @@ function View() {
     <div className="space-y-8">
       <PageHeader
         kicker="Agent workspace"
-        title={user?.displayName ?? "Agent"}
+        title={<span className="inline-flex min-w-0 max-w-full items-center gap-1.5"><span className="min-w-0 break-words">{user?.displayName ?? "Agent"}</span><FanectoVerifiedBadge user={user} /></span>}
         description={user?.agentListingTestMode && user.verificationStatus !== "verified"
           ? "Testing mode: agent verification is temporarily optional. You can publish your own listings."
           : "Publish your own listings once verified. No subscription plans. Commission is negotiated on Fanecto."}
@@ -63,7 +63,6 @@ function View() {
       />
 
       <div className="flex flex-wrap items-center gap-2">
-        <FanectoVerifiedBadge user={user} />
         <VerificationPill status={user?.verificationStatus ?? "unverified"} />
       </div>
 
