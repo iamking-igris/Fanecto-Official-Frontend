@@ -4,7 +4,8 @@ import type { User } from "@/lib/fanecto/types";
 import {
   Dialog,
   DialogTrigger,
-  DialogContent, DialogTitle,
+  DialogContent,
+  DialogTitle,
 } from "@/components/ui/dialog";
 
 export function FanectoVerifiedBadge({
