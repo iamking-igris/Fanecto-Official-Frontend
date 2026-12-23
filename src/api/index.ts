@@ -18,6 +18,15 @@
  */
 
 export { apiBaseUrl, isBackendConfigured } from "./config.ts";
+export {
+  liveUpdatesSocketUrl,
+  fetchBadgeSummary,
+  parseLiveEvent,
+  toBadgeSummary,
+  EMPTY_BADGES,
+  type BadgeSummary,
+  type LiveEvent,
+} from "./services/realtime.ts";
 
 export {
   request,

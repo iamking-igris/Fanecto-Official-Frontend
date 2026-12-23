@@ -18,7 +18,9 @@ export function NotificationCenter({ dark }: { dark?: boolean }) {
   const notifications = useFanecto((s) =>
     s.notifications.filter((n) => n.recipientId === user?.id),
   );
-  const unread = notifications.filter((n) => !n.read).length;
+  const localUnread = notifications.filter((n) => !n.read).length;
+  const badgeUnread = useFanecto((s) => s.badges?.unread_notifications ?? 0);
+  const unread = Math.max(localUnread, badgeUnread);
   const markNotificationsRead = useFanecto((s) => s.markNotificationsRead);
 
   return (

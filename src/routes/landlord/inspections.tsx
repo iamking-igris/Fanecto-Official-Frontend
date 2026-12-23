@@ -39,7 +39,7 @@ function View() {
   const user = useCurrentFanectoUser();
   const feed = useInspectionFeed();
   const loadMyProperties = useFanecto((s) => s.loadMyProperties);
-  useEffect(() => { void loadMyProperties({ force: true }); }, [loadMyProperties]);
+  useEffect(() => { void loadMyProperties(); }, [loadMyProperties]);
   const properties = useFanecto((s) =>
     s.properties.filter((p) =>
       user?.role === "agent" ? Boolean(user.id && isAgentInventoryListing(p, user.id)) : p.landlordId === user?.id,

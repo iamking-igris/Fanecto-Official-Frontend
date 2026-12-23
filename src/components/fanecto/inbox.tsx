@@ -32,6 +32,7 @@ import { AttachmentBubble, VoiceBubble } from "./chat-media";
 import { VoiceRecorder, type VoiceDraft } from "./voice-recorder";
 import { PersonAvatar } from "./person-avatar";
 import { usePresence } from "@/lib/fanecto/presence";
+import { isLiveUpdatesConnected } from "@/lib/fanecto/live-updates";
 import type { ChatActivity, PeerPresence } from "@/api/services/presence";
 import { EmptyState } from "@/components/fanecto/empty-state";
 import { InspectionQuoteCard } from "@/components/fanecto/inspection-quote-card";
@@ -242,6 +243,14 @@ export function Inbox({ initialId }: { initialId?: string }) {
   const conv = active ? conversations.find((c) => c.id === active) : undefined;
   const viewerId = user?.id;
   useEffect(() => {
+    useFanecto.getState().setActiveConversationId(active ?? null);
+    return () => {
+      if (useFanecto.getState().activeConversationId === active) {
+        useFanecto.getState().setActiveConversationId(null);
+      }
+    };
+  }, [active]);
+  useEffect(() => {
     if (!viewerId) return;
     setHistoryId(undefined);
     setSyncError(false);
@@ -281,9 +290,24 @@ export function Inbox({ initialId }: { initialId?: string }) {
       }
     }
     void refresh();
-    const timer = window.setInterval(refresh, 3000);
+    const pollMs = () => (isLiveUpdatesConnected() ? 20_000 : 3_000);
+    let timer = window.setInterval(refresh, pollMs());
+    const reschedule = () => {
+      window.clearInterval(timer);
+      timer = window.setInterval(refresh, pollMs());
+    };
+    const onLive = () => {
+      reschedule();
+      void refresh();
+    };
     document.addEventListener("visibilitychange", refresh);
-    return () => { stopped = true; window.clearInterval(timer); document.removeEventListener("visibilitychange", refresh); };
+    window.addEventListener("fanecto:live", onLive);
+    return () => {
+      stopped = true;
+      window.clearInterval(timer);
+      document.removeEventListener("visibilitychange", refresh);
+      window.removeEventListener("fanecto:live", onLive);
+    };
   }, [active, desktop, mobileChat, viewerId]);
 
   const filteredConversations = useMemo(() => {

@@ -313,7 +313,9 @@ export const ENDPOINTS: readonly ApiEndpoint[] = [
   { operation: "reviews.create", method: "POST", domain: "reviews", status: "not_agreed" },
   { operation: "reviews.list", method: "GET", domain: "reviews", status: "not_agreed" },
   { operation: "notifications.list", method: "GET", domain: "notifications", status: "agreed" },
+  { operation: "notifications.summary", method: "GET", domain: "notifications", status: "agreed", note: "GET /notifications/summary and GET /badges — unread_messages, unread_notifications, pending_agreements, pending_inspections" },
   { operation: "notifications.markRead", method: "POST", domain: "notifications", status: "agreed", note: "POST /notifications/{id}/read (404 for missing or foreign notification)" },
+  { operation: "realtime.ws", method: "GET", domain: "realtime", status: "agreed", note: "WebSocket /api/v1/ws?token= — live events; 4401 on invalid token" },
   { operation: "reports.create", method: "POST", domain: "reports", status: "not_agreed" },
 
   // --- Support -------------------------------------------------------------

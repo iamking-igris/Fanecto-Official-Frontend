@@ -35,6 +35,9 @@ import { ROLE_HOME, ROLE_LABEL } from "@/lib/fanecto/constants";
 import { initials } from "@/lib/fanecto/format";
 import { useCurrentFanectoUser, useFanecto } from "@/lib/fanecto/store";
 import { isConversationUnread } from "@/lib/fanecto/unread";
+import { EMPTY_BADGES } from "@/api/services/realtime";
+import { moreMenuBadgeCount, navBadgeCount, navBadgeLabel } from "@/lib/fanecto/nav-badges";
+import { NavCountBadge } from "@/components/layout/nav-badge";
 import type { Role } from "@/lib/fanecto/types";
 import { cn } from "@/lib/utils";
 
@@ -192,21 +195,30 @@ export function AppShell({
 
   const conversations = useFanecto((s) => s.conversations);
   const messages = useFanecto((s) => s.messages);
+  const badges = useFanecto((s) => s.badges ?? EMPTY_BADGES);
   const loadConversations = useFanecto((s) => s.loadConversations);
+  const loadBadges = useFanecto((s) => s.loadBadges);
   useEffect(() => {
     if (!user) return;
     void loadConversations();
-  }, [user?.id, loadConversations]);
-  const hasUnreadMessages = useMemo(() => {
-    if (!user) return false;
-    return conversations.some(
+    void loadBadges();
+  }, [user?.id, loadConversations, loadBadges]);
+  const localUnreadMessages = useMemo(() => {
+    if (!user) return 0;
+    return conversations.filter(
       (conv) =>
         conv.participantIds.includes(user.id) &&
         isConversationUnread(conv, user.id, messages),
-    );
+    ).length;
   }, [user, conversations, messages]);
-
-  const isMessagesNav = (to: string) => to.includes("messages");
+  const liveBadges = useMemo(
+    () => ({
+      ...badges,
+      unread_messages: Math.max(badges.unread_messages, localUnreadMessages),
+    }),
+    [badges, localUnreadMessages],
+  );
+  const moreBadgeCount = moreMenuBadgeCount(moreItems, role, liveBadges);
 
   return (
     <div className={cn("min-h-dvh bg-background", dark && "bg-ops")}>
@@ -247,12 +259,10 @@ export function AppShell({
                 >
                   <span className="relative inline-flex size-5 shrink-0 items-center justify-center">
                     <Icon className="size-4" />
-                    {isMessagesNav(item.to) && hasUnreadMessages ? (
-                      <span
-                        className="absolute right-0 top-0 size-2 rounded-full bg-primary ring-2 ring-card"
-                        aria-label="Unread messages"
-                      />
-                    ) : null}
+                    <NavCountBadge
+                      count={navBadgeCount(item.to, role, liveBadges)}
+                      label={navBadgeLabel(item.to, navBadgeCount(item.to, role, liveBadges))}
+                    />
                   </span>
                   {item.label}
                 </Link>
@@ -412,12 +422,10 @@ export function AppShell({
                     active && "scale-110",
                   )}
                 />
-                {isMessagesNav(item.to) && hasUnreadMessages ? (
-                  <span
-                    className="absolute right-0 top-0 size-2 rounded-full bg-primary ring-2 ring-card"
-                    aria-label="Unread messages"
-                  />
-                ) : null}
+                <NavCountBadge
+                  count={navBadgeCount(item.to, role, liveBadges)}
+                  label={navBadgeLabel(item.to, navBadgeCount(item.to, role, liveBadges))}
+                />
               </span>
               {item.label}
             </Link>
@@ -436,12 +444,18 @@ export function AppShell({
                 : "text-muted-foreground",
           )}
         >
-          <Menu
-            className={cn(
-              "size-4 transition-transform duration-150",
-              (moreActive || moreOpen) && "scale-110",
-            )}
-          />
+          <span className="relative inline-flex size-6 items-center justify-center">
+            <Menu
+              className={cn(
+                "size-4 transition-transform duration-150",
+                (moreActive || moreOpen) && "scale-110",
+              )}
+            />
+            <NavCountBadge
+              count={moreBadgeCount}
+              label={moreBadgeCount === 1 ? "1 pending item in More" : `${moreBadgeCount} pending items in More`}
+            />
+          </span>
           More
         </button>
       </nav>
@@ -477,12 +491,10 @@ export function AppShell({
                 >
                   <span className="relative inline-flex size-5 shrink-0 items-center justify-center">
                     <Icon className="size-4 text-primary" />
-                    {isMessagesNav(item.to) && hasUnreadMessages ? (
-                      <span
-                        className="absolute right-0 top-0 size-2 rounded-full bg-primary ring-2 ring-card"
-                        aria-label="Unread messages"
-                      />
-                    ) : null}
+                    <NavCountBadge
+                      count={navBadgeCount(item.to, role, liveBadges)}
+                      label={navBadgeLabel(item.to, navBadgeCount(item.to, role, liveBadges))}
+                    />
                   </span>
                   {item.label}
                 </Link>

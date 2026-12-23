@@ -3,6 +3,7 @@ import { useEffect, useState } from "react";
 import { toast } from "sonner";
 import { PresenceProvider } from "@/lib/fanecto/presence";
 import { PaymentMonitor } from "@/components/fanecto/payment-monitor";
+import { RealtimeBridge } from "@/lib/fanecto/realtime-bridge";
 import { AuthProvider } from "@/lib/auth/provider";
 import { BackendStatusNotice } from "@/components/backend-status-notice";
 import { PreviewHostBridge } from "@/components/preview-host-bridge";
@@ -55,6 +56,7 @@ function Root() {
         <SessionBootstrap setReady={setReady} />
         <AuthProvider ready={ready}>
           <PaymentMonitor ready={ready} />
+          <RealtimeBridge />
           <PresenceProvider ready={ready}>
           <TooltipProvider delayDuration={200}>
             <Outlet />

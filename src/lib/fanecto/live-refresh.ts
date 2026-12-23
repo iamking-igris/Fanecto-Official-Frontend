@@ -1,0 +1,88 @@
+/**
+ * Debounced live-event fan-out. Bursts of socket events collapse into one
+ * targeted refresh per collection so navigation stays snappy.
+ */
+
+import type { LiveEvent } from "../../api/services/realtime.ts";
+import { toBadgeSummary } from "../../api/services/realtime.ts";
+
+export type LiveRefreshTarget =
+  | "conversations"
+  | "messages"
+  | "agreements"
+  | "inspections"
+  | "notifications"
+  | "properties"
+  | "badges";
+
+export function targetsForLiveEvent(event: LiveEvent): LiveRefreshTarget[] {
+  switch (event.type) {
+    case "message.created":
+    case "conversation.updated":
+      return ["conversations", "messages", "badges"];
+    case "agreement.updated":
+      return ["agreements", "badges"];
+    case "inspection.updated":
+      return ["inspections", "badges"];
+    case "notification.created":
+    case "notification.updated":
+      return ["notifications", "badges"];
+    case "property.updated":
+      return ["properties"];
+    case "badges.updated":
+      return ["badges"];
+    default:
+      return [];
+  }
+}
+
+export function badgesFromLiveEvent(event: LiveEvent) {
+  if (event.type !== "badges.updated") return null;
+  return toBadgeSummary(event.payload);
+}
+
+export function createDebouncedLiveRefresh(
+  flush: (targets: Set<LiveRefreshTarget>, events: LiveEvent[]) => void,
+  waitMs = 180,
+) {
+  let timer: ReturnType<typeof setTimeout> | undefined;
+  const pending = new Set<LiveRefreshTarget>();
+  const events: LiveEvent[] = [];
+
+  const run = () => {
+    timer = undefined;
+    if (pending.size === 0) return;
+    const targets = new Set(pending);
+    const batch = events.splice(0, events.length);
+    pending.clear();
+    flush(targets, batch);
+  };
+
+  return {
+    push(event: LiveEvent) {
+      events.push(event);
+      for (const target of targetsForLiveEvent(event)) pending.add(target);
+      if (event.type === "badges.updated") {
+        // Badge counts should paint immediately; other collections can wait a beat.
+        flush(new Set<LiveRefreshTarget>(["badges"]), [event]);
+        pending.delete("badges");
+      }
+      if (pending.size === 0) {
+        events.length = 0;
+        return;
+      }
+      if (timer) clearTimeout(timer);
+      timer = setTimeout(run, waitMs);
+    },
+    flushNow() {
+      if (timer) clearTimeout(timer);
+      run();
+    },
+    dispose() {
+      if (timer) clearTimeout(timer);
+      timer = undefined;
+      pending.clear();
+      events.length = 0;
+    },
+  };
+}

@@ -3,6 +3,7 @@ import { toast } from "sonner";
 import { hasAccessToken } from "@/api";
 import { verifyCheckout } from "@/api/services/payments";
 import { useCurrentFanectoUser, useFanecto } from "@/lib/fanecto/store";
+import { isLiveUpdatesConnected } from "@/lib/fanecto/live-updates";
 
 const referencePattern = /^(rent(?:-test|-live)?|insp|rm)-[a-f0-9-]{32,36}$/;
 const paid = new Set(["paid", "captured", "settlement_pending", "settled"]);
@@ -59,6 +60,10 @@ export function PaymentMonitor({ ready }: { ready: boolean }) {
           }
         }
         if (!validSession()) return;
+        // Live socket already refreshes collections after mutations. Keep the
+        // payment poll for checkout returns, but skip the heavy list waterfall
+        // while the tab is receiving live events.
+        if (isLiveUpdatesConnected() && !callbackFinished) return;
         const store = useFanecto.getState();
         await Promise.all([
           !store.loaders.payments.loading && store.loadPayments({ force: true }),
