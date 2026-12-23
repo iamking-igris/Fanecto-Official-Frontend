@@ -1,7 +1,11 @@
 import { BadgeCheck, Eye, ShieldCheck } from "lucide-react";
 import { Badge } from "@/components/ui/badge";
 import type { User } from "@/lib/fanecto/types";
-import { cn } from "@/lib/utils";
+import {
+  Dialog,
+  DialogTrigger,
+  DialogContent, DialogTitle,
+} from "@/components/ui/dialog";
 
 export function FanectoVerifiedBadge({
   user,
@@ -10,20 +14,35 @@ export function FanectoVerifiedBadge({
   user?: Pick<User, "role" | "fanectoVerified"> | null;
   compact?: boolean;
 }) {
-  if (!user?.fanectoVerified) return null;
-  const label =
-    user.role === "agent"
-      ? "Fanecto Verified Agent"
-      : user.role === "landlord"
-        ? "Fanecto Verified Landlord"
-        : user.role === "inspector"
-          ? "Fanecto Verified Inspector"
-          : "Fanecto Verified";
+  if (
+    !user?.fanectoVerified ||
+    !["agent", "landlord", "inspector"].includes(user.role)
+  )
+    return null;
   return (
-    <Badge variant="verified" className={cn("gap-1", compact && "px-2")}>
-      <BadgeCheck className="size-3" />
-      {compact ? "Verified" : label}
-    </Badge>
+    <Dialog>
+      <DialogTrigger asChild>
+        <button
+          type="button"
+          aria-label="About Fanecto Verified"
+          className="inline-flex align-middle rounded-full focus-visible:ring-2"
+        >
+          <BadgeCheck
+            className={compact ? "size-4" : "size-5"}
+            fill="#C11932"
+            stroke="white"
+          />
+        </button>
+      </DialogTrigger>
+      <DialogContent className="max-w-[85vw] text-sm">
+        <DialogTitle>Fanecto Verified</DialogTitle>
+        <p className="mt-1">
+          Awarded by Fanecto for consistent service, successful transactions and
+          professional conduct. Individual properties and transactions still
+          need your own review.
+        </p>
+      </DialogContent>
+    </Dialog>
   );
 }
 
