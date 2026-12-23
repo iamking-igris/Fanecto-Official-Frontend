@@ -1,5 +1,5 @@
 import { useNavigate } from "@tanstack/react-router";
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { toast } from "sonner";
 import { LocationPicker } from "@/components/fanecto/location-picker";
 import { PageHeader } from "@/components/fanecto/page-header";
@@ -14,7 +14,8 @@ import { Textarea } from "@/components/ui/textarea";
 import { AMENITIES, PROPERTY_TYPES } from "@/lib/fanecto/constants";
 import { formatPlace } from "@/lib/fanecto/format";
 import { hasValidCoordinates, locationValidationMessage, type PinUpdate } from "@/lib/fanecto/location";
-import { useCurrentFanectoUser, useFanecto } from "@/lib/fanecto/store";
+import { createSyncLock } from "@/lib/fanecto/listing-publish";
+import { abandonListingPublish, useCurrentFanectoUser, useFanecto } from "@/lib/fanecto/store";
 import { canPublishAgent } from "@/lib/fanecto/agent-listing-policy";
 import type { Property, PropertyType } from "@/lib/fanecto/types";
 
@@ -62,6 +63,14 @@ export function ListingWizard({ mode }: { mode: "landlord" | "agent" }) {
   const [uploadError, setUploadError] = useState<string | null>(null);
   const [videoUrl, setVideoUrl] = useState("");
   const [videoBusy, setVideoBusy] = useState(false);
+  const [publishing, setPublishing] = useState(false);
+  const publishLock = useRef(createSyncLock());
+
+  useEffect(() => {
+    return () => {
+      abandonListingPublish();
+    };
+  }, []);
 
   const addressText = addressHint.trim();
   const pinReady = hasValidCoordinates(latitude, longitude);
@@ -406,7 +415,7 @@ export function ListingWizard({ mode }: { mode: "landlord" | "agent" }) {
 
       <div className="mt-6 flex flex-wrap gap-2">
         {step > 0 ? (
-          <Button type="button" variant="outline" onClick={() => setStep((s) => s - 1)}>Back</Button>
+          <Button type="button" variant="outline" disabled={publishing} onClick={() => setStep((s) => s - 1)}>Back</Button>
         ) : null}
         {step < STEPS.length - 1 ? (
           <Button type="button" disabled={step === 4 && !canContinueFromPhotos} onClick={handleContinue}>
@@ -415,17 +424,21 @@ export function ListingWizard({ mode }: { mode: "landlord" | "agent" }) {
         ) : (
           <Button
             type="button"
-            disabled={uploading || videoBusy}
+            disabled={uploading || videoBusy || publishing}
             onClick={async () => {
+              if (!publishLock.current.tryEnter()) return;
               if (videoBusy) {
+                publishLock.current.leave();
                 toast.error("Wait for the video upload to finish.");
                 return;
               }
               if (uploading) {
+                publishLock.current.leave();
                 toast.error("Wait for the photo uploads to finish.");
                 return;
               }
               if (images.length < 4) {
+                publishLock.current.leave();
                 toast.error("At least 4 photos are required.");
                 return;
               }
@@ -436,14 +449,19 @@ export function ListingWizard({ mode }: { mode: "landlord" | "agent" }) {
                 confirmed: pinConfirmed,
               });
               if (locationMessage) {
+                publishLock.current.leave();
                 setStep(1);
                 setLocationError(locationMessage);
                 toast.error(locationMessage);
                 return;
               }
+              setPublishing(true);
               const res = await publishListing(payload as Omit<Property, "id" | "createdAt" | "savedCount" | "status" | "inspected">);
-              if (!res.ok) toast.error(res.error);
-              else {
+              if (!res.ok) {
+                toast.error(res.error);
+                setPublishing(false);
+                publishLock.current.leave();
+              } else {
                 if (res.imageErrors?.length) {
                   toast.error(`Listing published, but ${res.imageErrors.length} photo(s) failed to attach: ${res.imageErrors[0]}`);
                 } else {
@@ -453,10 +471,10 @@ export function ListingWizard({ mode }: { mode: "landlord" | "agent" }) {
               }
             }}
           >
-            Publish
+            {publishing ? "Publishing…" : "Publish"}
           </Button>
         )}
-        <Button type="button" variant="ghost" disabled={videoBusy} onClick={() => { saveListingDraft(payload); toast.message("Draft saved on this device."); }}>
+        <Button type="button" variant="ghost" disabled={videoBusy || publishing} onClick={() => { saveListingDraft(payload); toast.message("Draft saved on this device."); }}>
           Save draft
         </Button>
       </div>
