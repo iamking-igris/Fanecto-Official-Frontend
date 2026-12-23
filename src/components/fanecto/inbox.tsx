@@ -90,6 +90,8 @@ function contextLabel(context: string) {
       return "Roommate";
     case "agreement":
       return "Agreement";
+    case "support":
+      return "Fanecto Support";
     default:
       return "Chat";
   }
@@ -136,7 +138,12 @@ export function Inbox({ initialId }: { initialId?: string }) {
   const pathname = useRouterState({ select: (s) => s.location.pathname });
 
   const conversations = useFanecto((s) =>
-    s.conversations.filter((c) => user && c.participantIds.includes(user.id)),
+    s.conversations.filter((c) => {
+      if (!user) return false;
+      if (c.participantIds.includes(user.id)) return true;
+      // Shared admin inbox: support threads belong to the admin team.
+      return user.role === "admin" && c.context === "support";
+    }),
   );
   const messages = useFanecto((s) => s.messages);
   const users = useFanecto((s) => s.users);
@@ -177,7 +184,7 @@ export function Inbox({ initialId }: { initialId?: string }) {
   const [sending, setSending] = useState(false);
   const [safetyWarning, setSafetyWarning] = useState<MessageSafetyResult | null>(null);
   const [query, setQuery] = useState("");
-  const [filter, setFilter] = useState<"all" | "unread" | "rental" | "inspection" | "roommate">("all");
+  const [filter, setFilter] = useState<"all" | "unread" | "rental" | "inspection" | "roommate" | "support">("all");
   const [pendingFiles, setPendingFiles] = useState<ChatAttachment[]>([]);
   const [fileError, setFileError] = useState<string | null>(null);
   const [recording, setRecording] = useState(false);
@@ -195,6 +202,7 @@ export function Inbox({ initialId }: { initialId?: string }) {
     if (user.role === "landlord") return "/landlord/messages";
     if (user.role === "agent") return "/agent/messages";
     if (user.role === "inspector") return "/inspector/messages";
+    if (user.role === "admin") return "/admin/messages";
     return "/messages";
   }, [user]);
 
@@ -670,7 +678,10 @@ export function Inbox({ initialId }: { initialId?: string }) {
             />
           </div>
           <div className="flex flex-wrap gap-1">
-            {(["all", "unread", "rental", "inspection", "roommate"] as const).map((f) => (
+            {(user?.role === "admin"
+              ? (["all", "unread", "support"] as const)
+              : (["all", "unread", "rental", "inspection", "roommate"] as const)
+            ).map((f) => (
               <button
                 key={f}
                 type="button"
@@ -688,7 +699,9 @@ export function Inbox({ initialId }: { initialId?: string }) {
                     ? "Inspections"
                     : f === "roommate"
                       ? "Roommates"
-                      : f}
+                      : f === "support"
+                        ? "Support"
+                        : f}
               </button>
             ))}
           </div>

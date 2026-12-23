@@ -6,7 +6,7 @@ export type Role =
   | "inspector"
   | "admin";
 
-export type AccountStatus = "active" | "suspended" | "restricted";
+export type AccountStatus = "active" | "suspended" | "restricted" | "banned";
 
 export type VerificationStatus =
   | "unverified"
@@ -137,7 +137,7 @@ export type RoommateListingStatus = "draft" | "active" | "paused" | "closed";
 export type RoommateStatus = RoommateListingStatus | RoommateConnectionStatus | "connected" | "connection_requested";
 export type RoommateConnectionStatus = "payment_pending" | "payment_review" | "pending" | "approved" | "checkout_pending" | "accepted" | "declined" | "expired";
 
-export type ConversationContext = "rental" | "inspection" | "roommate" | "agreement";
+export type ConversationContext = "rental" | "inspection" | "roommate" | "agreement" | "support";
 
 export type ReviewTarget = "landlord" | "agent" | "inspector";
 

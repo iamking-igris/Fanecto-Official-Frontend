@@ -12,6 +12,21 @@
 import { api } from "../client.ts";
 import { toFanectoUser, type UserPublicDto } from "./auth.ts";
 import type { AuditLog, User, VerificationStatus } from "@/lib/fanecto/types";
+import type { AdminRange } from "../../lib/fanecto/admin-format.ts";
+import {
+  mapAdminAccounts,
+  mapAdminAnalytics,
+  mapAdminOverview,
+  mapAdminRevenue,
+  mapAdminSupportList,
+  mapAdminUserProfile,
+  type AdminAccount,
+  type AdminAnalytics,
+  type AdminOverview,
+  type AdminRevenue,
+  type AdminSupportTicket,
+  type AdminUserProfile,
+} from "../../lib/fanecto/admin-metrics.ts";
 
 export type { UserPublicDto };
 
@@ -520,3 +535,221 @@ export const identityDocument = (id: string) =>
     "/api/v1/admin/identity/" + encodeURIComponent(id) + "/document",
     {},
   );
+
+function adminPath(suffix: string) {
+  return "/api/v1/admin" + suffix;
+}
+
+/** GET /api/v1/admin/overview?range= */
+export function getOverview(range: AdminRange = "30d"): Promise<AdminOverview> {
+  return api
+    .get<unknown>(adminPath("/overview"), { query: { range } })
+    .then(mapAdminOverview);
+}
+
+/** GET /api/v1/admin/analytics?range= */
+export function getAnalytics(range: AdminRange = "30d"): Promise<AdminAnalytics> {
+  return api
+    .get<unknown>(adminPath("/analytics"), { query: { range } })
+    .then(mapAdminAnalytics);
+}
+
+/** GET /api/v1/admin/revenue?range=&include_test= */
+export function getRevenue(
+  range: AdminRange = "30d",
+  includeTest = true,
+): Promise<AdminRevenue> {
+  return api
+    .get<unknown>(adminPath("/revenue"), {
+      query: { range, include_test: includeTest },
+    })
+    .then(mapAdminRevenue);
+}
+
+/** GET /api/v1/admin/users/{id} — admin profile view. */
+export function getUserProfile(userId: string): Promise<AdminUserProfile> {
+  return api
+    .get<unknown>(adminPath("/users/" + encodeURIComponent(userId)))
+    .then(mapAdminUserProfile);
+}
+
+export type AdminUserPatch = {
+  display_name?: string;
+  role?: string;
+  account_status?: string;
+  verification_status?: string;
+  fanecto_verified?: boolean;
+};
+
+/** PATCH /api/v1/admin/users/{id} */
+export function patchUser(userId: string, body: AdminUserPatch): Promise<User> {
+  return api
+    .patch<UserPublicDto>(adminPath("/users/" + encodeURIComponent(userId)), body)
+    .then(toFanectoUser);
+}
+
+/** POST /api/v1/admin/users/{id}/suspend */
+export function suspendUser(
+  userId: string,
+  reason: string,
+  durationHours: number | null,
+): Promise<unknown> {
+  return api.post(adminPath("/users/" + encodeURIComponent(userId) + "/suspend"), {
+    reason,
+    duration_hours: durationHours,
+  });
+}
+
+/** POST /api/v1/admin/users/{id}/ban */
+export function banUser(userId: string, reason: string): Promise<unknown> {
+  return api.post(adminPath("/users/" + encodeURIComponent(userId) + "/ban"), {
+    reason,
+  });
+}
+
+/** POST /api/v1/admin/users/{id}/restore */
+export function restoreUser(userId: string, reason?: string): Promise<unknown> {
+  return api.post(adminPath("/users/" + encodeURIComponent(userId) + "/restore"), {
+    ...(reason ? { reason } : {}),
+  });
+}
+
+export type AdminDeleteResult = {
+  deleted: boolean;
+  id: string;
+  summary: Record<string, number>;
+};
+
+/** DELETE /api/v1/admin/users/{id}?confirm=<email> — hard delete. */
+export function deleteUser(
+  userId: string,
+  confirmEmail: string,
+): Promise<AdminDeleteResult> {
+  return api
+    .delete<unknown>(adminPath("/users/" + encodeURIComponent(userId)), {
+      query: { confirm: confirmEmail },
+    })
+    .then((raw) => {
+      const row =
+        raw && typeof raw === "object" ? (raw as Record<string, unknown>) : {};
+      const summaryRaw =
+        row.summary && typeof row.summary === "object"
+          ? (row.summary as Record<string, unknown>)
+          : {};
+      const summary: Record<string, number> = {};
+      for (const [key, value] of Object.entries(summaryRaw)) {
+        summary[key] = typeof value === "number" ? value : Number(value) || 0;
+      }
+      return {
+        deleted: row.deleted === true,
+        id: typeof row.id === "string" ? row.id : userId,
+        summary,
+      };
+    });
+}
+
+/** GET /api/v1/admin/admins */
+export function listAdmins(): Promise<AdminAccount[]> {
+  return api.get<unknown>(adminPath("/admins")).then(mapAdminAccounts);
+}
+
+/** POST /api/v1/admin/admins */
+export function createAdmin(input: {
+  email: string;
+  password: string;
+  display_name: string;
+}): Promise<AdminAccount> {
+  return api.post<unknown>(adminPath("/admins"), input).then((raw) => {
+    const rows = mapAdminAccounts(Array.isArray(raw) ? raw : [raw]);
+    return (
+      rows[0] ?? {
+        id: "",
+        name: input.display_name,
+        email: input.email,
+        createdAt: "",
+        lastSeenAt: null,
+        isSelf: false,
+      }
+    );
+  });
+}
+
+/** POST /api/v1/admin/admins/{id}/revoke */
+export function revokeAdmin(adminId: string): Promise<unknown> {
+  return api.post(adminPath("/admins/" + encodeURIComponent(adminId) + "/revoke"), {});
+}
+
+export type AdminMessageResult = {
+  conversationId: string;
+  message: unknown;
+};
+
+function mapMessageResult(raw: unknown): AdminMessageResult {
+  const row = raw && typeof raw === "object" ? (raw as Record<string, unknown>) : {};
+  return {
+    conversationId:
+      typeof row.conversation_id === "string"
+        ? row.conversation_id
+        : typeof row.conversationId === "string"
+          ? row.conversationId
+          : "",
+    message: row.message ?? null,
+  };
+}
+
+/** POST /api/v1/admin/users/{id}/message */
+export function messageUser(
+  userId: string,
+  body: string,
+  supportTicketId?: string,
+): Promise<AdminMessageResult> {
+  return api
+    .post<unknown>(adminPath("/users/" + encodeURIComponent(userId) + "/message"), {
+      body,
+      ...(supportTicketId ? { support_ticket_id: supportTicketId } : {}),
+    })
+    .then(mapMessageResult);
+}
+
+/** GET /api/v1/admin/support */
+export function listSupportTickets(opts: {
+  status?: string;
+  q?: string;
+  page?: number;
+}): Promise<{ items: AdminSupportTicket[]; total: number }> {
+  return api
+    .get<unknown>(adminPath("/support"), {
+      query: {
+        status: opts.status || undefined,
+        q: opts.q || undefined,
+        page: opts.page ?? 0,
+      },
+    })
+    .then(mapAdminSupportList);
+}
+
+export type AdminSupportReplyResult = AdminMessageResult & {
+  ticket: AdminSupportTicket | null;
+};
+
+/** POST /api/v1/admin/support/{ticket_id}/reply */
+export function replyToSupportTicket(
+  ticketId: string,
+  body: string,
+  status?: "reviewing" | "resolved",
+): Promise<AdminSupportReplyResult> {
+  return api
+    .post<unknown>(
+      adminPath("/support/" + encodeURIComponent(ticketId) + "/reply"),
+      {
+        body,
+        ...(status ? { status } : {}),
+      },
+    )
+    .then((raw) => {
+      const mapped = mapMessageResult(raw);
+      const row = raw && typeof raw === "object" ? (raw as Record<string, unknown>) : {};
+      const tickets = mapAdminSupportList(row.ticket ? [row.ticket] : []);
+      return { ...mapped, ticket: tickets.items[0] ?? null };
+    });
+}

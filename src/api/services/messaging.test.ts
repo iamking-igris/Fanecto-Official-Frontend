@@ -18,6 +18,12 @@ function dto(over: Partial<ConversationDto> = {}): ConversationDto {
 }
 
 describe("toConversation", () => {
+  it("keeps support conversations labelled as Fanecto Support", () => {
+    const row = toConversation(dto({ context: "support", property_id: null }));
+    assert.equal(row.context, "support");
+    assert.equal(row.title, "Fanecto Support");
+  });
+
   it("keeps the caller's unread count and last read", () => {
     const row = toConversation(dto({ unread_count: 3, last_read_at: "2026-12-02T00:00:00Z" }));
     assert.equal(row.unreadCount, 3);

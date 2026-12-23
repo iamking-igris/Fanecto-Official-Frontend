@@ -108,6 +108,7 @@ const ADMIN_GROUPS: { label: string; items: NavItem[] }[] = [
         label: "Communication Oversight",
         icon: MessageSquare,
       },
+      { to: "/admin/messages", label: "Messages", icon: MessageSquare },
       { to: "/admin/support", label: "Help & Support", icon: LifeBuoy },
       { to: "/admin/reports", label: "Reports & Disputes", icon: FileText },
       { to: "/admin/announcements", label: "Announcements", icon: Megaphone },
@@ -116,7 +117,7 @@ const ADMIN_GROUPS: { label: string; items: NavItem[] }[] = [
   {
     label: "System Administration",
     items: [
-      { to: "/admin/roles", label: "Admin Roles & Permissions", icon: Shield },
+      { to: "/admin/roles", label: "Administration", icon: Shield },
       { to: "/admin/audit-logs", label: "Audit Logs", icon: FileText },
       { to: "/admin/health", label: "System Health", icon: Activity },
       { to: "/admin/api-centre", label: "API Centre", icon: Terminal },
@@ -256,6 +257,7 @@ export function AppShell({
   const navigate = useNavigate();
   const [accountOpen, setAccountOpen] = useState(false);
   const [moreOpen, setMoreOpen] = useState(false);
+  const [collapsedGroups, setCollapsedGroups] = useState<Record<string, boolean>>({});
 
   const moreItems = useMemo(() => {
     const primaryTos = new Set(primary.map((p) => p.to));
@@ -319,15 +321,29 @@ export function AppShell({
             {items.map((item, index) => {
               const active = isActivePath(pathname, item.to, ROLE_HOME[role]);
               const Icon = item.icon;
+              const group = adminGroup(item.to);
+              const groupChanged =
+                dark && group !== adminGroup(items[index - 1]?.to);
+              const collapsed = Boolean(group && collapsedGroups[group]);
               return (
                 <Fragment key={item.to}>
-                  {dark &&
-                    adminGroup(item.to) !==
-                      adminGroup(items[index - 1]?.to) && (
-                      <p className="mt-4 mb-1 px-3 text-[10px] font-semibold uppercase tracking-wider text-ops-foreground/55">
-                        {adminGroup(item.to)}
-                      </p>
-                    )}
+                  {groupChanged && group ? (
+                    <button
+                      type="button"
+                      className="mt-4 mb-1 flex w-full items-center justify-between px-3 text-[10px] font-semibold uppercase tracking-wider text-ops-foreground/55 hover:text-ops-foreground"
+                      aria-expanded={!collapsed}
+                      onClick={() =>
+                        setCollapsedGroups((prev) => ({
+                          ...prev,
+                          [group]: !prev[group],
+                        }))
+                      }
+                    >
+                      {group}
+                      <span aria-hidden="true">{collapsed ? "+" : "–"}</span>
+                    </button>
+                  ) : null}
+                  {collapsed ? null : (
                   <Link
                     aria-current={active ? "page" : undefined}
                     data-tour={item.to}
@@ -355,6 +371,7 @@ export function AppShell({
                     </span>
                     {item.label}
                   </Link>
+                  )}
                 </Fragment>
               );
             })}

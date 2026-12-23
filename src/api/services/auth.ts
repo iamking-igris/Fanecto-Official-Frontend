@@ -91,7 +91,7 @@ const KNOWN_ROLES: readonly string[] = [
   "admin",
 ];
 
-const KNOWN_ACCOUNT_STATUSES = new Set(["active", "suspended", "restricted"]);
+const KNOWN_ACCOUNT_STATUSES = new Set(["active", "suspended", "restricted", "banned"]);
 const KNOWN_VERIFICATION_STATUSES = new Set([
   "unverified",
   "pending",

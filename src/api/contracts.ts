@@ -361,6 +361,21 @@ export const ENDPOINTS: readonly ApiEndpoint[] = [
   },
   { operation: "admin.payouts.advance", method: "POST", domain: "admin", status: "not_agreed" },
   { operation: "admin.inspector.activate", method: "POST", domain: "admin", status: "agreed", note: "POST /admin/inspectors/{id}/activate" },
+  { operation: "admin.overview", method: "GET", domain: "admin", status: "agreed", note: "GET /admin/overview?range=7d|30d|90d|12m|all" },
+  { operation: "admin.analytics", method: "GET", domain: "admin", status: "agreed", note: "GET /admin/analytics?range=" },
+  { operation: "admin.revenue", method: "GET", domain: "admin", status: "agreed", note: "GET /admin/revenue?range=&include_test=" },
+  { operation: "admin.users.get", method: "GET", domain: "admin", status: "agreed", note: "GET /admin/users/{id} admin profile" },
+  { operation: "admin.users.patch", method: "PATCH", domain: "admin", status: "agreed", note: "PATCH /admin/users/{id} {display_name, role, account_status, verification_status, fanecto_verified}" },
+  { operation: "admin.users.suspend.v2", method: "POST", domain: "admin", status: "agreed", note: "POST /admin/users/{id}/suspend {reason, duration_hours}" },
+  { operation: "admin.users.ban", method: "POST", domain: "admin", status: "agreed", note: "POST /admin/users/{id}/ban {reason}" },
+  { operation: "admin.users.restore", method: "POST", domain: "admin", status: "agreed", note: "POST /admin/users/{id}/restore {reason?}" },
+  { operation: "admin.users.delete", method: "DELETE", domain: "admin", status: "agreed", note: "DELETE /admin/users/{id}?confirm=<email> hard delete" },
+  { operation: "admin.admins.list", method: "GET", domain: "admin", status: "agreed", note: "GET /admin/admins" },
+  { operation: "admin.admins.create", method: "POST", domain: "admin", status: "agreed", note: "POST /admin/admins {email, password, display_name}" },
+  { operation: "admin.admins.revoke", method: "POST", domain: "admin", status: "agreed", note: "POST /admin/admins/{id}/revoke" },
+  { operation: "admin.users.message", method: "POST", domain: "admin", status: "agreed", note: "POST /admin/users/{id}/message {body, support_ticket_id?}" },
+  { operation: "admin.support.list", method: "GET", domain: "admin", status: "agreed", note: "GET /admin/support?status=&q=&page=" },
+  { operation: "admin.support.reply", method: "POST", domain: "admin", status: "agreed", note: "POST /admin/support/{ticket_id}/reply {body, status?}" },
 
   // --- Files (local storage until R2 credentials are configured) -----------
   // One verified pipeline: POST /uploads/presign → PUT upload_url (raw bytes)
