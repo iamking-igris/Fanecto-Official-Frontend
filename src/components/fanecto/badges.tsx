@@ -11,22 +11,29 @@ import {
 export function FanectoVerifiedBadge({
   user,
   compact,
+  passive = false,
 }: {
   user?: Pick<User, "role" | "fanectoVerified"> | null;
   compact?: boolean;
+  passive?: boolean;
 }) {
   if (
     !user?.fanectoVerified ||
     !["agent", "landlord", "inspector"].includes(user.role)
   )
     return null;
+  if (passive) return (
+    <span role="img" aria-label="Fanecto Verified" title="Fanecto Verified" className="inline-flex shrink-0 align-middle">
+      <BadgeCheck className={compact ? "size-4" : "size-5"} fill="#C11932" stroke="white" aria-hidden="true" />
+    </span>
+  );
   return (
     <Dialog>
       <DialogTrigger asChild>
         <button
           type="button"
           aria-label="About Fanecto Verified"
-          className="inline-flex align-middle rounded-full focus-visible:ring-2"
+          className="inline-flex shrink-0 align-middle rounded-full focus-visible:ring-2"
         >
           <BadgeCheck
             className={compact ? "size-4" : "size-5"}

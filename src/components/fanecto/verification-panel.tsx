@@ -22,9 +22,9 @@ export function VerificationPanel() {
         description="Basic verification is an operational gate (ID and phone, kept private). Fanecto Verified is a separate designation awarded by Fanecto after observation — it is not sold and not automatic."
       />
       <Card className="space-y-3 p-5">
+        <p className="flex min-w-0 items-center gap-1.5 font-semibold"><span className="min-w-0 break-words">{user.displayName}</span><FanectoVerifiedBadge user={user} /></p>
         <div className="flex flex-wrap items-center gap-2">
           <VerificationPill status={user.verificationStatus} />
-          <FanectoVerifiedBadge user={user} />
         </div>
         {record?.reason ? <p className="text-sm text-destructive">{record.reason}</p> : null}
         {record?.hasIdOnFile ? (

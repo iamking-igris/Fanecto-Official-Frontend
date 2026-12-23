@@ -9,7 +9,7 @@ export function PageHeader({
   invert,
 }: {
   kicker?: string;
-  title: string;
+  title: ReactNode;
   description?: string;
   actions?: ReactNode;
   invert?: boolean;

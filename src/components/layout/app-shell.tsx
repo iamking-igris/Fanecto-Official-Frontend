@@ -1,6 +1,14 @@
 import { DashboardTour, ReplayTour } from "./dashboard-tour";
 import { Link, useRouterState, useNavigate } from "@tanstack/react-router";
 import {
+  Activity,
+  BadgeCheck,
+  BarChart3,
+  Megaphone,
+  RotateCcw,
+  ShieldAlert,
+  Terminal,
+  TrendingUp,
   Banknote,
   Bell,
   LogOut,
@@ -19,7 +27,7 @@ import {
   Users,
   Wallet,
 } from "lucide-react";
-import { useEffect, useMemo, useState } from "react";
+import { Fragment, useEffect, useMemo, useState } from "react";
 import { Logo } from "@/components/fanecto/logo";
 import { NotificationCenter } from "@/components/fanecto/notification-center";
 import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar";
@@ -36,12 +44,89 @@ import { initials } from "@/lib/fanecto/format";
 import { useCurrentFanectoUser, useFanecto } from "@/lib/fanecto/store";
 import { isConversationUnread } from "@/lib/fanecto/unread";
 import { EMPTY_BADGES } from "@/api/services/realtime";
-import { moreMenuBadgeCount, navBadgeCount, navBadgeLabel } from "@/lib/fanecto/nav-badges";
+import {
+  moreMenuBadgeCount,
+  navBadgeCount,
+  navBadgeLabel,
+} from "@/lib/fanecto/nav-badges";
 import { NavCountBadge } from "@/components/layout/nav-badge";
 import type { Role } from "@/lib/fanecto/types";
 import { cn } from "@/lib/utils";
 
 type NavItem = { to: string; label: string; icon: typeof Home };
+
+const ADMIN_GROUPS: { label: string; items: NavItem[] }[] = [
+  {
+    label: "Workspace",
+    items: [
+      { to: "/admin", label: "Overview", icon: LayoutDashboard },
+      {
+        to: "/admin/action-centre",
+        label: "Action Centre",
+        icon: ClipboardCheck,
+      },
+      { to: "/admin/analytics", label: "Platform Analytics", icon: BarChart3 },
+    ],
+  },
+  {
+    label: "People & Trust",
+    items: [
+      { to: "/admin/users", label: "User Management", icon: Users },
+      {
+        to: "/admin/verification",
+        label: "Identity Verification",
+        icon: Shield,
+      },
+      { to: "/admin/verified", label: "Fanecto Verified", icon: BadgeCheck },
+      { to: "/admin/suspensions", label: "Trust & Safety", icon: ShieldAlert },
+    ],
+  },
+  {
+    label: "Property Operations",
+    items: [
+      { to: "/admin/properties", label: "Properties & Listings", icon: Home },
+      { to: "/admin/inspections", label: "Inspections", icon: ClipboardCheck },
+      { to: "/admin/agents", label: "Agent Management", icon: Users },
+      { to: "/admin/agreements", label: "Agreements", icon: Handshake },
+      { to: "/admin/roommates", label: "Roommate Management", icon: Users },
+    ],
+  },
+  {
+    label: "Finance",
+    items: [
+      { to: "/admin/payments", label: "Transactions", icon: Wallet },
+      { to: "/admin/payouts", label: "Payouts & Settlements", icon: Banknote },
+      { to: "/admin/refunds", label: "Refunds", icon: RotateCcw },
+      { to: "/admin/revenue", label: "Revenue", icon: TrendingUp },
+    ],
+  },
+  {
+    label: "Communication & Support",
+    items: [
+      {
+        to: "/admin/communications",
+        label: "Communication Oversight",
+        icon: MessageSquare,
+      },
+      { to: "/admin/support", label: "Help & Support", icon: LifeBuoy },
+      { to: "/admin/reports", label: "Reports & Disputes", icon: FileText },
+      { to: "/admin/announcements", label: "Announcements", icon: Megaphone },
+    ],
+  },
+  {
+    label: "System Administration",
+    items: [
+      { to: "/admin/roles", label: "Admin Roles & Permissions", icon: Shield },
+      { to: "/admin/audit-logs", label: "Audit Logs", icon: FileText },
+      { to: "/admin/health", label: "System Health", icon: Activity },
+      { to: "/admin/api-centre", label: "API Centre", icon: Terminal },
+      { to: "/admin/settings", label: "Platform Settings", icon: Settings },
+    ],
+  },
+];
+function adminGroup(to: string) {
+  return ADMIN_GROUPS.find((g) => g.items.some((i) => i.to === to))?.label;
+}
 
 const NAV: Record<Role, NavItem[]> = {
   student: [
@@ -106,20 +191,7 @@ const NAV: Record<Role, NavItem[]> = {
     { to: "/settings", label: "Settings", icon: Settings },
     { to: "/inspector/profile", label: "Profile", icon: UserRound },
   ],
-  admin: [
-    { to: "/admin", label: "Overview", icon: LayoutDashboard },
-    { to: "/admin/users", label: "Users", icon: Users },
-    { to: "/admin/properties", label: "Properties", icon: Home },
-    { to: "/admin/verification", label: "Verification", icon: Shield },
-    { to: "/admin/inspections", label: "Inspections", icon: ClipboardCheck },
-    { to: "/admin/payments", label: "Payments", icon: Wallet },
-    { to: "/admin/reviews", label: "Reviews", icon: FileText },
-    { to: "/admin/reports", label: "Reports", icon: FileText },
-    { to: "/admin/suspensions", label: "Suspensions", icon: Shield },
-    { to: "/admin/agreements", label: "Agreements", icon: Handshake },
-    { to: "/admin/audit-logs", label: "Audit", icon: FileText },
-    { to: "/admin/settings", label: "Settings", icon: Settings },
-  ],
+  admin: ADMIN_GROUPS.flatMap((g) => g.items),
 };
 
 /** Primary bottom-nav destinations (max 4). Everything else opens in More. */
@@ -163,6 +235,7 @@ const MOBILE_PRIMARY: Record<Role, NavItem[]> = {
 };
 
 function isActivePath(pathname: string, to: string, home: string) {
+  pathname = pathname.replace(/\/$/, "") || "/";
   if (to === home) return pathname === to;
   return pathname === to || pathname.startsWith(to + "/");
 }
@@ -230,42 +303,59 @@ export function AppShell({
           className={cn(
             "sticky top-0 hidden h-dvh w-60 shrink-0 flex-col border-r lg:flex",
             dark
-              ? "border-ops-foreground/10 bg-ops text-ops-foreground"
+              ? "w-64 border-ops-foreground/10 bg-ops text-ops-foreground"
               : "border-border bg-card",
           )}
         >
           <div className="flex h-16 items-center px-4">
             <Logo invert={dark} to={ROLE_HOME[role]} />
           </div>
+          {dark && (
+            <div className="px-6 pb-3 text-xs font-semibold uppercase tracking-widest text-ops-foreground/60">
+              Control Centre
+            </div>
+          )}
           <nav className="flex flex-1 flex-col gap-0.5 overflow-y-auto px-3 py-3">
-            {items.map((item) => {
+            {items.map((item, index) => {
               const active = isActivePath(pathname, item.to, ROLE_HOME[role]);
               const Icon = item.icon;
               return (
-                <Link
-                  key={item.to}
-                  data-tour={item.to}
-                  to={item.to}
-                  className={cn(
-                    "flex items-center gap-3 rounded-xl px-3 py-2.5 text-sm font-medium transition-colors",
-                    active
-                      ? dark
-                        ? "bg-ops-foreground/10 text-ops-foreground"
-                        : "bg-secondary text-foreground"
-                      : dark
-                        ? "text-ops-foreground/65 hover:bg-ops-foreground/5 hover:text-ops-foreground"
-                        : "text-muted-foreground hover:bg-secondary/80 hover:text-foreground",
-                  )}
-                >
-                  <span className="relative inline-flex size-5 shrink-0 items-center justify-center">
-                    <Icon className="size-4" />
-                    <NavCountBadge
-                      count={navBadgeCount(item.to, role, liveBadges)}
-                      label={navBadgeLabel(item.to, navBadgeCount(item.to, role, liveBadges))}
-                    />
-                  </span>
-                  {item.label}
-                </Link>
+                <Fragment key={item.to}>
+                  {dark &&
+                    adminGroup(item.to) !==
+                      adminGroup(items[index - 1]?.to) && (
+                      <p className="mt-4 mb-1 px-3 text-[10px] font-semibold uppercase tracking-wider text-ops-foreground/55">
+                        {adminGroup(item.to)}
+                      </p>
+                    )}
+                  <Link
+                    aria-current={active ? "page" : undefined}
+                    data-tour={item.to}
+                    to={item.to}
+                    className={cn(
+                      "flex items-center gap-3 rounded-xl px-3 py-2.5 text-sm font-medium transition-colors",
+                      active
+                        ? dark
+                          ? "bg-primary/15 text-red-300 ring-1 ring-inset ring-primary/20"
+                          : "bg-secondary text-foreground"
+                        : dark
+                          ? "text-ops-foreground/65 hover:bg-ops-foreground/5 hover:text-ops-foreground"
+                          : "text-muted-foreground hover:bg-secondary/80 hover:text-foreground",
+                    )}
+                  >
+                    <span className="relative inline-flex size-5 shrink-0 items-center justify-center">
+                      <Icon className="size-4" />
+                      <NavCountBadge
+                        count={navBadgeCount(item.to, role, liveBadges)}
+                        label={navBadgeLabel(
+                          item.to,
+                          navBadgeCount(item.to, role, liveBadges),
+                        )}
+                      />
+                    </span>
+                    {item.label}
+                  </Link>
+                </Fragment>
               );
             })}
           </nav>
@@ -373,7 +463,9 @@ export function AppShell({
           <div
             className={cn(
               "page-enter flex-1",
-              pathname.replace(/\/$/, "").endsWith("/messages") ? "px-3 py-2 lg:px-5" : "px-4 py-6 pb-28 lg:px-8 lg:pb-10",
+              pathname.replace(/\/$/, "").endsWith("/messages")
+                ? "px-3 py-2 lg:px-5"
+                : "px-4 py-6 pb-28 lg:px-8 lg:pb-10",
               dark && "text-ops-foreground",
             )}
           >
@@ -424,7 +516,10 @@ export function AppShell({
                 />
                 <NavCountBadge
                   count={navBadgeCount(item.to, role, liveBadges)}
-                  label={navBadgeLabel(item.to, navBadgeCount(item.to, role, liveBadges))}
+                  label={navBadgeLabel(
+                    item.to,
+                    navBadgeCount(item.to, role, liveBadges),
+                  )}
                 />
               </span>
               {item.label}
@@ -453,7 +548,11 @@ export function AppShell({
             />
             <NavCountBadge
               count={moreBadgeCount}
-              label={moreBadgeCount === 1 ? "1 pending item in More" : `${moreBadgeCount} pending items in More`}
+              label={
+                moreBadgeCount === 1
+                  ? "1 pending item in More"
+                  : `${moreBadgeCount} pending items in More`
+              }
             />
           </span>
           More
@@ -474,40 +573,54 @@ export function AppShell({
             </p>
           </SheetHeader>
           <div className="mt-4 grid gap-1">
-            {moreItems.map((item) => {
+            {moreItems.map((item, index) => {
               const active = isActivePath(pathname, item.to, ROLE_HOME[role]);
               const Icon = item.icon;
               return (
-                <Link
-                  key={item.to}
-                  to={item.to}
-                  onClick={() => setMoreOpen(false)}
-                  className={cn(
-                    "flex min-h-12 items-center gap-3 rounded-xl px-3 py-3 text-sm font-medium transition-colors",
-                    active
-                      ? "bg-secondary text-foreground"
-                      : "text-foreground hover:bg-secondary/70",
-                  )}
-                >
-                  <span className="relative inline-flex size-5 shrink-0 items-center justify-center">
-                    <Icon className="size-4 text-primary" />
-                    <NavCountBadge
-                      count={navBadgeCount(item.to, role, liveBadges)}
-                      label={navBadgeLabel(item.to, navBadgeCount(item.to, role, liveBadges))}
-                    />
-                  </span>
-                  {item.label}
-                </Link>
+                <Fragment key={item.to}>
+                  {dark &&
+                    adminGroup(item.to) !==
+                      adminGroup(moreItems[index - 1]?.to) && (
+                      <p className="mt-3 px-3 text-xs font-semibold uppercase tracking-wider text-muted-foreground">
+                        {adminGroup(item.to)}
+                      </p>
+                    )}
+                  <Link
+                    aria-current={active ? "page" : undefined}
+                    to={item.to}
+                    onClick={() => setMoreOpen(false)}
+                    className={cn(
+                      "flex min-h-12 items-center gap-3 rounded-xl px-3 py-3 text-sm font-medium transition-colors",
+                      active
+                        ? "bg-secondary text-foreground"
+                        : "text-foreground hover:bg-secondary/70",
+                    )}
+                  >
+                    <span className="relative inline-flex size-5 shrink-0 items-center justify-center">
+                      <Icon className="size-4 text-primary" />
+                      <NavCountBadge
+                        count={navBadgeCount(item.to, role, liveBadges)}
+                        label={navBadgeLabel(
+                          item.to,
+                          navBadgeCount(item.to, role, liveBadges),
+                        )}
+                      />
+                    </span>
+                    {item.label}
+                  </Link>
+                </Fragment>
               );
             })}
-            <Link
-              to="/help"
-              onClick={() => setMoreOpen(false)}
-              className="flex min-h-12 items-center gap-3 rounded-xl px-3 py-3 text-sm font-medium text-foreground hover:bg-secondary/70"
-            >
-              <FileText className="size-4 shrink-0 text-primary" />
-              Help & support
-            </Link>
+            {!dark && (
+              <Link
+                to="/help"
+                onClick={() => setMoreOpen(false)}
+                className="flex min-h-12 items-center gap-3 rounded-xl px-3 py-3 text-sm font-medium text-foreground hover:bg-secondary/70"
+              >
+                <FileText className="size-4 shrink-0 text-primary" />
+                Help & support
+              </Link>
+            )}
             <Button
               type="button"
               variant="outline"

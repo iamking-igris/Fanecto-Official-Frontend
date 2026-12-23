@@ -62,13 +62,13 @@ export function useSandboxAccount() {
   return !!user && saved === user.id;
 }
 
-export function PayoutSettings() {
+export function PayoutSettings({ section = "all" }: { section?: "all" | "payouts" | "refunds" } = {}) {
   const user = useCurrentFanectoUser();
   if (!user || !["landlord", "inspector", "agent", "admin"].includes(user.role)) return null;
-  return <Panel key={user.id} admin={user.role === "admin"} />;
+  return <Panel key={user.id} admin={user.role === "admin"} section={user.role === "admin" ? section : "all"} />;
 }
 
-function Panel({ admin }: { admin: boolean }) {
+function Panel({ admin, section }: { admin: boolean; section: "all" | "payouts" | "refunds" }) {
   const [data, setData] = useState<Data>();
   const [refresh, reload] = useState(0);
   const [error, setError] = useState("");
@@ -92,7 +92,7 @@ function Panel({ admin }: { admin: boolean }) {
   }
   return <section className="space-y-4 rounded-2xl border bg-card p-4 text-card-foreground sm:p-6">
     <div className="flex items-center gap-3"><Landmark className="size-5 text-primary" />
-      <h2 className="font-semibold">{admin ? "Payout approvals" : "Payout account"}</h2>
+      <h2 className="font-semibold">{admin ? (section === "refunds" ? "Refund approvals" : "Payout approvals") : "Payout account"}</h2>
       <Button type="button" variant="ghost" size="sm" className="ml-auto" onClick={() => {setError(""); reload(x => x+1);}}>Refresh</Button>
     </div>
     {data && <p className="text-sm text-muted-foreground">{data.mode === "live" ? "Live payouts · Admin approval and verified accounts required." : "Paystack test mode. No real money moves."}</p>}
@@ -107,18 +107,19 @@ function Panel({ admin }: { admin: boolean }) {
         setData({...data, account}); edit(false); setError("");
         window.dispatchEvent(new Event("fanecto:payout-account-update"));
       }} />)}
-    {admin && data?.items?.map(item => <Review key={item.payment + item.people.map(x=>x.account?.version).join()} item={item} live={data.mode === "live"} busy={busy} action={action} />)}
-    {admin && data && !data.items?.length && <p>No eligible payments awaiting approval.</p>}
-    {admin && !!data?.refunds?.length && <div className="space-y-3 border-t pt-3"><h3 className="font-medium">Refund requests</h3>
+    {admin && section !== "refunds" && data?.items?.map(item => <Review key={item.payment + item.people.map(x=>x.account?.version).join()} item={item} live={data.mode === "live"} busy={busy} action={action} />)}
+    {admin && section !== "refunds" && data && !data.items?.length && <p>No eligible payments awaiting approval.</p>}
+    {admin && section !== "payouts" && !!data?.refunds?.length && <div className="space-y-3 border-t pt-3"><h3 className="font-medium">Refund requests</h3>
       {data.refunds.map(r => <div key={r.id} className="rounded-xl border p-3 text-sm space-y-2"><strong>{formatNaira(r.amount)} · {r.status}</strong><p>{r.reason?.replace(/_/g, " ")} · {r.reference}</p>
         {r.status === "initiated" ? <Button disabled={busy} onClick={() => {
           if (data.mode !== "live" || window.confirm("Submit this real refund?")) void action("/refunds/"+r.id+"/send");
         }}>Submit refund</Button> : <Button disabled={busy} variant="outline" onClick={() => void action("/refunds/"+r.id+"/verify")}>Verify refund</Button>}
       </div>)}
     </div>}
-    {data && <h3 className="font-medium">Payout history</h3>}
-    {data && !data.history.length && <p className="text-sm text-muted-foreground">Approved payouts will appear here.</p>}
-    {data?.history.map(row => <div className="space-y-1 border-t pt-3 text-sm" key={row.reference}>
+    {admin && section === "refunds" && data && !data.refunds?.length && <p>No refunds awaiting approval.</p>}
+    {data && section !== "refunds" && <h3 className="font-medium">Payout history</h3>}
+    {data && section !== "refunds" && !data.history.length && <p className="text-sm text-muted-foreground">Approved payouts will appear here.</p>}
+    {section !== "refunds" && data?.history.map(row => <div className="space-y-1 border-t pt-3 text-sm" key={row.reference}>
       <strong>{formatNaira(row.amount)} · {row.status}</strong>
       <p>{row.kind} · ••••{row.last4} · {new Date(row.created).toLocaleDateString()}</p>
       <p className="break-all text-xs text-muted-foreground">{row.reference}</p>

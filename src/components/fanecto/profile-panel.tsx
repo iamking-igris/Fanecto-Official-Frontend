@@ -165,12 +165,12 @@ export function ProfilePanel() {
           />
         </label>
         <div className="min-w-0 flex-1 basis-36 space-y-2">
-          <p className="font-display text-2xl font-medium tracking-tight">
-            {user.displayName}
+          <p className="flex min-w-0 items-center gap-1.5 font-display text-2xl font-medium tracking-tight">
+            <span className="min-w-0 break-words">{user.displayName}</span>
+            <FanectoVerifiedBadge user={user} />
           </p>
           <div className="flex flex-wrap items-center gap-2">
             <VerificationPill status={user.verificationStatus} />
-            <FanectoVerifiedBadge user={user} />
           </div>
           {provider ? (record ? <ProfileRating p={record} /> : error ? <Button variant="ghost" onClick={retry}>Retry job history</Button> : <Skeleton className="h-4 w-24"/>) : user.rating != null && user.reviewCount ? (
             <Stars value={user.rating} count={user.reviewCount} />
