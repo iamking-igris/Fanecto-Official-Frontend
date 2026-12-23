@@ -127,3 +127,11 @@ export function diagnostic(service: string) {
     {},
   );
 }
+export function platformStats() {
+  return api.get<{
+    users: number;
+    properties: number;
+    inspections: number;
+    payments: number;
+  }>("/api/v1/admin/stats");
+}
