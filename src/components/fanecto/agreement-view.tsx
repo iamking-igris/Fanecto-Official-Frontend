@@ -21,6 +21,7 @@ import {
 
 export function useManagementAgreements() {
   const user = useCurrentFanectoUser();
+  const liveRevision = useFanecto((s) => s.agreementsRevision);
   const [state, set] = useState<{
     userId?: string;
     rows: Agreement[];
@@ -31,24 +32,28 @@ export function useManagementAgreements() {
   useEffect(() => {
     let alive = true;
     if (!user?.id) return;
-    set({ userId: user.id, rows: [], loading: true });
+    set((prev) => ({
+      userId: user.id,
+      rows: prev.userId === user.id ? prev.rows : [],
+      loading: prev.userId !== user.id || prev.rows.length === 0,
+    }));
     listAgreements()
       .then((rows) => {
         if (alive) set({ userId: user.id, rows, loading: false });
       })
       .catch((e) => {
         if (alive)
-          set({
+          set((prev) => ({
             userId: user.id,
-            rows: [],
+            rows: prev.userId === user.id ? prev.rows : [],
             loading: false,
             error: String(e.message || e),
-          });
+          }));
       });
     return () => {
       alive = false;
     };
-  }, [user?.id, revision]);
+  }, [user?.id, revision, liveRevision]);
   return {
     ...(state.userId === user?.id
       ? state
@@ -142,6 +147,7 @@ export function AgreementDetail({
   const user = useCurrentFanectoUser();
   const refreshProperties = useFanecto((s) => s.loadProperties);
   const loadMyProperties = useFanecto((s) => s.loadMyProperties);
+  const liveRevision = useFanecto((s) => s.agreementsRevision);
   const [counter, setCounter] = useState(false);
   const [commission, setCommission] = useState("");
   const [responsibilities, setResponsibilities] = useState("");
@@ -159,7 +165,7 @@ export function AgreementDetail({
     return () => {
       alive = false;
     };
-  }, [id]);
+  }, [id, liveRevision]);
   const a = fetched ?? rows.find((x) => x.id === id);
   if ((loading && !a) || (!a && !error && !fetched)) return <p role="status">Loading agreement…</p>;
   if (error && !a)
@@ -185,6 +191,7 @@ export function AgreementDetail({
       reload();
       void refreshProperties({ force: true });
       void loadMyProperties({ force: true });
+      void useFanecto.getState().loadBadges({ force: true });
     } catch (e) {
       toast.error(
         e instanceof Error ? e.message : "Could not update agreement",

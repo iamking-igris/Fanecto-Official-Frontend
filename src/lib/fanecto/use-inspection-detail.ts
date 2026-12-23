@@ -67,10 +67,11 @@ export function useInspectionFeed() {
   const load = useFanecto((s) => s.loadInspections);
   useEffect(() => {
     if (!viewer) return;
-    const refresh = () => { void load({ force: true }); };
+    const refresh = () => { void load(); };
     refresh();
-    window.addEventListener("focus", refresh);
-    return () => window.removeEventListener("focus", refresh);
+    const onFocus = () => { void load({ force: true }); };
+    window.addEventListener("focus", onFocus);
+    return () => window.removeEventListener("focus", onFocus);
   }, [viewer, load]);
   return { ...loader, retry: () => { void load({ force: true }); } };
 }

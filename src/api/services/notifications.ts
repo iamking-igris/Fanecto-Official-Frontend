@@ -41,6 +41,8 @@ export function listNotifications(): Promise<NotificationDto[]> {
   return api.get<NotificationDto[]>("/api/v1/notifications");
 }
 
+export { fetchBadgeSummary, type BadgeSummary } from "./realtime.ts";
+
 /** POST /api/v1/notifications/{id}/read — mark one read (404 for foreign rows). */
 export function markNotificationRead(id: string): Promise<NotificationDto> {
   return api.post<NotificationDto>(`/api/v1/notifications/${encodeURIComponent(id)}/read`);

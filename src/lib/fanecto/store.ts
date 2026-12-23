@@ -21,11 +21,17 @@ import { clearAccessToken } from "../../api/session.ts";
 import { isApiError } from "../../api/errors.ts";
 import * as svcProperties from "../../api/services/properties.ts";
 import { retainInspectionReport } from "./inspection-display";
+import { submitInspectionInquiry } from "./inspection-inquiry";
 import * as svcInspections from "../../api/services/inspections.ts";
 import * as svcMessaging from "../../api/services/messaging.ts";
 import * as svcRoommates from "../../api/services/roommates.ts";
 import * as svcPayments from "../../api/services/payments.ts";
 import * as svcNotifications from "../../api/services/notifications.ts";
+import {
+  EMPTY_BADGES,
+  fetchBadgeSummary,
+  type BadgeSummary,
+} from "../../api/services/realtime.ts";
 import * as svcSupport from "../../api/services/support.ts";
 import * as svcAdmin from "../../api/services/admin.ts";
 import * as svcAuth from "../../api/services/auth.ts";
@@ -112,13 +118,15 @@ export type LoaderKey =
   | "rentRequests"
   | "payments"
   | "tickets"
-  | "users";
+  | "users"
+  | "badges";
 
 export interface LoaderState {
   loading: boolean;
   loaded: boolean;
   /** User-safe error copy from the API layer; null when the last load succeeded. */
   error: string | null;
+  loadedAt?: number;
 }
 
 export function idleLoader(): LoaderState {
@@ -140,8 +148,11 @@ function idleLoaders(): Record<LoaderKey, LoaderState> {
     payments: idleLoader(),
     tickets: idleLoader(),
     users: idleLoader(),
+    badges: idleLoader(),
   };
 }
+
+const LOADER_FRESH_MS = 20_000;
 
 /** Union merge: server rows (authoritative for their ids) first, then leftovers. */
 function mergeServerRows<T extends { id: string }>(existing: T[], incoming: T[]): T[] {
@@ -159,6 +170,8 @@ function apiErrorText(err: unknown, fallback = "Request failed."): string {
 }
 
 type FanectoStore = FanectoState & FanectoActions;
+
+const messageLoads = new Map<string, Promise<void>>();
 
 /**
  * Shared loader runner: marks `loaders[key]`, awaits `load` (which merges the
@@ -187,14 +200,17 @@ async function runLoader(
     }
     return;
   }
-  if (current.loaded && !opts?.force) return;
-  set((s) => ({ loaders: { ...s.loaders, [key]: { loading: true, loaded: current.loaded, error: null } } }));
+  if (current.loaded && !opts?.force) {
+    const fresh = typeof current.loadedAt === "number" && Date.now() - current.loadedAt < LOADER_FRESH_MS;
+    if (fresh || current.loadedAt === undefined) return;
+  }
+  set((s) => ({ loaders: { ...s.loaders, [key]: { loading: true, loaded: current.loaded, error: null, loadedAt: current.loadedAt } } }));
   try {
     await load();
-    set((s) => ({ loaders: { ...s.loaders, [key]: { loading: false, loaded: true, error: null } } }));
+    set((s) => ({ loaders: { ...s.loaders, [key]: { loading: false, loaded: true, error: null, loadedAt: Date.now() } } }));
   } catch (err) {
     set((s) => ({
-      loaders: { ...s.loaders, [key]: { loading: false, loaded: current.loaded, error: apiErrorText(err) } },
+      loaders: { ...s.loaders, [key]: { loading: false, loaded: current.loaded, error: apiErrorText(err), loadedAt: current.loadedAt } },
     }));
   }
 }
@@ -242,6 +258,9 @@ interface FanectoState {
   auditLogs: AuditLog[];
   verifications: VerificationRecord[];
   sessionUserId: string | null;
+  badges: BadgeSummary;
+  agreementsRevision: number;
+  activeConversationId: string | null;
   savedIds: string[];
   dismissedPrompts: string[];
   listingDraft: Partial<Property> | null;
@@ -277,6 +296,11 @@ interface FanectoActions {
   loadConversations: (opts?: { force?: boolean }) => Promise<void>;
   loadMessages: (conversationId: string, opts?: { force?: boolean }) => Promise<void>;
   loadNotifications: (opts?: { force?: boolean }) => Promise<void>;
+  loadBadges: (opts?: { force?: boolean }) => Promise<void>;
+  setBadges: (badges: BadgeSummary) => void;
+  bumpAgreementsRevision: () => void;
+  setActiveConversationId: (conversationId: string | null) => void;
+  rememberDirectoryUser: (user: User) => void;
   loadRoommates: (opts?: { force?: boolean }) => Promise<void>;
   loadConnections: (opts?: { force?: boolean }) => Promise<void>;
   loadRentRequests: (opts?: { force?: boolean }) => Promise<void>;
@@ -315,7 +339,11 @@ interface FanectoActions {
   markConversationRead: (conversationId: string) => void;
   startRentalConversation: (propertyId: string) => Promise<{ ok: boolean; conversationId?: string; error?: string }>;
   bookAndPayInspection: (propertyId: string, inspectorId: string) => string;
-  startInspectionInquiry: (propertyId: string, inspectorId: string) => Promise<{ ok: boolean; conversationId?: string; inspectionId?: string; error?: string }>;
+  startInspectionInquiry: (
+    propertyId: string,
+    inspectorId: string,
+    inspector?: User & { userId?: string },
+  ) => Promise<{ ok: boolean; conversationId?: string; inspectionId?: string; error?: string }>;
   scheduleInspection: (inspectionId: string, iso: string) => Promise<{ ok: boolean; error?: string }>;
   acceptInspection: (inspectionId: string) => Promise<{ ok: boolean; error?: string }>;
   declineInspection: (inspectionId: string) => Promise<{ ok: boolean; error?: string }>;
@@ -507,6 +535,9 @@ const seed = (): FanectoState => ({
   auditLogs: [],
   verifications: [],
   sessionUserId: null,
+  badges: { ...EMPTY_BADGES },
+  agreementsRevision: 0,
+  activeConversationId: null,
   savedIds: [],
   dismissedPrompts: [],
   listingDraft: null,
@@ -603,11 +634,22 @@ export const useFanecto = createWithEqualityFn<FanectoState & FanectoActions>()(
           const rows = (await svcMessaging.listConversations()).map(svcMessaging.toConversation);
           set((s) => ({ conversations: mergeServerRows(s.conversations, rows) }));
         }),
-      loadMessages: (conversationId, opts) =>
-        runLoader(set, get, "messages", opts, async () => {
+      loadMessages: async (conversationId, opts) => {
+        const inflight = messageLoads.get(conversationId);
+        if (inflight && !opts?.force) return inflight;
+        const task = (async () => {
+          const viewer = get().sessionUserId;
           const rows = (await svcMessaging.listMessages(conversationId)).map(svcMessaging.toMessage);
+          if (get().sessionUserId !== viewer) return;
           set((s) => ({ messages: mergeServerRows(s.messages, rows) }));
-        }),
+        })();
+        messageLoads.set(conversationId, task);
+        try {
+          await task;
+        } finally {
+          if (messageLoads.get(conversationId) === task) messageLoads.delete(conversationId);
+        }
+      },
       loadNotifications: (opts) =>
         runLoader(set, get, "notifications", opts, async () => {
           const recipientId = get().sessionUserId ?? "";
@@ -616,6 +658,21 @@ export const useFanecto = createWithEqualityFn<FanectoState & FanectoActions>()(
           );
           set((s) => ({ notifications: mergeServerRows(s.notifications, rows) }));
         }),
+      loadBadges: (opts) =>
+        runLoader(set, get, "badges", opts, async () => {
+          const viewer = get().sessionUserId;
+          const badges = await fetchBadgeSummary();
+          if (get().sessionUserId === viewer) set({ badges });
+        }),
+      setBadges: (badges) => set({ badges: { ...EMPTY_BADGES, ...badges } }),
+      bumpAgreementsRevision: () => set((s) => ({ agreementsRevision: s.agreementsRevision + 1 })),
+      setActiveConversationId: (conversationId) => set({ activeConversationId: conversationId }),
+      rememberDirectoryUser: (user) =>
+        set((s) => ({
+          users: s.users.some((row) => row.id === user.id)
+            ? s.users.map((row) => (row.id === user.id ? { ...row, ...user, ...pickLocalFlags(row) } : row))
+            : [...s.users, user],
+        })),
       loadRoommates: (opts) =>
         runLoader(set, get, "roommates", opts, async () => {
           // Public list is active-only. The signed-in caller also needs
@@ -674,7 +731,14 @@ export const useFanecto = createWithEqualityFn<FanectoState & FanectoActions>()(
         // the token too, so no caller can sign out of the UI while still holding
         // usable credentials.
         clearAccessToken();
-        set({ sessionUserId: null, paymentRequests: [], payments: [], loaders: idleLoaders() });
+        set({
+          sessionUserId: null,
+          paymentRequests: [],
+          payments: [],
+          badges: { ...EMPTY_BADGES },
+          activeConversationId: null,
+          loaders: idleLoaders(),
+        });
       },
       // Real identity submission: POST /auth/me/identity-verification sets the
       // server's verification_status to "pending" and returns the new user.
@@ -1289,6 +1353,7 @@ export const useFanecto = createWithEqualityFn<FanectoState & FanectoActions>()(
                 : c,
             ),
           }));
+          void get().loadBadges({ force: true });
           return { blocked: false };
         } catch (err) {
           // The server refused (gate, restriction, missing conversation):
@@ -1308,6 +1373,7 @@ export const useFanecto = createWithEqualityFn<FanectoState & FanectoActions>()(
         });
         // Optimistic. A failed stamp must not undo the local clear or toast.
         void svcMessaging.markConversationRead(conversationId).catch(() => undefined);
+        void get().loadBadges({ force: true });
       },
       unreadConversationCount: () => {
         const s = get();
@@ -1332,33 +1398,31 @@ export const useFanecto = createWithEqualityFn<FanectoState & FanectoActions>()(
           return { ok: false, error: apiErrorText(err, "Could not open a conversation.") };
         }
       },
-      startInspectionInquiry: async (propertyId, inspectorId) => {
+      startInspectionInquiry: async (propertyId, inspectorId, inspector) => {
         const s = get();
         const user = s.currentUser();
-        const inspector = s.users.find((u) => u.id === inspectorId);
-        if (!user || (user.role !== "student" && user.role !== "seeker"))
-          return { ok: false, error: "Students and apartment seekers only." };
-        if (!inspector || inspector.role !== "inspector")
-          return { ok: false, error: "Inspector not found." };
-        // Reuse open inspection for same property + inspector if still unpaid
-        const existing = s.inspections.find(
-          (ins) =>
-            ins.propertyId === propertyId &&
-            ins.seekerId === user.id &&
-            ins.inspectorId === inspectorId &&
-            !["cancelled", "completed", "report_ready", "settled", "declined", "access_declined"].includes(ins.status),
-        );
-        if (existing) {
-          return { ok: true, inspectionId: existing.id };
+        const bookingId = (inspector?.userId || inspector?.id || inspectorId || "").trim();
+        const result = await submitInspectionInquiry({
+          user,
+          propertyId,
+          inspectorId,
+          inspector,
+          inspections: s.inspections,
+        });
+        if (!result.ok) return { ok: false, error: result.error };
+        if (inspector && bookingId) {
+          get().rememberDirectoryUser({ ...inspector, id: bookingId, role: "inspector" });
         }
-        try {
-          const dto = await svcInspections.requestInspection({ property_id: propertyId, inspector_id: inspectorId });
-          const inspection = svcInspections.toInspection(dto);
-          set((st) => ({ inspections: mergeServerRows(st.inspections, [inspection]) }));
-          return { ok: true, inspectionId: inspection.id };
-        } catch (err) {
-          return { ok: false, error: apiErrorText(err, "Could not request an inspection.") };
+        if (result.inspection) {
+          set((st) => ({ inspections: mergeServerRows(st.inspections, [result.inspection!]) }));
         }
+        void get().loadConversations({ force: true });
+        void get().loadBadges({ force: true });
+        return {
+          ok: true,
+          inspectionId: result.inspectionId,
+          conversationId: result.conversationId,
+        };
       },
       bookAndPayInspection: (_propertyId, _inspectorId) => {
         console.warn(
@@ -1711,7 +1775,9 @@ export const useFanecto = createWithEqualityFn<FanectoState & FanectoActions>()(
             notifications: st.notifications.map((n) =>
               n.recipientId === userId ? { ...n, read: true } : n,
             ),
+            badges: { ...st.badges, unread_notifications: 0 },
           }));
+          void get().loadBadges({ force: true });
           return { ok: true };
         } catch (err) {
           return { ok: false, error: apiErrorText(err, "Could not mark notifications read.") };

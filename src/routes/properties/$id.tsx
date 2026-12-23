@@ -131,7 +131,8 @@ function PropertyDetailPage() {
   const [fetched, setFetched] = useState<Property | null>(null);
   const [fetchState, setFetchState] = useState<"loading" | "ready" | "missing" | "error">("loading");
   const [fetchError, setFetchError] = useState<string | null>(null);
-  const property = fetched;
+  const cachedProperty = useFanecto((s) => s.properties.find((row) => row.id === id) ?? null);
+  const property = fetched ?? cachedProperty;
   const [inspectorsPool, setInspectorsPool] = useState<DirectoryInspector[]>([]);
   const [directoryLoading, setDirectoryLoading] = useState(false);
   const [directoryError, setDirectoryError] = useState<string | null>(null);
@@ -168,7 +169,9 @@ function PropertyDetailPage() {
 
   useEffect(() => {
     let cancelled = false;
-    setFetchState("loading");
+    const cached = useFanecto.getState().properties.find((row) => row.id === id) ?? null;
+    setFetched(cached);
+    setFetchState(cached ? "ready" : "loading");
     setFetchError(null);
     getProperty(id)
       .then((dto) => {
@@ -635,14 +638,22 @@ function PropertyDetailPage() {
               <Button
                 size="sm"
                 onClick={async () => {
-                  const res = await startInspectionInquiry(property.id, selectedInspector.id);
+                  const bookingId = selectedInspector.id;
+                  const res = await startInspectionInquiry(property.id, bookingId, selectedInspector);
                   if (!res.ok) {
                     toast.error(res.error ?? "Could not request inspection");
                     return;
                   }
                   setInspectOpen(false);
                   toast.success("Request sent. The inspector will send a quote with the fee and transport cost. Chat opens after you pay.");
-                  void navigate({ to: "/inspections" });
+                  if (res.conversationId) {
+                    void navigate({ to: "/messages", search: { c: res.conversationId } });
+                    return;
+                  }
+                  void navigate({
+                    to: "/inspections",
+                    search: res.inspectionId ? { id: res.inspectionId } : {},
+                  });
                 }}
               >
                 Request inspection
