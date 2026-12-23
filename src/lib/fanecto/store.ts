@@ -1160,15 +1160,25 @@ export const useFanecto = createWithEqualityFn<FanectoState & FanectoActions>()(
         }
       },
 
-      // The backend has no inspection-cancel endpoint. Cancellations are not
-      // supported server-side; a local cancel would claim a state change the
-      // server never recorded.
-      cancelInspection: async (_inspectionId, _reason, _trigger) => {
-        return {
-          ok: false,
-          error:
-            "Cancelling an inspection is not supported by the backend yet. Contact support if you need to stop a booked inspection.",
-        };
+      cancelInspection: async (inspectionId, reason, _trigger) => {
+        const user = get().currentUser();
+        if (!user) return { ok: false, error: "Not signed in." };
+        const ins = get().inspections.find((i) => i.id === inspectionId);
+        if (!ins) return { ok: false, error: "Inspection not found." };
+        const guard = canCancelInspection(ins);
+        if (!guard.ok) return { ok: false, error: guard.reason };
+        try {
+          const dto = await svcInspections.cancelInspection(inspectionId, reason);
+          if (get().sessionUserId !== user.id) return { ok: false, error: "Session changed." };
+          const row = svcInspections.toInspection(dto);
+          set((st) => ({ inspections: mergeServerRows(st.inspections, [row]) }));
+          void get().loadInspections({ force: true });
+          void get().loadPayments({ force: true });
+          void get().loadConversations({ force: true });
+          return { ok: true };
+        } catch (err) {
+          return { ok: false, error: apiErrorText(err, "Could not cancel this inspection.") };
+        }
       },
 
       // No backend endpoint advances refunds — they are created automatically

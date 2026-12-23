@@ -50,9 +50,17 @@ describe("canCancelInspection", () => {
   it("allows requested", () => {
     assert.equal(canCancelInspection(baseInspection()).ok, true);
   });
-  it("blocks in_progress", () => {
+  it("allows in_progress", () => {
     const r = canCancelInspection(baseInspection({ status: "in_progress" }));
-    assert.equal(r.ok, false);
+    assert.equal(r.ok, true);
+  });
+  it("allows paid and awaiting confirmation", () => {
+    assert.equal(canCancelInspection(baseInspection({ status: "paid" })).ok, true);
+    assert.equal(canCancelInspection(baseInspection({ status: "awaiting_confirmation" })).ok, true);
+  });
+  it("honours canCancel from the backend", () => {
+    assert.equal(canCancelInspection(baseInspection({ status: "requested", canCancel: false })).ok, false);
+    assert.equal(canCancelInspection(baseInspection({ status: "completed", canCancel: true })).ok, true);
   });
   it("blocks completed", () => {
     assert.equal(canCancelInspection(baseInspection({ status: "completed" })).ok, false);

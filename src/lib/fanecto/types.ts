@@ -388,6 +388,11 @@ export interface Inspection {
   cancellationReason?: string;
   cancelledAt?: string;
   cancelledBy?: string;
+  cancelled?: boolean;
+  canCancel?: boolean;
+  fullRefundIfCancelled?: boolean;
+  refundEligible?: boolean;
+  refundAmount?: number;
   /** Student's rating for THIS inspection (0 = not rated) */
   clientRating?: number;
   ratingSubmitted?: boolean;

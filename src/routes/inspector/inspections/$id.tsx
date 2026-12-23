@@ -9,6 +9,10 @@ import { getUploadReadUrl, uploadFile, PROPERTY_VIDEO_ACCEPT } from "@/api/servi
 import { InspectionMedia, InspectionMediaNotice } from "@/components/fanecto/inspection-media";
 import { InspectionPill } from "@/components/fanecto/status-pill";
 import { FundsStatusBanner, LockedChatBanner } from "@/components/fanecto/inspection-status-banners";
+import {
+  CancelInspectionButton,
+  InspectionRefundNotice,
+} from "@/components/fanecto/cancel-inspection-dialog";
 import { RoleGate } from "@/components/layout/role-gate";
 import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
@@ -402,6 +406,10 @@ function View({ id }: { id: string }) {
 
       {canDecline ? (
         <Button variant="outline" onClick={() => setDeclineOpen(true)}>Decline request</Button>
+      ) : null}
+      <CancelInspectionButton inspectionId={id} size="default" />
+      {["cancelled", "access_declined", "no_show"].includes(inspection.status) ? (
+        <InspectionRefundNotice inspection={inspection} />
       ) : null}
 
       {awaitingAuth ? (
