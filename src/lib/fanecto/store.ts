@@ -640,7 +640,10 @@ export const useFanecto = createWithEqualityFn<FanectoState & FanectoActions>()(
         }),
       loadConversations: (opts) =>
         runLoader(set, get, "conversations", opts, async () => {
-          const rows = (await svcMessaging.listConversations()).map(svcMessaging.toConversation);
+          const users = get().users;
+          const rows = (await svcMessaging.listConversations()).map((dto) =>
+            svcMessaging.toConversation(dto, users),
+          );
           set((s) => ({ conversations: mergeServerRows(s.conversations, rows) }));
         }),
       loadMessages: async (conversationId, opts) => {
@@ -648,7 +651,9 @@ export const useFanecto = createWithEqualityFn<FanectoState & FanectoActions>()(
         if (inflight && !opts?.force) return inflight;
         const task = (async () => {
           const viewer = get().sessionUserId;
-          const rows = (await svcMessaging.listMessages(conversationId)).map(svcMessaging.toMessage);
+          const rows = (await svcMessaging.listMessages(conversationId)).map((dto) =>
+            svcMessaging.toMessage(dto, get().users),
+          );
           if (get().sessionUserId !== viewer) return;
           set((s) => ({ messages: mergeServerRows(s.messages, rows) }));
         })();
@@ -1357,7 +1362,7 @@ export const useFanecto = createWithEqualityFn<FanectoState & FanectoActions>()(
             attachments.push({ object_key: upload.object_key, name: file.name, duration: extras.voiceDurationSec });
           }
           const dto = await svcMessaging.sendMessage(conversationId, body.trim(), attachments, extras?.replyToId);
-          const msg = svcMessaging.toMessage(dto);
+          const msg = svcMessaging.toMessage(dto, get().users);
           set((st) => ({
             messages: mergeServerRows(st.messages, [msg]),
             conversations: st.conversations.map((c) =>
@@ -1403,7 +1408,7 @@ export const useFanecto = createWithEqualityFn<FanectoState & FanectoActions>()(
           // Inspection is optional. POST { property_id } opens the rental chat
           // (or returns the one that already exists for this viewer).
           const dto = await svcMessaging.createConversation({ property_id: propertyId });
-          const row = svcMessaging.toConversation(dto);
+          const row = svcMessaging.toConversation(dto, get().users);
           set((st) => ({ conversations: mergeServerRows(st.conversations, [row]) }));
           void get().loadMessages(row.id, { force: true });
           return { ok: true, conversationId: row.id };
@@ -1576,7 +1581,7 @@ export const useFanecto = createWithEqualityFn<FanectoState & FanectoActions>()(
         try {
           const dto = await svcInspections.chatInspector(inspectionId, message);
           if (get().sessionUserId !== user.id) return { ok: false, error: "Session changed." };
-          const row = svcMessaging.toConversation(dto);
+          const row = svcMessaging.toConversation(dto, get().users);
           set((st) => ({
             conversations: mergeServerRows(st.conversations, [row]),
             inspections: st.inspections.map((item) =>

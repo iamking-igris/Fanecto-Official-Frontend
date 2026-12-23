@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import { describe, it } from "node:test";
 
-import { toConversation, toMessage, type ConversationDto } from "./messaging.ts";
+import { applyMessagingLiveEvent, toConversation, toMessage, type ConversationDto } from "./messaging.ts";
 
 function dto(over: Partial<ConversationDto> = {}): ConversationDto {
   return {
@@ -75,7 +75,118 @@ it("maps only chat members into limited profiles and tolerates name-only servers
   assert.deepEqual(row.participantProfiles?.them, {
     id: "them", displayName: "Test Landlord", avatar: profile.avatar_url,
     role: "landlord", joinedAt: profile.created_at, identityVerified: true, fanectoVerified: false,
+    verificationStatus: "verified",
   });
   assert.equal(row.participantProfiles?.outsider, undefined);
   assert.deepEqual(toConversation(dto()).participantProfiles, {});
+});
+
+it("maps verification_status and fanecto_verified from counterpart and participants", () => {
+  const row = toConversation(dto({
+    participant_names: { them: "Ada Agent" },
+    counterpart: {
+      id: "them",
+      role: "agent",
+      display_name: "Ada Agent",
+      fanecto_verified: true,
+      verification_status: "verified",
+    },
+  }));
+  assert.equal(row.participantProfiles?.them?.fanectoVerified, true);
+  assert.equal(row.participantProfiles?.them?.verificationStatus, "verified");
+  assert.equal(row.participantProfiles?.them?.identityVerified, true);
+});
+
+it("treats missing verification fields as false and unverified", () => {
+  const row = toConversation(dto({
+    participant_profiles: {
+      them: {
+        role: "landlord",
+        avatar_url: null,
+        created_at: "2026-12-01T00:00:00Z",
+      },
+    },
+  }));
+  assert.equal(row.participantProfiles?.them?.fanectoVerified, false);
+  assert.equal(row.participantProfiles?.them?.identityVerified, false);
+  assert.equal(row.participantProfiles?.them?.verificationStatus, "unverified");
+});
+
+it("falls back to store profile data when the conversation payload omits verification", () => {
+  const row = toConversation(
+    dto({ participant_names: { them: "Store Landlord" } }),
+    [{
+      id: "them",
+      role: "landlord",
+      displayName: "Store Landlord",
+      fanectoVerified: true,
+      verificationStatus: "verified",
+    }],
+  );
+  assert.equal(row.participantProfiles?.them?.fanectoVerified, true);
+  assert.equal(row.participantProfiles?.them?.verificationStatus, "verified");
+  assert.equal(row.participantProfiles?.them?.role, "landlord");
+});
+
+it("maps sender verification on messages and falls back to the store", () => {
+  const mapped = toMessage({
+    id: "m2", conversation_id: "c1", sender_id: "them", body: "Hi", kind: "text",
+    created_at: "2026-12-04T12:00:00Z",
+    sender: { id: "them", role: "inspector", display_name: "Chioma", fanecto_verified: true, verification_status: "verified" },
+  });
+  assert.equal(mapped.sender?.fanectoVerified, true);
+  assert.equal(mapped.sender?.verificationStatus, "verified");
+
+  const missing = toMessage({
+    id: "m3", conversation_id: "c1", sender_id: "them", body: "Hi", kind: "text",
+    created_at: "2026-12-04T12:00:00Z",
+  });
+  assert.equal(missing.sender, undefined);
+
+  const fallback = toMessage(
+    {
+      id: "m4", conversation_id: "c1", sender_id: "them", body: "Hi", kind: "text",
+      created_at: "2026-12-04T12:00:00Z",
+    },
+    [{ id: "them", role: "inspector", displayName: "Chioma", fanectoVerified: true, verificationStatus: "verified" }],
+  );
+  assert.equal(fallback.sender?.fanectoVerified, true);
+  assert.equal(fallback.sender?.role, "inspector");
+});
+
+it("applies live conversation and message payloads without dropping existing rows", () => {
+  const conversations = [toConversation(dto({
+    participant_names: { them: "Test Landlord" },
+    participant_profiles: {
+      them: {
+        role: "landlord", avatar_url: null, created_at: "2026-12-01T00:00:00Z",
+        identity_verified: false, fanecto_verified: false,
+      },
+    },
+  }))];
+  const updated = applyMessagingLiveEvent(conversations, [], {
+    type: "conversation.updated",
+    payload: {
+      ...dto({
+        participant_names: { them: "Test Landlord" },
+        counterpart: { id: "them", role: "landlord", fanecto_verified: true, verification_status: "verified" },
+      }),
+    },
+  });
+  assert.equal(updated.conversations[0]?.participantProfiles?.them?.fanectoVerified, true);
+
+  const liveMessage = applyMessagingLiveEvent(updated.conversations, [], {
+    type: "message.created",
+    payload: {
+      id: "live-1",
+      conversation_id: "c1",
+      sender_id: "them",
+      body: "On my way",
+      kind: "text",
+      created_at: "2026-12-04T13:00:00Z",
+      sender: { id: "them", role: "landlord", fanecto_verified: true, verification_status: "verified" },
+    },
+  });
+  assert.equal(liveMessage.messages[0]?.sender?.fanectoVerified, true);
+  assert.equal(liveMessage.conversations[0]?.participantProfiles?.them?.verificationStatus, "verified");
 });

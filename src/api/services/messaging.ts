@@ -13,7 +13,8 @@
  */
 
 import { api } from "../client.ts";
-import type { ChatMessage, Conversation, ConversationContext, MessagePreview, Role } from "@/lib/fanecto/types";
+import { resolveChatVerification } from "../../lib/fanecto/chat-verification.ts";
+import type { ChatMessage, ChatProfile, Conversation, ConversationContext, MessagePreview, Role } from "@/lib/fanecto/types";
 
 // --- Backend DTOs (verified against app/api/v1/endpoints/messages.py) ------
 
@@ -32,15 +33,26 @@ export interface ConversationDto {
   /** Caller's last-read timestamp. Null when they have never opened the thread. */
   last_read_at?: string | null;
   peer_reads?: Record<string, string | null>;
-  participant_profiles?: Record<string, {
-    role: Role;
-    avatar_url: string | null;
-    created_at: string;
-    identity_verified: boolean;
-    fanecto_verified: boolean;
-  }>;
+  participant_profiles?: Record<string, ChatPersonDto>;
   participant_names?: Record<string, string>;
+  /** Optional counterpart card from newer conversation payloads. */
+  counterpart?: ChatPersonDto | null;
+  /** Optional participant list from newer conversation payloads. */
+  participants?: ChatPersonDto[] | Record<string, ChatPersonDto> | null;
   pinned_message?: MessagePreviewDto | null;
+}
+
+/** Public person card on conversation participants, counterpart, or senders. */
+export interface ChatPersonDto {
+  id?: string;
+  user_id?: string;
+  display_name?: string | null;
+  role?: Role | string;
+  avatar_url?: string | null;
+  created_at?: string;
+  identity_verified?: boolean;
+  fanecto_verified?: boolean;
+  verification_status?: string;
 }
 
 export interface ConversationReadDto {
@@ -65,6 +77,11 @@ export interface MessageDto {
   liked_by_me?: boolean;
   reply_to?: MessagePreviewDto | null;
   attachments?: { object_key: string; name: string; mime_type: string; size: number; duration?: number | null }[];
+  sender?: ChatPersonDto | null;
+  sender_name?: string | null;
+  fanecto_verified?: boolean;
+  verification_status?: string;
+  identity_verified?: boolean;
 }
 
 export interface MessageAttachmentInput { object_key: string; name: string; duration?: number }
@@ -80,6 +97,77 @@ const CONTEXT_LABELS: Record<string, string> = {
   agreement: "Agreement chat",
 };
 
+export type ChatVerificationFallback = {
+  id: string;
+  role?: string;
+  displayName?: string;
+  avatar?: string;
+  joinedAt?: string;
+  fanectoVerified?: boolean;
+  verificationStatus?: string;
+  identityVerified?: boolean;
+};
+
+function personId(person: ChatPersonDto | null | undefined, fallbackId?: string): string {
+  return (person?.id || person?.user_id || fallbackId || "").trim();
+}
+
+function collectConversationPeople(dto: ConversationDto): Map<string, ChatPersonDto> {
+  const people = new Map<string, ChatPersonDto>();
+  const remember = (id: string, person: ChatPersonDto | undefined) => {
+    if (!id || !person) return;
+    people.set(id, { ...people.get(id), ...person, id });
+  };
+
+  for (const [id, profile] of Object.entries(dto.participant_profiles ?? {})) {
+    remember(id, profile);
+  }
+
+  const participants = dto.participants;
+  if (Array.isArray(participants)) {
+    for (const person of participants) {
+      remember(personId(person), person);
+    }
+  } else if (participants && typeof participants === "object") {
+    for (const [id, person] of Object.entries(participants)) {
+      remember(personId(person, id), person);
+    }
+  }
+
+  if (dto.counterpart) {
+    remember(personId(dto.counterpart), dto.counterpart);
+  }
+
+  return people;
+}
+
+function toChatProfile(
+  id: string,
+  person: ChatPersonDto | undefined,
+  displayName: string,
+  fallback?: ChatVerificationFallback,
+): ChatProfile {
+  const verification = resolveChatVerification(person, fallback);
+  const role = (verification.role || fallback?.role || person?.role || "student") as Role;
+  return {
+    id,
+    displayName: displayName || person?.display_name || fallback?.displayName || "Chat participant",
+    avatar: person?.avatar_url ?? fallback?.avatar ?? "",
+    role,
+    joinedAt: person?.created_at || fallback?.joinedAt || "",
+    identityVerified: verification.identityVerified,
+    fanectoVerified: verification.fanectoVerified,
+    verificationStatus: verification.verificationStatus,
+  };
+}
+
+function fallbackById(
+  fallbackUsers: ChatVerificationFallback[] | undefined,
+  id: string,
+): ChatVerificationFallback | undefined {
+  return fallbackUsers?.find((user) => user.id === id);
+}
+
 /**
  * Backend `ConversationOut` → frontend `Conversation`.
  * The backend has no title column — the label is derived from the conversation
@@ -87,44 +175,90 @@ const CONTEXT_LABELS: Record<string, string> = {
  * `updatedAt` falls back to `created_at` (no last-message timestamp exists).
  * `lastReadAt` and `unreadCount` are the caller's, so badges survive reload.
  */
-export function toConversation(dto: ConversationDto): Conversation {
+export function toConversation(
+  dto: ConversationDto,
+  fallbackUsers?: ChatVerificationFallback[],
+): Conversation {
   const context = (CONTEXTS.includes(dto.context) ? dto.context : "rental") as ConversationContext;
   const unread = dto.unread_count;
+  const participantIds = dto.participant_ids ?? [];
+  const people = collectConversationPeople(dto);
+  const participantProfiles: Record<string, ChatProfile> = {};
+
+  for (const id of participantIds) {
+    const person = people.get(id);
+    const fallback = fallbackById(fallbackUsers, id);
+    if (!person && !fallback) continue;
+    participantProfiles[id] = toChatProfile(
+      id,
+      person,
+      dto.participant_names?.[id] || person?.display_name || "",
+      fallback,
+    );
+  }
+
+  // Keep counterpart / extra participant cards even if ids were omitted.
+  for (const [id, person] of people) {
+    if (participantProfiles[id]) continue;
+    if (participantIds.length && !participantIds.includes(id)) continue;
+    participantProfiles[id] = toChatProfile(
+      id,
+      person,
+      dto.participant_names?.[id] || person.display_name || "",
+      fallbackById(fallbackUsers, id),
+    );
+  }
+
   return {
     id: dto.id,
     context,
     title: CONTEXT_LABELS[dto.context] ?? "Conversation",
-    participantIds: dto.participant_ids ?? [],
+    participantIds,
     propertyId: dto.property_id ?? undefined,
     inspectionId: dto.inspection_id ?? undefined,
     roommateListingId: dto.roommate_listing_id ?? undefined,
     circumventionWarnings: 0, // not tracked server-side; never fabricated
     restricted: dto.restricted,
-    updatedAt: dto.updated_at ?? dto.created_at,
+    updatedAt: dto.updated_at ?? dto.created_at ?? "",
     lastReadAt: typeof dto.last_read_at === "string" && dto.last_read_at ? dto.last_read_at : null,
     peerReads: dto.peer_reads ?? {},
     participantNames: dto.participant_names ?? {},
-    participantProfiles: Object.fromEntries(
-      Object.entries(dto.participant_profiles ?? {})
-        .filter(([id]) => dto.participant_ids?.includes(id))
-        .map(([id, profile]) => [id, {
-          id,
-          displayName: dto.participant_names?.[id] || "Chat participant",
-          avatar: profile.avatar_url ?? "",
-          role: profile.role,
-          joinedAt: profile.created_at,
-          identityVerified: profile.identity_verified,
-          fanectoVerified: profile.fanecto_verified,
-        }]),
-    ),
+    participantProfiles,
     pinnedMessage: toMessagePreview(dto.pinned_message),
     unreadCount: typeof unread === "number" && Number.isFinite(unread) ? Math.max(0, Math.trunc(unread)) : 0,
   };
 }
 
 /** Backend `MessageOut` → frontend `ChatMessage`. */
-export function toMessage(dto: MessageDto): ChatMessage {
+export function toMessage(
+  dto: MessageDto,
+  fallbackUsers?: ChatVerificationFallback[],
+): ChatMessage {
   const kind = dto.kind === "rent" || dto.kind === "quote" || dto.kind === "system" ? dto.kind : "text";
+  const senderSource: ChatPersonDto | undefined = dto.sender
+    ? dto.sender
+    : dto.fanecto_verified !== undefined ||
+        dto.verification_status !== undefined ||
+        dto.identity_verified !== undefined ||
+        dto.sender_name
+      ? {
+          id: dto.sender_id,
+          display_name: dto.sender_name,
+          fanecto_verified: dto.fanecto_verified,
+          verification_status: dto.verification_status,
+          identity_verified: dto.identity_verified,
+        }
+      : undefined;
+  const senderFallback = fallbackById(fallbackUsers, dto.sender_id);
+  const sender =
+    senderSource || senderFallback
+      ? toChatProfile(
+          dto.sender_id,
+          senderSource,
+          dto.sender_name || senderSource?.display_name || "",
+          senderFallback,
+        )
+      : undefined;
   return {
     id: dto.id,
     conversationId: dto.conversation_id,
@@ -137,12 +271,133 @@ export function toMessage(dto: MessageDto): ChatMessage {
     likeCount: dto.like_count ?? 0,
     likedByMe: dto.liked_by_me ?? false,
     replyTo: toMessagePreview(dto.reply_to),
+    sender,
     attachments: dto.attachments?.map((a, index) => ({
       id: `${dto.id}-${index}`, name: a.name, mimeType: a.mime_type, size: a.size,
       kind: a.mime_type.startsWith("audio/") ? "audio" : a.mime_type.startsWith("image/") ? "image" : "document",
       duration: a.duration ?? undefined, messageId: dto.id, conversationId: dto.conversation_id, attachmentIndex: index,
     })),
   };
+}
+
+function asRecord(value: unknown): Record<string, unknown> | null {
+  return value && typeof value === "object" && !Array.isArray(value)
+    ? (value as Record<string, unknown>)
+    : null;
+}
+
+function looksLikeConversation(payload: Record<string, unknown>): boolean {
+  return (
+    typeof payload.id === "string" &&
+    Array.isArray(payload.participant_ids) &&
+    (payload.participant_profiles != null ||
+      payload.counterpart != null ||
+      payload.participants != null)
+  );
+}
+
+function looksLikeMessage(payload: Record<string, unknown>): boolean {
+  return (
+    typeof payload.id === "string" &&
+    typeof payload.conversation_id === "string" &&
+    typeof payload.sender_id === "string" &&
+    (typeof payload.body === "string" || Array.isArray(payload.attachments) || payload.sender != null)
+  );
+}
+
+/**
+ * Apply verification fields from a live `message.created` or
+ * `conversation.updated` payload onto already-loaded inbox rows.
+ * Unknown shapes are ignored so a thin `{ id }` event still relies on REST refresh.
+ */
+export function applyMessagingLiveEvent(
+  conversations: Conversation[],
+  messages: ChatMessage[],
+  event: { type: string; payload: Record<string, unknown> },
+  fallbackUsers?: ChatVerificationFallback[],
+): { conversations: Conversation[]; messages: ChatMessage[] } {
+  const payload = event.payload ?? {};
+  if (event.type === "conversation.updated" && looksLikeConversation(payload)) {
+    const row = toConversation(payload as unknown as ConversationDto, fallbackUsers);
+    return {
+      conversations: conversations.some((c) => c.id === row.id)
+        ? conversations.map((c) =>
+            c.id === row.id
+              ? {
+                  ...c,
+                  ...row,
+                  participantProfiles: {
+                    ...c.participantProfiles,
+                    ...row.participantProfiles,
+                  },
+                  participantNames: {
+                    ...c.participantNames,
+                    ...row.participantNames,
+                  },
+                }
+              : c,
+          )
+        : [row, ...conversations],
+      messages,
+    };
+  }
+
+  if (event.type === "message.created") {
+    const nested = asRecord(payload.message) ?? payload;
+    if (!looksLikeMessage(nested) && typeof payload.conversation_id !== "string") {
+      return { conversations, messages };
+    }
+    const conversationId =
+      (typeof nested.conversation_id === "string" && nested.conversation_id) ||
+      (typeof payload.conversation_id === "string" ? payload.conversation_id : "");
+    const senderId =
+      (typeof nested.sender_id === "string" && nested.sender_id) ||
+      (typeof payload.sender_id === "string" ? payload.sender_id : "");
+    const senderDto = (asRecord(nested.sender) ?? asRecord(payload.sender) ?? asRecord(payload.counterpart)) as ChatPersonDto | null;
+    let nextConversations = conversations;
+    if (conversationId && senderId && (senderDto || fallbackById(fallbackUsers, senderId))) {
+      const profile = toChatProfile(
+        senderId,
+        senderDto ?? undefined,
+        (typeof senderDto?.display_name === "string" && senderDto.display_name) || "",
+        fallbackById(fallbackUsers, senderId),
+      );
+      nextConversations = conversations.map((conversation) =>
+        conversation.id === conversationId
+          ? {
+              ...conversation,
+              participantProfiles: {
+                ...conversation.participantProfiles,
+                [senderId]: {
+                  ...conversation.participantProfiles?.[senderId],
+                  ...profile,
+                  displayName:
+                    profile.displayName !== "Chat participant"
+                      ? profile.displayName
+                      : conversation.participantProfiles?.[senderId]?.displayName ||
+                        conversation.participantNames?.[senderId] ||
+                        profile.displayName,
+                },
+              },
+              participantNames: profile.displayName && profile.displayName !== "Chat participant"
+                ? { ...conversation.participantNames, [senderId]: profile.displayName }
+                : conversation.participantNames,
+            }
+          : conversation,
+      );
+    }
+
+    let nextMessages = messages;
+    if (looksLikeMessage(nested)) {
+      const mapped = toMessage(nested as unknown as MessageDto, fallbackUsers);
+      nextMessages = messages.some((m) => m.id === mapped.id)
+        ? messages.map((m) => (m.id === mapped.id ? { ...m, ...mapped } : m))
+        : [...messages, mapped];
+    }
+    return { conversations: nextConversations, messages: nextMessages };
+  }
+
+  return { conversations, messages };
 }
 
 // --- Operations ------------------------------------------------------------

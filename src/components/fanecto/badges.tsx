@@ -1,5 +1,7 @@
 import { BadgeCheck, Eye, ShieldCheck } from "lucide-react";
 import { Badge } from "@/components/ui/badge";
+import { shouldShowFanectoVerifiedBadge } from "@/lib/fanecto/chat-verification";
+
 import type { User } from "@/lib/fanecto/types";
 import {
   Dialog,
@@ -13,14 +15,11 @@ export function FanectoVerifiedBadge({
   compact,
   passive = false,
 }: {
-  user?: Pick<User, "role" | "fanectoVerified"> | null;
+  user?: Pick<User, "role" | "fanectoVerified"> | { role?: string | null; fanectoVerified?: boolean | null } | null;
   compact?: boolean;
   passive?: boolean;
 }) {
-  if (
-    !user?.fanectoVerified ||
-    !["agent", "landlord", "inspector"].includes(user.role)
-  )
+  if (!shouldShowFanectoVerifiedBadge(user))
     return null;
   if (passive) return (
     <span role="img" aria-label="Fanecto Verified" title="Fanecto Verified" className="inline-flex shrink-0 align-middle">

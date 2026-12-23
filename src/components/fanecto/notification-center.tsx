@@ -10,6 +10,8 @@ import {
 } from "@/components/ui/sheet";
 import { relativeTime } from "@/lib/fanecto/format";
 import { useCurrentFanectoUser, useFanecto } from "@/lib/fanecto/store";
+import { ChatPersonName } from "@/components/fanecto/chat-person-name";
+import { mergeChatPerson } from "@/lib/fanecto/chat-verification";
 import { cn } from "@/lib/utils";
 
 export function NotificationCenter({ dark }: { dark?: boolean }) {
@@ -22,6 +24,8 @@ export function NotificationCenter({ dark }: { dark?: boolean }) {
   const badgeUnread = useFanecto((s) => s.badges?.unread_notifications ?? 0);
   const unread = Math.max(localUnread, badgeUnread);
   const markNotificationsRead = useFanecto((s) => s.markNotificationsRead);
+  const conversations = useFanecto((s) => s.conversations);
+  const users = useFanecto((s) => s.users);
 
   return (
     <Sheet
@@ -69,7 +73,21 @@ export function NotificationCenter({ dark }: { dark?: boolean }) {
               No alerts yet.
             </li>
           ) : (
-            notifications.map((n) => (
+            notifications.map((n) => {
+              const conversationId = n.href?.match(/[?&]c=([^&]+)/)?.[1];
+              const conversation = conversationId
+                ? conversations.find((row) => row.id === decodeURIComponent(conversationId))
+                : undefined;
+              const peerId = conversation?.participantIds.find((id) => id !== user?.id);
+              const person = peerId
+                ? mergeChatPerson(
+                    peerId,
+                    conversation?.participantProfiles?.[peerId],
+                    users.find((row) => row.id === peerId),
+                    conversation?.participantNames?.[peerId],
+                  )
+                : null;
+              return (
               <li key={n.id}>
                 <a
                   href={n.href ?? "/"}
@@ -81,7 +99,15 @@ export function NotificationCenter({ dark }: { dark?: boolean }) {
                     !n.read && "ring-1 ring-primary/30",
                   )}
                 >
-                  <p className="text-sm font-medium">{n.title}</p>
+                  {person ? (
+                    <ChatPersonName
+                      name={n.title}
+                      person={person}
+                      nameClassName="text-sm font-medium"
+                    />
+                  ) : (
+                    <p className="text-sm font-medium">{n.title}</p>
+                  )}
                   <p
                     className={cn(
                       "mt-0.5 text-xs",
@@ -100,7 +126,8 @@ export function NotificationCenter({ dark }: { dark?: boolean }) {
                   </p>
                 </a>
               </li>
-            ))
+              );
+            })
           )}
         </ul>
       </SheetContent>
