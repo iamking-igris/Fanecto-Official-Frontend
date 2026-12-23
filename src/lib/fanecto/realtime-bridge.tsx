@@ -1,7 +1,11 @@
 import { useEffect } from "react";
+import { toast } from "sonner";
 import { hasAccessToken } from "@/api/session";
 import { isBackendConfigured } from "@/api/config";
+import { applyMessagingLiveEvent } from "@/api/services/messaging";
 import { useSessionReady } from "@/lib/auth/provider";
+import { ChatPersonName } from "@/components/fanecto/chat-person-name";
+import { mergeChatPerson } from "@/lib/fanecto/chat-verification";
 import {
   createLiveUpdatesClient,
   setLiveUpdatesConnected,
@@ -76,6 +80,52 @@ export function RealtimeBridge() {
       onEvent: (event) => {
         const badges = badgesFromLiveEvent(event);
         if (badges) useFanecto.getState().setBadges(badges);
+        if (event.type === "message.created" || event.type === "conversation.updated") {
+          const current = useFanecto.getState();
+          if (current.sessionUserId === userId) {
+            const next = applyMessagingLiveEvent(
+              current.conversations,
+              current.messages,
+              event,
+              current.users,
+            );
+            useFanecto.setState({
+              conversations: next.conversations,
+              messages: next.messages,
+            });
+          }
+        }
+        if (event.type === "message.created") {
+          const current = useFanecto.getState();
+          const senderId = typeof event.payload.sender_id === "string" ? event.payload.sender_id : "";
+          const conversationId = typeof event.payload.conversation_id === "string" ? event.payload.conversation_id : "";
+          if (
+            senderId &&
+            senderId !== userId &&
+            conversationId &&
+            current.activeConversationId !== conversationId
+          ) {
+            const conversation = current.conversations.find((row) => row.id === conversationId);
+            const person = mergeChatPerson(
+              senderId,
+              conversation?.participantProfiles?.[senderId],
+              current.users.find((user) => user.id === senderId),
+              conversation?.participantNames?.[senderId],
+            );
+            const preview =
+              typeof event.payload.body === "string" && event.payload.body
+                ? event.payload.body
+                : "New message";
+            toast.message(
+              <ChatPersonName
+                name={person?.displayName || conversation?.participantNames?.[senderId] || "New message"}
+                person={person}
+                nameClassName="font-semibold"
+              />,
+              { description: preview },
+            );
+          }
+        }
         refresh.push(event);
       },
       onStatus: (status) => {

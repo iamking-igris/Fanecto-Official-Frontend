@@ -31,6 +31,9 @@ import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { AttachmentBubble, VoiceBubble } from "./chat-media";
 import { VoiceRecorder, type VoiceDraft } from "./voice-recorder";
 import { PersonAvatar } from "./person-avatar";
+import { ChatPersonName } from "./chat-person-name";
+import { IdentityVerifiedBadge } from "./badges";
+import { mergeChatPerson, shouldShowIdentityVerifiedBadge, shouldShowMessageSenderName } from "@/lib/fanecto/chat-verification";
 import { usePresence } from "@/lib/fanecto/presence";
 import { isLiveUpdatesConnected } from "@/lib/fanecto/live-updates";
 import type { ChatActivity, PeerPresence } from "@/api/services/presence";
@@ -262,12 +265,16 @@ export function Inbox({ initialId }: { initialId?: string }) {
       if (running || stopped || document.visibilityState !== "visible") return;
       running = true;
       try {
-        const rows = (await messaging.listConversations()).map(messaging.toConversation);
+        const rows = (await messaging.listConversations()).map((dto) =>
+          messaging.toConversation(dto, useFanecto.getState().users),
+        );
         if (stopped || useFanecto.getState().sessionUserId !== viewerId) return;
         useFanecto.setState({ conversations: rows });
         setInboxReady(true);
         if (active && rows.some(c => c.id === active) && (desktop || mobileChat)) {
-          const incoming = (await messaging.listMessages(active)).map(messaging.toMessage);
+          const incoming = (await messaging.listMessages(active)).map((dto) =>
+            messaging.toMessage(dto, useFanecto.getState().users),
+          );
           if (stopped || document.visibilityState !== "visible" || useFanecto.getState().sessionUserId !== viewerId) return;
           useFanecto.setState(s => {
             const merged = new Map(s.messages.map(m => [m.id, m]));
@@ -357,7 +364,9 @@ export function Inbox({ initialId }: { initialId?: string }) {
   const other = useMemo(() => {
     if (!conv || !user) return null;
     const peerId = conv.participantIds.find(id => id !== user.id);
-    return peerId ? conv.participantProfiles?.[peerId] ?? users.find(u => u.id === peerId) ?? null : null;
+    return peerId
+      ? mergeChatPerson(peerId, conv.participantProfiles?.[peerId], users.find(u => u.id === peerId), conv.participantNames?.[peerId])
+      : null;
   }, [conv, users, user]);
 
   const screened = conv?.context === "rental" && ((["landlord", "agent"].includes(user?.role ?? "") && other?.role === "student") || (user?.role === "student" && ["landlord", "agent"].includes(other?.role ?? "")));
@@ -478,7 +487,8 @@ export function Inbox({ initialId }: { initialId?: string }) {
   const activePeerId = conv?.participantIds.find(id => id !== user.id) ?? "";
   const activePresence = conv?.restricted ? undefined : presence.peers[activePeerId];
   const activeActivity = conv?.restricted ? undefined : presence.activities[conv?.id ?? ""]?.[activePeerId];
-  const participantName = (id: string) => id === user.id ? "You" : conv?.participantNames?.[id] ?? users.find(u => u.id === id)?.displayName ?? "Chat participant";
+  const participantName = (id: string) => id === user.id ? "You" : mergeChatPerson(id, conv?.participantProfiles?.[id], users.find(u => u.id === id), conv?.participantNames?.[id])?.displayName ?? "Chat participant";
+  const participantPerson = (id: string) => mergeChatPerson(id, conv?.participantProfiles?.[id], users.find(u => u.id === id), conv?.participantNames?.[id]);
   const jumpTo = async (id: string) => {
     const target = document.getElementById(`chat-message-${id}`);
     if (target) {
@@ -490,7 +500,7 @@ export function Inbox({ initialId }: { initialId?: string }) {
     if (!active) return;
     const conversationId = active;
     try {
-      const message = messaging.toMessage(await messaging.getMessage(conversationId, id));
+      const message = messaging.toMessage(await messaging.getMessage(conversationId, id), useFanecto.getState().users);
       if (activeRef.current === conversationId && useFanecto.getState().sessionUserId === user.id) setReferenceMessage(message);
     } catch { toast.error("Could not load the original message."); }
   };
@@ -691,8 +701,11 @@ export function Inbox({ initialId }: { initialId?: string }) {
             <ul>
               {filteredConversations.map((c) => {
                 const peerId = c.participantIds.find(id => id !== user.id) ?? "";
-                const o = c.participantProfiles?.[peerId] ?? users.find(u => u.id === peerId);
-                const peerName = o?.displayName || c.participantNames?.[peerId] || "Chat participant";
+                const o = mergeChatPerson(peerId, c.participantProfiles?.[peerId], users.find(u => u.id === peerId), c.participantNames?.[peerId]);
+                const otherIds = c.participantIds.filter(id => id !== user.id);
+                const peerName = otherIds.length > 1
+                  ? otherIds.map(id => mergeChatPerson(id, c.participantProfiles?.[id], users.find(u => u.id === id), c.participantNames?.[id])?.displayName || c.participantNames?.[id] || "Chat participant").join(", ")
+                  : o?.displayName || c.participantNames?.[peerId] || "Chat participant";
                 const last = messages
                   .filter((m) => m.conversationId === c.id)
                   .sort((a, b) => b.createdAt.localeCompare(a.createdAt))[0];
@@ -721,14 +734,34 @@ export function Inbox({ initialId }: { initialId?: string }) {
                       </div>
                       <div className="min-w-0 flex-1">
                         <div className="flex items-baseline justify-between gap-2">
-                          <span
-                            className={cn(
-                              "truncate text-[13px]",
-                              unread ? "font-semibold" : "font-medium",
-                            )}
-                          >
-                            {peerName}
-                          </span>
+                          {otherIds.length > 1 ? (
+                            <span className="flex min-w-0 flex-1 flex-wrap items-center gap-x-1.5 gap-y-0.5">
+                              {otherIds.map((id) => {
+                                const person = mergeChatPerson(id, c.participantProfiles?.[id], users.find(u => u.id === id), c.participantNames?.[id]);
+                                return (
+                                  <ChatPersonName
+                                    key={id}
+                                    name={person?.displayName || c.participantNames?.[id] || "Chat participant"}
+                                    person={person}
+                                    nameClassName={cn(
+                                      "text-[13px]",
+                                      unread ? "font-semibold" : "font-medium",
+                                    )}
+                                  />
+                                );
+                              })}
+                            </span>
+                          ) : (
+                            <ChatPersonName
+                              name={peerName}
+                              person={o}
+                              className="min-w-0 flex-1"
+                              nameClassName={cn(
+                                "text-[13px]",
+                                unread ? "font-semibold" : "font-medium",
+                              )}
+                            />
+                          )}
                           <span className="shrink-0 text-[10px] text-muted-foreground">
                             {relativeTime(c.updatedAt)}
                           </span>
@@ -791,10 +824,17 @@ export function Inbox({ initialId }: { initialId?: string }) {
                   {activePresence?.online && <OnlineDot />}
                 </div>
                 <div className="min-w-0">
-                  <p className="truncate text-sm font-semibold">{peerName}</p>
-                  <p className="truncate text-[11px] text-muted-foreground">
-                    {contextLabel(conv.context)}
-                    {other?.role ? ` · ${peerRoleLabel(other.role, conv.context)}` : ""}
+                  <ChatPersonName
+                    name={peerName}
+                    person={other}
+                    nameClassName="text-sm font-semibold"
+                  />
+                  <p className="flex min-w-0 items-center gap-1.5 truncate text-[11px] text-muted-foreground">
+                    <span className="truncate">
+                      {contextLabel(conv.context)}
+                      {other?.role ? ` · ${peerRoleLabel(other.role, conv.context)}` : ""}
+                    </span>
+                    {shouldShowIdentityVerifiedBadge(other) ? <IdentityVerifiedBadge compact /> : null}
                   </p>
                   {(activeActivity || activePresence?.online || activePresence?.last_seen) && (
                     <div className="truncate text-[11px] text-muted-foreground"><PresenceLabel peer={activePresence} activity={activeActivity} /></div>
@@ -884,7 +924,14 @@ export function Inbox({ initialId }: { initialId?: string }) {
               <div className="flex shrink-0 items-center gap-2 border-b border-border bg-secondary/50 px-3 py-2">
                 <Pin className="size-4 shrink-0 text-primary" />
                 <button type="button" onClick={() => jumpTo(conv.pinnedMessage!.id)} className="min-w-0 flex-1 text-left">
-                  <span className="block truncate text-[10px] font-semibold text-muted-foreground">Pinned message · {participantName(conv.pinnedMessage.senderId)}</span>
+                  <span className="flex min-w-0 items-center gap-1 truncate text-[10px] font-semibold text-muted-foreground">
+                    Pinned message ·
+                    <ChatPersonName
+                      name={participantName(conv.pinnedMessage.senderId)}
+                      person={mergeChatPerson(conv.pinnedMessage.senderId, conv.participantProfiles?.[conv.pinnedMessage.senderId], users.find(u => u.id === conv.pinnedMessage!.senderId), conv.participantNames?.[conv.pinnedMessage.senderId])}
+                      nameClassName="text-[10px] font-semibold"
+                    />
+                  </span>
                   <span className="block truncate text-xs">{conv.pinnedMessage.body}</span>
                 </button>
                 {canCompose && <Button type="button" variant="ghost" size="icon" className="size-8 shrink-0" title="Unpin message" aria-label="Unpin message" disabled={interactionBusy} onClick={() => void togglePin(conv.pinnedMessage!.id, false)}><PinOff className="size-4" /></Button>}
@@ -902,6 +949,16 @@ export function Inbox({ initialId }: { initialId?: string }) {
                 ) : (
                   thread.map((m, i) => {
                     const mine = m.senderId === user.id;
+                    const senderPerson = mergeChatPerson(
+                      m.senderId,
+                      m.sender ?? conv.participantProfiles?.[m.senderId],
+                      users.find(u => u.id === m.senderId),
+                      conv.participantNames?.[m.senderId],
+                    );
+                    const showSenderName =
+                      !mine &&
+                      shouldShowMessageSenderName(conv) &&
+                      thread[i - 1]?.senderId !== m.senderId;
                     const prev = thread[i - 1];
                     const showTime =
                       !prev ||
@@ -946,6 +1003,14 @@ export function Inbox({ initialId }: { initialId?: string }) {
                             {formatDateTime(m.createdAt)}
                           </span>
                         ) : null}
+                        {showSenderName ? (
+                          <ChatPersonName
+                            name={senderPerson?.displayName || participantName(m.senderId)}
+                            person={senderPerson}
+                            className="mb-0.5 px-1"
+                            nameClassName="text-[11px] font-semibold text-muted-foreground"
+                          />
+                        ) : null}
                         <div
                           className={cn(
                             "min-w-0 max-w-[min(85%,24rem)] space-y-2 rounded-2xl px-3 py-2 text-sm leading-relaxed",
@@ -965,7 +1030,11 @@ export function Inbox({ initialId }: { initialId?: string }) {
                                 mine ? "border-primary-foreground/60 bg-primary-foreground/10" : "border-primary bg-background/50",
                               )}
                             >
-                              <span className="block truncate font-semibold">{participantName(m.replyTo.senderId)}</span>
+                              <ChatPersonName
+                                name={participantName(m.replyTo.senderId)}
+                                person={participantPerson(m.replyTo.senderId)}
+                                nameClassName="font-semibold"
+                              />
                               <span className="line-clamp-2 whitespace-normal opacity-80 [overflow-wrap:anywhere]">
                                 {m.replyTo.body}
                               </span>
@@ -1026,7 +1095,14 @@ export function Inbox({ initialId }: { initialId?: string }) {
                 <div key={replyDraft.id} className="chat-arrive mb-2 flex items-center gap-2 rounded-lg border-l-2 border-primary bg-secondary/60 p-2">
                   <Reply className="size-4 shrink-0 text-primary" />
                   <div className="min-w-0 flex-1">
-                    <p className="truncate text-xs font-semibold">Replying to {participantName(replyDraft.senderId)}</p>
+                    <p className="flex min-w-0 items-center gap-1 truncate text-xs font-semibold">
+                      Replying to
+                      <ChatPersonName
+                        name={participantName(replyDraft.senderId)}
+                        person={participantPerson(replyDraft.senderId)}
+                        nameClassName="text-xs font-semibold"
+                      />
+                    </p>
                     <p className="truncate text-xs text-muted-foreground">{replyDraft.body}</p>
                   </div>
                   <Button type="button" variant="ghost" size="icon" className="size-7" disabled={sending} aria-label="Cancel reply" onClick={() => setReplyDraft(null)}><X className="size-4" /></Button>
@@ -1192,6 +1268,7 @@ export function Inbox({ initialId }: { initialId?: string }) {
             roommateConnection={roommateConnection}
             userId={user.id}
             userRole={user.role}
+            users={users}
             chatDeepLink={chatDeepLink}
             acceptRoommate={acceptRoommate}
             declineRoommate={declineRoommate}
@@ -1203,7 +1280,17 @@ export function Inbox({ initialId }: { initialId?: string }) {
         <DialogContent className="max-w-md max-h-[80dvh] grid-cols-1 overflow-y-auto [overflow-wrap:anywhere]">
           <DialogHeader>
             <DialogTitle>Original message</DialogTitle>
-            <DialogDescription>{referenceMessage ? `${participantName(referenceMessage.senderId)} · ${formatDateTime(referenceMessage.createdAt)}` : ""}</DialogDescription>
+            <DialogDescription>
+              {referenceMessage ? (
+                <span className="inline-flex min-w-0 items-center gap-1">
+                  <ChatPersonName
+                    name={participantName(referenceMessage.senderId)}
+                    person={participantPerson(referenceMessage.senderId)}
+                  />
+                  <span>· {formatDateTime(referenceMessage.createdAt)}</span>
+                </span>
+              ) : ""}
+            </DialogDescription>
           </DialogHeader>
           {referenceMessage && <div className="space-y-3 rounded-lg bg-secondary/60 p-3 text-sm">
             {referenceMessage.body && <p className="whitespace-pre-wrap [overflow-wrap:anywhere]">{referenceMessage.body}</p>}
@@ -1264,6 +1351,7 @@ export function Inbox({ initialId }: { initialId?: string }) {
               roommateConnection={roommateConnection}
               userId={user.id}
               userRole={user.role}
+              users={users}
               chatDeepLink={chatDeepLink}
               acceptRoommate={acceptRoommate}
               declineRoommate={declineRoommate}
@@ -1519,13 +1607,23 @@ function DetailsBody({
   roommateConnection,
   userId,
   userRole,
+  users,
   chatDeepLink,
   acceptRoommate,
   declineRoommate,
   onNavigate,
 }: {
   conv: ReturnType<typeof useFanecto.getState>["conversations"][0] | undefined;
-  other: Pick<ChatProfile, "id" | "displayName" | "role" | "avatar"> | null;
+  other: {
+    id: string;
+    displayName: string;
+    role: string;
+    avatar?: string;
+    fanectoVerified?: boolean;
+    identityVerified?: boolean;
+    verificationStatus?: string;
+  } | null;
+  users: ReturnType<typeof useFanecto.getState>["users"];
   property: ReturnType<typeof useFanecto.getState>["properties"][0] | undefined;
   inspection: ReturnType<typeof useFanecto.getState>["inspections"][0] | undefined;
   roommateListing: ReturnType<typeof useFanecto.getState>["roommateListings"][0] | undefined;
@@ -1553,11 +1651,47 @@ function DetailsBody({
         >
           <PersonAvatar name={other.displayName} src={other.avatar} />
           <div className="min-w-0">
-            <p className="truncate text-sm font-medium">{other.displayName}</p>
-            <p className="text-xs capitalize text-muted-foreground">{other.role}</p>
+            <ChatPersonName
+              name={other.displayName}
+              person={other}
+              nameClassName="text-sm font-medium"
+            />
+            <p className="flex min-w-0 items-center gap-1.5 text-xs capitalize text-muted-foreground">
+              <span>{other.role}</span>
+              {shouldShowIdentityVerifiedBadge(other) ? <IdentityVerifiedBadge compact /> : null}
+            </p>
             <p className="text-[11px] text-primary">View profile</p>
           </div>
         </Link>
+      ) : null}
+
+      {conv.participantIds.filter((id) => id !== userId).length > 1 ? (
+        <div className="space-y-2 rounded-xl border border-border bg-card p-3">
+          <p className="text-xs font-semibold uppercase tracking-wide text-muted-foreground">Participants</p>
+          <ul className="space-y-2">
+            {conv.participantIds.filter((id) => id !== userId).map((id) => {
+              const person = mergeChatPerson(id, conv.participantProfiles?.[id], users.find((u) => u.id === id), conv.participantNames?.[id]);
+              const name = person?.displayName || conv.participantNames?.[id] || "Chat participant";
+              return (
+                <li key={id}>
+                  <Link
+                    to="/people/$id"
+                    params={{ id }}
+                    search={{ from: chatDeepLink(conv.id) }}
+                    onClick={onNavigate}
+                    className="flex min-w-0 items-center gap-2 rounded-lg p-1 hover:bg-secondary/40"
+                  >
+                    <PersonAvatar name={name} src={person?.avatar} />
+                    <div className="min-w-0">
+                      <ChatPersonName name={name} person={person} nameClassName="text-sm font-medium" />
+                      <p className="text-[11px] capitalize text-muted-foreground">{person?.role}</p>
+                    </div>
+                  </Link>
+                </li>
+              );
+            })}
+          </ul>
+        </div>
       ) : null}
 
       {conv.context === "rental" && property ? (

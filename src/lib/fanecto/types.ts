@@ -724,6 +724,7 @@ export interface Authorization {
 
 export type ChatProfile = Pick<User, "id" | "displayName" | "avatar" | "role" | "joinedAt" | "fanectoVerified"> & {
   identityVerified: boolean;
+  verificationStatus?: VerificationStatus;
 };
 
 export interface Conversation {
@@ -790,6 +791,8 @@ export interface ChatMessage {
   replyTo?: MessagePreview;
   likeCount?: number;
   likedByMe?: boolean;
+  /** Public sender card when the messages API includes one. */
+  sender?: ChatProfile;
 }
 
 export interface Review {
