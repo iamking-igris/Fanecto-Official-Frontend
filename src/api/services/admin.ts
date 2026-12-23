@@ -104,10 +104,16 @@ export type AdminRecord = {
   fields: Record<string, string | number | boolean | null>;
   actions: string[];
 };
-export function records(kind: string, page: number, q: string) {
+export function records(
+  kind: string,
+  page: number,
+  q: string,
+  role = "",
+  status = "",
+) {
   return api.get<{ items: AdminRecord[]; total: number }>(
     "/api/v1/admin/operations/" + kind,
-    { query: { page, q } },
+    { query: { page, q, role, status } },
   );
 }
 export function decide(
@@ -135,3 +141,37 @@ export function platformStats() {
     payments: number;
   }>("/api/v1/admin/stats");
 }
+
+export type Metrics = {
+  roles: Record<string, number>;
+  verification: Record<string, number>;
+  listings: Record<string, number>;
+  inspections: Record<string, number>;
+  support: Record<string, number>;
+  payments: Record<string, number>;
+  refunds: Record<string, number>;
+  revenue: {
+    provider: string;
+    status: string;
+    count: number;
+    amount: number;
+    fee: number;
+  }[];
+};
+export const metrics = () => api.get<Metrics>("/api/v1/admin/metrics");
+export const configuration = () =>
+  api.get<Record<string, string | number | boolean>>(
+    "/api/v1/admin/configuration",
+  );
+export const announce = (title: string, message: string, audience: string) =>
+  api.post<{ recipients: number }>("/api/v1/admin/announcements", {
+    title,
+    message,
+    audience,
+    confirmed: true,
+  });
+export const identityDocument = (id: string) =>
+  api.post<{ url: string }>(
+    "/api/v1/admin/identity/" + encodeURIComponent(id) + "/document",
+    {},
+  );
