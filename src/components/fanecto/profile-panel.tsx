@@ -16,6 +16,8 @@ import { formatDate, formatPlace, initials, formatNaira } from "@/lib/fanecto/fo
 import { formatFeeRange, validateFeeRange } from "@/lib/fanecto/inspector-onboarding";
 import { useCurrentFanectoUser, useFanecto } from "@/lib/fanecto/store";
 import { SettingRow } from "./settings-ui";
+import { ServiceAreasEditor } from "./service-areas-editor";
+import { normalizeServiceAreas } from "@/lib/fanecto/service-areas";
 
 export function ProfilePanel() {
   const user = useCurrentFanectoUser();
@@ -32,6 +34,7 @@ export function ProfilePanel() {
   const [campus, setCampus] = useState("");
   const [area, setArea] = useState("");
   const [city, setCity] = useState("");
+  const [serviceAreas, setServiceAreas] = useState<string[]>([]);
   const [saving, setSaving] = useState(false);
   if (!user) return null;
   const showEducation = user.role === "student" || user.role === "seeker";
@@ -45,6 +48,7 @@ export function ProfilePanel() {
     setCampus(user.campus ?? "");
     setArea(user.area);
     setCity(user.city);
+    setServiceAreas(user.serviceAreas ?? []);
     setEditing(true);
   }
 
@@ -66,6 +70,7 @@ export function ProfilePanel() {
       ...(showEducation ? { school: school.trim(), campus: campus.trim() } : {}),
       area: area.trim(),
       city: city.trim(),
+      ...(user?.role === "agent" ? { serviceAreas: normalizeServiceAreas(serviceAreas) } : {}),
     });
     setSaving(false);
     if (!res.ok) return toast.error(res.error ?? "Unable to save name");
@@ -242,6 +247,9 @@ export function ProfilePanel() {
               <Input id="city" className="mt-1.5" value={city} onChange={(e) => setCity(e.target.value)} />
             </div>
           </div>
+          {user.role === "agent" ? (
+            <ServiceAreasEditor value={serviceAreas} onChange={setServiceAreas} />
+          ) : null}
           <div className="flex flex-wrap gap-2">
             <Button type="button" disabled={saving} onClick={saveEdit}>
               {saving ? "Saving…" : "Save"}

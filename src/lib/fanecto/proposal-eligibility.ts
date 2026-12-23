@@ -24,20 +24,38 @@ export function selectedProposalAgent(options: ProposalOptions | null, agentId: 
   );
 }
 
+export function selectedProposalLandlord(options: ProposalOptions | null, landlordId: string) {
+  if (!options || !landlordId) return null;
+  return (
+    options.landlords?.find((row) => row.id === landlordId) ??
+    (options.landlord?.id === landlordId ? options.landlord : null)
+  );
+}
+
 export function proposalBlockReason(input: {
   propertyId: string;
   agentId: string;
+  landlordId?: string;
+  role?: string | null;
   commission: string;
   responsibilities: string;
   options: ProposalOptions | null;
 }): string | null {
-  const { propertyId, agentId, commission, responsibilities, options } = input;
+  const { propertyId, agentId, landlordId, role, commission, responsibilities, options } = input;
   if (!options) return "Proposal options are still loading.";
   if (!propertyId) return "Choose a listing to continue.";
-  if (!agentId) return "Choose an agent to continue.";
+  if (role === "agent") {
+    if (!landlordId) return "Choose a landlord to continue.";
+  } else if (!agentId) {
+    return "Choose an agent to continue.";
+  }
 
   const property = selectedProposalProperty(options, propertyId);
   const agent = selectedProposalAgent(options, agentId);
+  const landlord = landlordId ? selectedProposalLandlord(options, landlordId) : null;
+  if (role === "agent" && landlord && "eligible" in landlord && landlord.eligible === false) {
+    return "This landlord does not have a listing you can propose on.";
+  }
 
   if (property && "can_propose_agreement" in property && property.can_propose_agreement === false) {
     if (options.agreement && options.property_id === propertyId) {
@@ -50,7 +68,10 @@ export function proposalBlockReason(input: {
   }
 
   const pairResolved =
-    options.property_id === propertyId && options.agent_id === agentId;
+    options.property_id === propertyId &&
+    (role === "agent"
+      ? !options.landlord_id || options.landlord_id === landlordId
+      : options.agent_id === agentId);
   if (pairResolved && options.can_propose === false) {
     if (options.agreement) {
       return `This listing already has an ${options.agreement.status} agreement.`;
@@ -70,6 +91,8 @@ export function proposalBlockReason(input: {
 export function canSubmitProposal(input: {
   propertyId: string;
   agentId: string;
+  landlordId?: string;
+  role?: string | null;
   commission: string;
   responsibilities: string;
   options: ProposalOptions | null;

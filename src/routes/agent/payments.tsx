@@ -1,3 +1,4 @@
+import { AgentCommissionLedger } from "@/components/fanecto/agent-commission-ledger";
 import { PayoutSettings } from "@/components/fanecto/payout-settings";
 import { createFileRoute } from "@tanstack/react-router";
 import { RentSchedule, useRentFeed } from "@/components/fanecto/rent-record";
@@ -21,6 +22,7 @@ function View() {
         description="Track requests, agreements and completed rent payments."
       />
       <RentSchedule />
+      <AgentCommissionLedger />
       <PayoutSettings />
     </div>
   );

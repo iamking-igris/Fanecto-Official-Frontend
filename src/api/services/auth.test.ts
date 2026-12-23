@@ -45,6 +45,11 @@ describe("toFanectoUser", () => {
     assert.equal(user.identityDocumentOnFile, true);
   });
 
+  it("maps agent service_areas from /auth/me", () => {
+    const user = toFanectoUser(dto({ role: "agent", service_areas: ["Yaba", "Akoka"] }));
+    assert.deepEqual(user.serviceAreas, ["Yaba", "Akoka"]);
+  });
+
   it("leaves absent strings empty and clears null fees", () => {
     const user = toFanectoUser(
       dto({
@@ -81,6 +86,13 @@ describe("profileUpdateBody", () => {
         inspector_fee_min: 10000,
         inspector_fee_max: null,
       },
+    );
+  });
+
+  it("sends agent service_areas on PATCH /auth/me", () => {
+    assert.deepEqual(
+      profileUpdateBody({ serviceAreas: ["Yaba", "Surulere"] }),
+      { service_areas: ["Yaba", "Surulere"] },
     );
   });
 });

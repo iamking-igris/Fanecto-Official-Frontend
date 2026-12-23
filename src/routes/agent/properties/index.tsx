@@ -10,7 +10,8 @@ import { PropertyPill } from "@/components/fanecto/status-pill";
 import { RoleGate } from "@/components/layout/role-gate";
 import { Button } from "@/components/ui/button";
 import { formatNaira, formatPlace, listingCoverUrl } from "@/lib/fanecto/format";
-import { isAgentInventoryListing, listingKindLabel } from "@/lib/fanecto/property-management";
+import { canProposeOnListing, isAgentInventoryListing, listingKindLabel } from "@/lib/fanecto/property-management";
+import { ProposeAgreementButton } from "@/components/fanecto/propose-agreement-dialog";
 import { useCurrentFanectoUser, useFanecto } from "@/lib/fanecto/store";
 import { canPublishAgent } from "@/lib/fanecto/agent-listing-policy";
 import type { Property } from "@/lib/fanecto/types";
@@ -127,6 +128,7 @@ function View() {
 }
 
 function AgentListingRow({ property }: { property: Property }) {
+  const user = useCurrentFanectoUser();
   const cover = listingCoverUrl(property);
   const kind = listingKindLabel(property) ?? (property.landlordId && property.agentId === property.landlordId ? "Your Listing" : property.agentManaged ? "Managed" : "Your Listing");
   const landlordName = property.management?.landlord?.displayName ?? property.landlord?.displayName;
@@ -169,6 +171,13 @@ function AgentListingRow({ property }: { property: Property }) {
               View agreement
             </Link>
           </Button>
+        ) : null}
+        {canProposeOnListing(property, user?.id, user?.role) ? (
+          <ProposeAgreementButton
+            propertyId={property.id}
+            landlordId={property.landlordId}
+            label="Send proposal"
+          />
         ) : null}
       </div>
     </li>

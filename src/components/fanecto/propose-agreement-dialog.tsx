@@ -27,13 +27,14 @@ import {
   parseAgreementCommission,
   proposalBlockReason,
 } from "@/lib/fanecto/proposal-eligibility";
-import { useFanecto } from "@/lib/fanecto/store";
+import { useCurrentFanectoUser, useFanecto } from "@/lib/fanecto/store";
 
 export function ProposeAgreementDialog({
   open,
   onOpenChange,
   propertyId,
   agentId,
+  landlordId,
   conversationId,
   onProposed,
 }: {
@@ -41,16 +42,20 @@ export function ProposeAgreementDialog({
   onOpenChange: (open: boolean) => void;
   propertyId?: string;
   agentId?: string;
+  landlordId?: string;
   conversationId?: string;
   onProposed?: (agreementId: string) => void;
 }) {
   const navigate = useNavigate();
+  const user = useCurrentFanectoUser();
+  const isAgent = user?.role === "agent";
   const loadMyProperties = useFanecto((s) => s.loadMyProperties);
   const [options, setOptions] = useState<ProposalOptions | null>(null);
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState("");
   const [property, setProperty] = useState(propertyId ?? "");
   const [agent, setAgent] = useState(agentId ?? "");
+  const [landlord, setLandlord] = useState(landlordId ?? "");
   const [commission, setCommission] = useState(String(DEFAULT_AGREEMENT_COMMISSION));
   const [responsibilities, setResponsibilities] = useState(DEFAULT_AGREEMENT_RESPONSIBILITIES);
   const [busy, setBusy] = useState(false);
@@ -66,14 +71,16 @@ export function ProposeAgreementDialog({
     setError("");
     getProposalOptions({
       property_id: propertyId,
-      agent_id: agentId,
+      agent_id: isAgent ? user?.id : agentId,
+      landlord_id: landlordId,
       conversation_id: conversationId,
     })
       .then((row) => {
         if (!active) return;
         setOptions(row);
         setProperty(row.property_id ?? propertyId ?? "");
-        setAgent(row.agent_id ?? agentId ?? "");
+        setAgent(row.agent_id ?? agentId ?? user?.id ?? "");
+        setLandlord(row.landlord_id ?? landlordId ?? "");
         setCommission(String(row.defaults?.commission ?? DEFAULT_AGREEMENT_COMMISSION));
         setResponsibilities(row.defaults?.responsibilities ?? DEFAULT_AGREEMENT_RESPONSIBILITIES);
         setHydrated(true);
@@ -87,15 +94,16 @@ export function ProposeAgreementDialog({
     return () => {
       active = false;
     };
-  }, [open, propertyId, agentId, conversationId]);
+  }, [open, propertyId, agentId, landlordId, conversationId, isAgent, user?.id]);
 
   useEffect(() => {
     if (!open || !hydrated) return;
-    if (!property && !agent) return;
+    if (!property && !agent && !landlord) return;
     let active = true;
     getProposalOptions({
       property_id: property || undefined,
-      agent_id: agent || undefined,
+      agent_id: (isAgent ? user?.id : agent) || undefined,
+      landlord_id: landlord || undefined,
       conversation_id: conversationId,
     })
       .then((row) => {
@@ -109,17 +117,24 @@ export function ProposeAgreementDialog({
     return () => {
       active = false;
     };
-  }, [open, hydrated, property, agent, conversationId]);
+  }, [open, hydrated, property, agent, landlord, conversationId, isAgent, user?.id]);
 
-  const eligibleProperties = (options?.properties ?? []).filter(
-    (row) => row.can_propose_agreement !== false || row.id === property,
-  );
+  const eligibleProperties = (options?.properties ?? []).filter((row) => {
+    if (row.can_propose_agreement === false && row.id !== property) return false;
+    if (isAgent && landlord && row.landlord_id && row.landlord_id !== landlord) return false;
+    return true;
+  });
   const eligibleAgents = (options?.agents ?? []).filter(
     (row) => row.eligible || row.id === agent,
   );
+  const eligibleLandlords = (options?.landlords ?? []).filter(
+    (row) => row.eligible !== false || row.id === landlord,
+  );
   const submitInput = {
     propertyId: property,
-    agentId: agent,
+    agentId: isAgent ? (user?.id ?? agent) : agent,
+    landlordId: landlord,
+    role: user?.role,
     commission,
     responsibilities,
     options,
@@ -127,27 +142,33 @@ export function ProposeAgreementDialog({
   const blockReason = proposalBlockReason(submitInput);
   const canSubmit = canSubmitProposal(submitInput);
   const showBlockReason =
-    Boolean(property && agent && blockReason) &&
+    Boolean(property && (isAgent ? landlord : agent) && blockReason) &&
     blockReason !== "Choose a listing to continue." &&
-    blockReason !== "Choose an agent to continue.";
+    blockReason !== "Choose an agent to continue." &&
+    blockReason !== "Choose a landlord to continue.";
 
   async function submit() {
     const parsedCommission = parseAgreementCommission(commission);
-    if (!property || !agent || parsedCommission == null || !canSubmit) return;
+    const resolvedAgent = isAgent ? (user?.id ?? agent) : agent;
+    if (!property || !resolvedAgent || parsedCommission == null || !canSubmit) return;
+    if (isAgent && !landlord) return;
     setBusy(true);
     try {
       const agreement = await proposeAgreement({
         property_id: property,
-        agent_id: agent,
+        ...(isAgent ? { landlord_id: landlord } : { agent_id: resolvedAgent }),
         commission: parsedCommission,
         responsibilities: responsibilities.trim() || DEFAULT_AGREEMENT_RESPONSIBILITIES,
         conversation_id: conversationId,
       });
-      toast.success("Proposal sent to the agent.");
+      toast.success(isAgent ? "Proposal sent to the landlord." : "Proposal sent to the agent.");
       onOpenChange(false);
       void loadMyProperties({ force: true });
       onProposed?.(agreement.id);
-      await navigate({ to: "/landlord/agreements/$id", params: { id: agreement.id } });
+      await navigate({
+        to: isAgent ? "/agent/agreements/$id" : "/landlord/agreements/$id",
+        params: { id: agreement.id },
+      });
     } catch (err) {
       toast.error(err instanceof Error ? err.message : "Could not send the proposal.");
     } finally {
@@ -159,9 +180,11 @@ export function ProposeAgreementDialog({
     <Dialog open={open} onOpenChange={onOpenChange}>
       <DialogContent className="max-h-[90vh] overflow-y-auto">
         <DialogHeader>
-          <DialogTitle>Propose a management agreement</DialogTitle>
+          <DialogTitle>{isAgent ? "Send a management proposal" : "Propose a management agreement"}</DialogTitle>
           <DialogDescription>
-            Assign an agent to this listing. Default terms are 10% commission and standard enquiry handling.
+            {isAgent
+              ? "Choose a landlord listing, set commission, and describe how you will manage it. Default terms are 10% commission and standard enquiry handling."
+              : "Assign an agent to this listing. Default terms are 10% commission and standard enquiry handling."}
           </DialogDescription>
         </DialogHeader>
         {loading ? <p role="status">Loading proposal options…</p> : null}
@@ -172,6 +195,27 @@ export function ProposeAgreementDialog({
         ) : null}
         {!loading && !error ? (
           <div className="space-y-4">
+            {isAgent ? (
+              <div className="space-y-1.5">
+                <Label htmlFor="proposal-landlord">Landlord</Label>
+                <select
+                  id="proposal-landlord"
+                  className="h-11 w-full rounded-lg border bg-background px-3"
+                  value={landlord}
+                  onChange={(e) => {
+                    setLandlord(e.target.value);
+                    setProperty("");
+                  }}
+                >
+                  <option value="">Choose a landlord</option>
+                  {eligibleLandlords.map((row) => (
+                    <option key={row.id} value={row.id}>
+                      {row.displayName}
+                    </option>
+                  ))}
+                </select>
+              </div>
+            ) : null}
             <div className="space-y-1.5">
               <Label htmlFor="proposal-property">Listing</Label>
               <select
@@ -188,23 +232,25 @@ export function ProposeAgreementDialog({
                 ))}
               </select>
             </div>
-            <div className="space-y-1.5">
-              <Label htmlFor="proposal-agent">Agent</Label>
-              <select
-                id="proposal-agent"
-                className="h-11 w-full rounded-lg border bg-background px-3"
-                value={agent}
-                onChange={(e) => setAgent(e.target.value)}
-              >
-                <option value="">Choose an agent</option>
-                {eligibleAgents.map((row) => (
-                  <option key={row.id} value={row.id}>
-                    {row.displayName}
-                  </option>
-                ))}
-              </select>
-            </div>
-            {options?.agent && !options.agent.eligible ? (
+            {!isAgent ? (
+              <div className="space-y-1.5">
+                <Label htmlFor="proposal-agent">Agent</Label>
+                <select
+                  id="proposal-agent"
+                  className="h-11 w-full rounded-lg border bg-background px-3"
+                  value={agent}
+                  onChange={(e) => setAgent(e.target.value)}
+                >
+                  <option value="">Choose an agent</option>
+                  {eligibleAgents.map((row) => (
+                    <option key={row.id} value={row.id}>
+                      {row.displayName}
+                    </option>
+                  ))}
+                </select>
+              </div>
+            ) : null}
+            {!isAgent && options?.agent && !options.agent.eligible ? (
               <p className="text-sm text-muted-foreground">This agent still needs verification before managing listings.</p>
             ) : null}
             {options?.agreement ? (
@@ -256,12 +302,14 @@ export function ProposeAgreementDialog({
 export function ProposeAgreementButton({
   propertyId,
   agentId,
+  landlordId,
   conversationId,
   label = "Propose Agreement",
   variant = "outline",
 }: {
   propertyId?: string;
   agentId?: string;
+  landlordId?: string;
   conversationId?: string;
   label?: string;
   variant?: "default" | "outline";
@@ -277,6 +325,7 @@ export function ProposeAgreementButton({
         onOpenChange={setOpen}
         propertyId={propertyId}
         agentId={agentId}
+        landlordId={landlordId}
         conversationId={conversationId}
       />
     </>

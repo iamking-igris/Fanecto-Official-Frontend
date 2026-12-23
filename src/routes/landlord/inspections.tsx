@@ -12,6 +12,7 @@ import {
   InspectionRefundNotice,
 } from "@/components/fanecto/cancel-inspection-dialog";
 import { InspectionReschedulePanel } from "@/components/fanecto/inspection-reschedule";
+import { ViewInspectionReportButton } from "@/components/fanecto/inspection-report-dialog";
 import { RoleGate } from "@/components/layout/role-gate";
 import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
@@ -183,11 +184,14 @@ function View() {
                     <InspectionPill status={i.status} />
                   </div>
                   <InspectionReschedulePanel inspection={i} compact />
-                  {["cancelled", "access_declined", "no_show"].includes(i.status) ? (
-                    <InspectionRefundNotice inspection={i} />
-                  ) : (
-                    <CancelInspectionButton inspectionId={i.id} />
-                  )}
+                  <div className="flex flex-wrap gap-2">
+                    <ViewInspectionReportButton inspection={i} />
+                    {["cancelled", "access_declined", "no_show"].includes(i.status) ? (
+                      <InspectionRefundNotice inspection={i} />
+                    ) : (
+                      <CancelInspectionButton inspectionId={i.id} />
+                    )}
+                  </div>
                 </li>
               );
             })}

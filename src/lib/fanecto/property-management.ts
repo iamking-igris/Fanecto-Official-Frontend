@@ -123,12 +123,33 @@ export function listingContact(property: Property): PublicPerson | null {
   return property.inquiryContact ?? property.landlord ?? property.managingAgent ?? null;
 }
 
-export function canProposeOnListing(property: Property, userId?: string | null): boolean {
+export function canProposeOnListing(
+  property: Property,
+  userId?: string | null,
+  role?: string | null,
+): boolean {
   if (typeof property.canProposeAgreement === "boolean") return property.canProposeAgreement;
-  if (!userId || property.landlordId !== userId) return false;
+  if (!userId) return false;
   if (property.agentManaged) return false;
-  if (property.agentId && property.agentId !== userId) return false;
   const status = property.management?.status;
   if (status === "pending" || status === "active") return false;
+  if (role === "agent") {
+    if (property.landlordId === userId) return false;
+    if (property.agentId && property.agentId !== userId) return false;
+    return true;
+  }
+  if (property.landlordId !== userId) return false;
+  if (property.agentId && property.agentId !== userId) return false;
   return true;
+}
+
+export function managedListingDeleteNote(
+  property: Property,
+  userId: string,
+  role?: string | null,
+): string | null {
+  if (role !== "agent" || !userId) return null;
+  if (canDeleteListing(property, userId, role)) return null;
+  if (property.landlordId === userId) return null;
+  return "Only the property owner can delete a managed listing.";
 }

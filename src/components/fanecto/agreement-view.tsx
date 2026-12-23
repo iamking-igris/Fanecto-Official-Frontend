@@ -11,6 +11,7 @@ import {
 import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
+import { ProposeAgreementButton } from "@/components/fanecto/propose-agreement-dialog";
 import { useCurrentFanectoUser, useFanecto } from "@/lib/fanecto/store";
 import { formatDateTime } from "@/lib/fanecto/format";
 import {
@@ -84,6 +85,9 @@ export function AgreementList({
           <Button asChild>
             <Link to="/landlord/agents">Find an agent</Link>
           </Button>
+        )}
+        {role === "agent" && (
+          <ProposeAgreementButton label="Send proposal" variant="default" />
         )}
       </div>
       <p className="text-sm text-muted-foreground">
