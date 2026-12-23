@@ -1,7 +1,9 @@
 import { useEffect, useState } from "react";
 import { ShieldCheck } from "lucide-react";
 import { toast } from "sonner";
+import { CopyIdButton, PersonChip } from "@/components/fanecto/admin-record-card";
 import { Button } from "@/components/ui/button";
+import { humanizeRole, humanizeStatus } from "@/lib/fanecto/admin-display";
 import {
   Dialog,
   DialogContent,
@@ -65,21 +67,32 @@ function RecordView({
   }
   return (
     <div className="space-y-3 text-sm">
-      <div className="flex items-center justify-between gap-2">
-        <strong>{account.name}</strong>
-        <span
-          className={
-            account.status === "active"
-              ? "text-emerald-700"
-              : "text-destructive"
-          }
-        >
-          {account.status}
-        </span>
+      <div className="flex items-start justify-between gap-2">
+        <div className="min-w-0">
+          <strong>{account.title || account.display?.user?.name || account.name}</strong>
+          {(account.subtitle || account.email || account.role) && (
+            <p className="text-xs text-muted-foreground">
+              {account.subtitle ||
+                [account.email, humanizeRole(account.role)].filter(Boolean).join(" · ")}
+            </p>
+          )}
+        </div>
+        <div className="flex items-center gap-1">
+          <span
+            className={
+              account.status === "active"
+                ? "text-emerald-700"
+                : "text-destructive"
+            }
+          >
+            {humanizeStatus(account.status)}
+          </span>
+          {admin ? <CopyIdButton id={account.id} tone="default" /> : null}
+        </div>
       </div>
-      {admin && (
-        <p className="text-xs text-muted-foreground break-all">{account.id}</p>
-      )}
+      {admin && account.display?.user ? (
+        <PersonChip person={account.display.user} tone="default" />
+      ) : null}
       <div className="flex gap-1">
         {[0, 1, 2, 3].map((i) => (
           <span
@@ -109,7 +122,7 @@ function RecordView({
       {account.cases.map((c) => (
         <div key={c.id} className="border-t pt-3 space-y-2 break-words">
           <p className="text-xs text-muted-foreground">
-            {new Date(c.created).toLocaleString()} · {c.source} · {c.state}
+            {new Date(c.created).toLocaleString()} · {humanizeStatus(c.source)} · {humanizeStatus(c.state)}
           </p>
           <p className="font-medium">{c.reason}</p>
           {c.evidence && (
@@ -263,7 +276,7 @@ export function SafetyQueue() {
                   className="rounded-xl border bg-card text-card-foreground p-4"
                 >
                   <summary className="cursor-pointer text-sm">
-                    {r.name} · {r.status} · {r.flags}/4 flags{" "}
+                    {r.title || r.display?.user?.name || r.name} · {humanizeStatus(r.status)} · {r.flags}/4 flags{" "}
                     {r.cases.some(
                       (c) =>
                         c.state === "pending" || (c.appeal && !c.resolution),

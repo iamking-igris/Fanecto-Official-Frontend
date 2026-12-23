@@ -6,13 +6,16 @@ import { useCurrentFanectoUser } from "@/lib/fanecto/store";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { formatNaira } from "@/lib/fanecto/format";
+import { CopyIdButton, PersonChip } from "@/components/fanecto/admin-record-card";
+import { humanizeKind, humanizeRole, humanizeStatus } from "@/lib/fanecto/admin-display";
+import { mapAdminUserCard, type AdminUserCard } from "@/api/services/admin";
 
 const base = "/api/v1/payouts";
 type Account = { bank: string; last4: string; name: string; version: string };
 type Person = { uid: string; profile: string; role: string; mismatch: boolean; account: Account | null };
-type Item = { payment: string; amount: number; kind: string; people: Person[]; commission?: number | null };
-type RecordRow = { reference: string; payment: string; amount: number; status: string; kind: string; last4: string; created: string };
-type RefundRow = { id: string; payment: string; reference?: string; amount: number; status: string; reason?: string };
+type Item = { payment: string; amount: number; kind: string; people: Person[]; commission?: number | null; title?: string; subtitle?: string | null; payer?: AdminUserCard | null };
+type RecordRow = { reference: string; payment: string; amount: number; status: string; kind: string; last4: string; created: string; title?: string; recipient?: AdminUserCard | null };
+type RefundRow = { id: string; payment: string; reference?: string; amount: number; status: string; reason?: string; title?: string; subtitle?: string | null; payer?: AdminUserCard | null };
 type Data = { mode?: "test" | "live"; account?: Account | null; items?: Item[]; history: RecordRow[]; refunds?: RefundRow[] };
 type Bank = { name: string; code: string };
 type Match = { name: string; bank: string; proof: string };
@@ -110,7 +113,8 @@ function Panel({ admin, section }: { admin: boolean; section: "all" | "payouts" 
     {admin && section !== "refunds" && data?.items?.map(item => <Review key={item.payment + item.people.map(x=>x.account?.version).join()} item={item} live={data.mode === "live"} busy={busy} action={action} />)}
     {admin && section !== "refunds" && data && !data.items?.length && <p>No eligible payments awaiting approval.</p>}
     {admin && section !== "payouts" && !!data?.refunds?.length && <div className="space-y-3 border-t pt-3"><h3 className="font-medium">Refund requests</h3>
-      {data.refunds.map(r => <div key={r.id} className="rounded-xl border p-3 text-sm space-y-2"><strong>{formatNaira(r.amount)} · {r.status}</strong><p>{r.reason?.replace(/_/g, " ")} · {r.reference}</p>
+      {data.refunds.map(r => <div key={r.id} className="rounded-xl border p-3 text-sm space-y-2"><div className="flex items-start justify-between gap-2"><strong>{r.title || `${formatNaira(r.amount)} refund`}</strong><CopyIdButton id={r.id} tone="default" /></div><p>{humanizeStatus(r.status)}{r.subtitle ? ` · ${r.subtitle}` : ""}{r.reason ? ` · ${humanizeStatus(r.reason)}` : ""}</p>
+        {mapAdminUserCard(r.payer) ? <PersonChip person={mapAdminUserCard(r.payer)!} tone="default" /> : null}
         {r.status === "initiated" ? <Button disabled={busy} onClick={() => {
           if (data.mode !== "live" || window.confirm("Submit this real refund?")) void action("/refunds/"+r.id+"/send");
         }}>Submit refund</Button> : <Button disabled={busy} variant="outline" onClick={() => void action("/refunds/"+r.id+"/verify")}>Verify refund</Button>}
@@ -120,9 +124,9 @@ function Panel({ admin, section }: { admin: boolean; section: "all" | "payouts" 
     {data && section !== "refunds" && <h3 className="font-medium">Payout history</h3>}
     {data && section !== "refunds" && !data.history.length && <p className="text-sm text-muted-foreground">Approved payouts will appear here.</p>}
     {section !== "refunds" && data?.history.map(row => <div className="space-y-1 border-t pt-3 text-sm" key={row.reference}>
-      <strong>{formatNaira(row.amount)} · {row.status}</strong>
-      <p>{row.kind} · ••••{row.last4} · {new Date(row.created).toLocaleDateString()}</p>
-      <p className="break-all text-xs text-muted-foreground">{row.reference}</p>
+      <div className="flex items-start justify-between gap-2"><strong>{row.title || `${formatNaira(row.amount)} · ${humanizeStatus(row.status)}`}</strong></div>
+      <p>{humanizeKind(row.kind)} · {humanizeStatus(row.status)} · ••••{row.last4} · {new Date(row.created).toLocaleDateString()}</p>
+      {mapAdminUserCard(row.recipient) ? <PersonChip person={mapAdminUserCard(row.recipient)!} tone="default" /> : null}
       {admin && row.status === "approved" && <Button disabled={busy} onClick={() => {
         if (data.mode !== "live" || window.confirm("Send this real bank transfer of " + formatNaira(row.amount) + "?")) void action("/send/"+row.reference);
       }}>{data.mode === "live" ? "Send live transfer" : "Send test transfer"}</Button>}
@@ -205,9 +209,15 @@ function Review({item,live,busy,action}:{item:Item;live:boolean;busy:boolean;act
     e.preventDefault();
     void action("/review/"+item.payment,{versions:item.people.map(p=>p.account?.version),commission:shared?Number(fee):null,reviewed:true});
   }}>
-    <strong>{item.kind} · {formatNaira(item.amount)}</strong>
-    <p className="break-all">{item.payment}</p>
-    {item.people.map(p=><div key={p.uid}><p>{p.role} · {p.profile}</p>
+    <div className="flex items-start justify-between gap-2">
+      <div>
+        <strong>{item.title || `${humanizeKind(item.kind)} · ${formatNaira(item.amount)}`}</strong>
+        {item.subtitle ? <p className="text-muted-foreground">{item.subtitle}</p> : null}
+      </div>
+      <CopyIdButton id={item.payment} tone="default" />
+    </div>
+    {mapAdminUserCard(item.payer) ? <PersonChip person={mapAdminUserCard(item.payer)!} label="Payer" tone="default" /> : null}
+    {item.people.map(p=><div key={p.uid}><p>{humanizeRole(p.role)} · {p.profile}</p>
       {p.account ? <p>{p.account.name} · {p.account.bank} · ••••{p.account.last4}</p> : <p>No payout account</p>}
       {p.mismatch && <p className="text-destructive">Names differ. Check authorization before approval.</p>}
     </div>)}

@@ -1,5 +1,4 @@
 import { useState, useEffect } from "react";
-import { FanectoVerifiedBadge } from "@/components/fanecto/badges";
 import { Button } from "@/components/ui/button";
 import {
   Dialog,
@@ -10,6 +9,11 @@ import {
   DialogFooter,
 } from "@/components/ui/dialog";
 import * as admin from "@/api/services/admin";
+import {
+  AdminRecordCard,
+  actionLabel,
+} from "@/components/fanecto/admin-record-card";
+import { presentAdminCard, humanizeRole, humanizeStatus } from "@/lib/fanecto/admin-display";
 
 export const queues = {
   people: "People & badges",
@@ -101,7 +105,7 @@ export function Queue({ kind }: { kind: Kind }) {
         <input
           aria-label="Search records"
           className="min-w-0 grow rounded-lg border bg-transparent p-2"
-          placeholder="Search by name, ID or status"
+          placeholder="Search by name, email, title or ID"
           value={q}
           maxLength={100}
           onChange={(e) => {
@@ -141,7 +145,7 @@ export function Queue({ kind }: { kind: Kind }) {
                   ]
             ).map((r) => (
               <option key={r} value={r}>
-                {r}
+                {humanizeRole(r)}
               </option>
             ))}
           </select>
@@ -160,7 +164,7 @@ export function Queue({ kind }: { kind: Kind }) {
               : ["active", "restricted", "suspended"]
             ).map((s) => (
               <option key={s} value={s}>
-                {s}
+                {humanizeStatus(s)}
               </option>
             ))}
           </select>
@@ -178,40 +182,7 @@ export function Queue({ kind }: { kind: Kind }) {
             key={r.id}
             className="surface-ops space-y-3 p-4 text-sm [overflow-wrap:anywhere]"
           >
-            <div className="flex flex-wrap justify-between gap-2">
-              <strong className="flex min-w-0 items-center gap-1.5">
-                <span className="min-w-0 break-words">{String(
-                  r.fields.display_name ||
-                    r.fields.title ||
-                    r.fields.subject ||
-                    r.fields.action ||
-                    r.id,
-                )}</span>
-                {(r.fields.role === "agent" || r.fields.role === "landlord" || r.fields.role === "inspector") && <FanectoVerifiedBadge user={{role: r.fields.role, fanectoVerified: r.fields.fanecto_verified === true}} compact />}
-              </strong>
-              <time>{new Date(r.date).toLocaleString("en-NG")}</time>
-            </div>
-            <dl className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
-              {Object.entries({ ...r.fields, id: r.id })
-                .filter(([, v]) => v != null)
-                .map(([k, v]) => (
-                  <div key={k}>
-                    <dt className="text-xs capitalize opacity-70">
-                      {k.replaceAll("_", " ")}
-                    </dt>
-                    <dd>
-                      {typeof v === "boolean"
-                        ? v
-                          ? "Yes"
-                          : "No"
-                        : typeof v === "number" &&
-                            ["amount", "total_payable"].includes(k)
-                          ? "₦" + Number(v).toLocaleString("en-NG")
-                          : String(v)}
-                    </dd>
-                  </div>
-                ))}
-            </dl>
+            <AdminRecordCard kind={kind} record={r} />
             {kind === "identity" && r.fields.document_on_file && (
               <div className="flex flex-wrap items-center gap-2">
                 <Button
@@ -250,32 +221,30 @@ export function Queue({ kind }: { kind: Kind }) {
                 )}
               </div>
             )}
-            {r.actions.map((action) => (
-              <Button
-                key={action}
-                disabled={
-                  busy ||
-                  (kind === "identity" &&
-                    action === "approve" &&
-                    document?.id !== r.id)
-                }
-                size="sm"
-                className="mr-2 capitalize"
-                onClick={() => {
-                  setReason("");
-                  choose({
-                    id: r.id,
-                    action,
-                    name: String(
-                      r.fields.display_name || r.fields.title || r.id,
-                    ),
-                  });
-                }}
-              >
-                {action}
-                {["people", "badges"].includes(kind) ? " Fanecto Verified" : ""}
-              </Button>
-            ))}
+            <div className="flex flex-wrap gap-2">
+              {r.actions.map((action) => (
+                <Button
+                  key={action}
+                  disabled={
+                    busy ||
+                    (kind === "identity" &&
+                      action === "approve" &&
+                      document?.id !== r.id)
+                  }
+                  size="sm"
+                  onClick={() => {
+                    setReason("");
+                    choose({
+                      id: r.id,
+                      action,
+                      name: presentAdminCard(kind, r).actionName,
+                    });
+                  }}
+                >
+                  {actionLabel(kind, action)}
+                </Button>
+              ))}
+            </div>
           </article>
         ))}
       </div>
@@ -300,7 +269,7 @@ export function Queue({ kind }: { kind: Kind }) {
       >
         <DialogContent className="text-foreground">
           <DialogHeader>
-            <DialogTitle className="capitalize">{decision?.action}</DialogTitle>
+            <DialogTitle>{actionLabel(kind, decision?.action || "")}</DialogTitle>
             <DialogDescription>
               Record your reason for this decision on {decision?.name}. It will
               be audited.

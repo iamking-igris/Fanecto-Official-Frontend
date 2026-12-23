@@ -71,6 +71,9 @@ export interface AuditLogDto {
   target: string;
   reason: string | null;
   created_at: string;
+  title?: string | null;
+  subtitle?: string | null;
+  display?: unknown;
 }
 
 /** Backend audit row → frontend `AuditLog`. */
@@ -98,12 +101,353 @@ export function listAuditLogs(limit = 100): Promise<AuditLog[]> {
     });
 }
 
+export type AdminFieldValue = string | number | boolean | null;
+
+export type AdminUserCard = {
+  id: string;
+  name: string;
+  email: string | null;
+  role: string | null;
+  avatar_url: string | null;
+};
+
+export type AdminPropertyCard = {
+  id: string;
+  title: string;
+  area: string | null;
+  location: string | null;
+  status: string | null;
+};
+
+export type AdminInspectionCard = {
+  id: string;
+  property_title: string | null;
+  scheduled_at: string | null;
+  status: string | null;
+};
+
+export type AdminPaymentCard = {
+  id: string;
+  amount: number | null;
+  kind: string | null;
+  status: string | null;
+};
+
+export type AdminRoommateListingCard = {
+  id: string;
+  title: string;
+  location: string | null;
+  status: string | null;
+};
+
+export type AdminTargetCard = {
+  kind: string;
+  id: string | null;
+  label: string;
+  user?: AdminUserCard | null;
+  property?: AdminPropertyCard | null;
+  inspection?: AdminInspectionCard | null;
+  payment?: AdminPaymentCard | null;
+  value?: string | null;
+};
+
+export type AdminDisplay = {
+  user?: AdminUserCard | null;
+  author?: AdminUserCard | null;
+  reviewer?: AdminUserCard | null;
+  target?: AdminUserCard | AdminTargetCard | null;
+  property?: AdminPropertyCard | null;
+  owner?: AdminUserCard | null;
+  agent?: AdminUserCard | null;
+  landlord?: AdminUserCard | null;
+  inspector?: AdminUserCard | null;
+  seeker?: AdminUserCard | null;
+  payer?: AdminUserCard | null;
+  from_user?: AdminUserCard | null;
+  to_user?: AdminUserCard | null;
+  creator?: AdminUserCard | null;
+  actor?: AdminUserCard | null;
+  inspection?: AdminInspectionCard | null;
+  payment?: AdminPaymentCard | null;
+  roommate_listing?: AdminRoommateListingCard | null;
+  participants?: AdminUserCard[];
+  rating?: number | null;
+  comment?: string | null;
+  hidden?: boolean | null;
+  created_at?: string | null;
+  target_role?: string | null;
+};
+
 export type AdminRecord = {
   id: string;
   date: string;
-  fields: Record<string, string | number | boolean | null>;
+  fields: Record<string, AdminFieldValue>;
   actions: string[];
+  title: string;
+  subtitle: string;
+  display: AdminDisplay;
 };
+
+const UUID_RE =
+  /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+
+function asRecord(value: unknown): Record<string, unknown> | null {
+  return value && typeof value === "object" && !Array.isArray(value)
+    ? (value as Record<string, unknown>)
+    : null;
+}
+
+function asText(value: unknown): string {
+  if (typeof value === "string") return value.trim();
+  if (typeof value === "number" && Number.isFinite(value)) return String(value);
+  return "";
+}
+
+function asNullableText(value: unknown): string | null {
+  const text = asText(value);
+  return text ? text : null;
+}
+
+function asNumber(value: unknown): number | null {
+  if (typeof value === "number" && Number.isFinite(value)) return value;
+  if (typeof value === "string" && value.trim() && Number.isFinite(Number(value))) {
+    return Number(value);
+  }
+  return null;
+}
+
+function asBoolean(value: unknown): boolean | null {
+  if (typeof value === "boolean") return value;
+  if (value === 1 || value === "1" || value === "true") return true;
+  if (value === 0 || value === "0" || value === "false") return false;
+  return null;
+}
+
+function looksLikeUuid(value: string): boolean {
+  return UUID_RE.test(value.trim());
+}
+
+function humanLabel(value: unknown, fallback = ""): string {
+  const text = asText(value);
+  if (!text || looksLikeUuid(text)) return fallback;
+  return text;
+}
+
+/** Parse a resolved user card. Missing or malformed payloads become null. */
+export function mapAdminUserCard(value: unknown): AdminUserCard | null {
+  const row = asRecord(value);
+  if (!row) return null;
+  const id = asText(row.id);
+  const name = humanLabel(row.name) || humanLabel(row.email) || "";
+  if (!id && !name) return null;
+  return {
+    id,
+    name: name || "Unknown user",
+    email: asNullableText(row.email),
+    role: asNullableText(row.role),
+    avatar_url: asNullableText(row.avatar_url),
+  };
+}
+
+/** Parse a resolved property card. Missing or malformed payloads become null. */
+export function mapAdminPropertyCard(value: unknown): AdminPropertyCard | null {
+  const row = asRecord(value);
+  if (!row) return null;
+  const id = asText(row.id);
+  const title = humanLabel(row.title);
+  if (!id && !title) return null;
+  return {
+    id,
+    title: title || "Unknown property",
+    area: asNullableText(row.area),
+    location: asNullableText(row.location),
+    status: asNullableText(row.status),
+  };
+}
+
+export function mapAdminInspectionCard(
+  value: unknown,
+): AdminInspectionCard | null {
+  const row = asRecord(value);
+  if (!row) return null;
+  const id = asText(row.id);
+  if (!id && !asText(row.property_title) && !asText(row.status)) return null;
+  return {
+    id,
+    property_title: humanLabel(row.property_title) || null,
+    scheduled_at: asNullableText(row.scheduled_at),
+    status: asNullableText(row.status),
+  };
+}
+
+export function mapAdminPaymentCard(value: unknown): AdminPaymentCard | null {
+  const row = asRecord(value);
+  if (!row) return null;
+  const id = asText(row.id);
+  const amount = asNumber(row.amount);
+  if (!id && amount == null && !asText(row.kind) && !asText(row.status)) {
+    return null;
+  }
+  return {
+    id,
+    amount,
+    kind: asNullableText(row.kind),
+    status: asNullableText(row.status),
+  };
+}
+
+export function mapAdminRoommateListingCard(
+  value: unknown,
+): AdminRoommateListingCard | null {
+  const row = asRecord(value);
+  if (!row) return null;
+  const id = asText(row.id);
+  const title = humanLabel(row.title);
+  if (!id && !title) return null;
+  return {
+    id,
+    title: title || "Roommate listing",
+    location: asNullableText(row.location),
+    status: asNullableText(row.status),
+  };
+}
+
+function mapAdminTarget(value: unknown): AdminUserCard | AdminTargetCard | null {
+  const row = asRecord(value);
+  if (!row) return null;
+  if ("label" in row || "kind" in row) {
+    const user = mapAdminUserCard(row.user);
+    const property = mapAdminPropertyCard(row.property);
+    const inspection = mapAdminInspectionCard(row.inspection);
+    const payment = mapAdminPaymentCard(row.payment);
+    const label =
+      humanLabel(row.label) ||
+      user?.name ||
+      property?.title ||
+      inspection?.property_title ||
+      "Related record";
+    return {
+      kind: asText(row.kind) || "record",
+      id: asNullableText(row.id),
+      label,
+      ...(user ? { user } : {}),
+      ...(property ? { property } : {}),
+      ...(inspection ? { inspection } : {}),
+      ...(payment ? { payment } : {}),
+      value: humanLabel(row.value) || null,
+    };
+  }
+  return mapAdminUserCard(row);
+}
+
+function mapFields(value: unknown): Record<string, AdminFieldValue> {
+  const row = asRecord(value);
+  if (!row) return {};
+  const fields: Record<string, AdminFieldValue> = {};
+  for (const [key, raw] of Object.entries(row)) {
+    if (
+      raw == null ||
+      typeof raw === "string" ||
+      typeof raw === "number" ||
+      typeof raw === "boolean"
+    ) {
+      fields[key] = raw ?? null;
+    }
+  }
+  return fields;
+}
+
+/** Parse the additive `display` object. Unknown keys are ignored. */
+export function mapAdminDisplay(value: unknown): AdminDisplay {
+  const row = asRecord(value);
+  if (!row) return {};
+  const participants = Array.isArray(row.participants)
+    ? row.participants
+        .map((item) => mapAdminUserCard(item))
+        .filter((item): item is AdminUserCard => item != null)
+    : undefined;
+  return {
+    user: mapAdminUserCard(row.user),
+    author: mapAdminUserCard(row.author),
+    reviewer: mapAdminUserCard(row.reviewer),
+    target: mapAdminTarget(row.target),
+    property: mapAdminPropertyCard(row.property),
+    owner: mapAdminUserCard(row.owner),
+    agent: mapAdminUserCard(row.agent),
+    landlord: mapAdminUserCard(row.landlord),
+    inspector: mapAdminUserCard(row.inspector),
+    seeker: mapAdminUserCard(row.seeker),
+    payer: mapAdminUserCard(row.payer),
+    from_user: mapAdminUserCard(row.from_user),
+    to_user: mapAdminUserCard(row.to_user),
+    creator: mapAdminUserCard(row.creator),
+    actor: mapAdminUserCard(row.actor),
+    inspection: mapAdminInspectionCard(row.inspection),
+    payment: mapAdminPaymentCard(row.payment),
+    roommate_listing: mapAdminRoommateListingCard(row.roommate_listing),
+    ...(participants ? { participants } : {}),
+    rating: asNumber(row.rating),
+    comment: asNullableText(row.comment),
+    hidden: asBoolean(row.hidden),
+    created_at: asNullableText(row.created_at),
+    target_role: asNullableText(row.target_role),
+  };
+}
+
+function fallbackTitle(
+  fields: Record<string, AdminFieldValue>,
+  display: AdminDisplay,
+): string {
+  return (
+    humanLabel(fields.display_name) ||
+    humanLabel(fields.title) ||
+    humanLabel(fields.subject) ||
+    display.user?.name ||
+    display.property?.title ||
+    display.roommate_listing?.title ||
+    humanLabel(fields.comment) ||
+    humanLabel(fields.action) ||
+    "Record"
+  );
+}
+
+/**
+ * Map one operations-queue row. `title`, `subtitle`, and `display` are optional
+ * so older backends keep working; missing values never throw.
+ */
+export function mapAdminRecord(raw: unknown): AdminRecord {
+  const row = asRecord(raw) ?? {};
+  const fields = mapFields(row.fields);
+  const display = mapAdminDisplay(row.display);
+  const title = humanLabel(row.title) || fallbackTitle(fields, display);
+  const subtitle = humanLabel(row.subtitle);
+  const actions = Array.isArray(row.actions)
+    ? row.actions.filter((item): item is string => typeof item === "string")
+    : [];
+  return {
+    id: asText(row.id),
+    date: asText(row.date) || asText(row.created_at),
+    fields,
+    actions,
+    title,
+    subtitle,
+    display,
+  };
+}
+
+export function mapAdminQueue(raw: unknown): {
+  items: AdminRecord[];
+  total: number;
+} {
+  const row = asRecord(raw) ?? {};
+  const items = Array.isArray(row.items) ? row.items.map(mapAdminRecord) : [];
+  const total =
+    typeof row.total === "number" && Number.isFinite(row.total)
+      ? row.total
+      : items.length;
+  return { items, total };
+}
+
 export function records(
   kind: string,
   page: number,
@@ -111,10 +455,11 @@ export function records(
   role = "",
   status = "",
 ) {
-  return api.get<{ items: AdminRecord[]; total: number }>(
-    "/api/v1/admin/operations/" + kind,
-    { query: { page, q, role, status } },
-  );
+  return api
+    .get<unknown>("/api/v1/admin/operations/" + kind, {
+      query: { page, q, role, status },
+    })
+    .then(mapAdminQueue);
 }
 export function decide(
   kind: string,
