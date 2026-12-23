@@ -177,7 +177,13 @@ export function AdminScreen({ section }: { section: string }) {
         {section === "agreements" && <AgreementList role="admin" />}
         {section === "payouts" && <PayoutSettings section="payouts" />}
         {section === "refunds" && <PayoutSettings section="refunds" />}
-        {["health", "api-centre"].includes(section) && <Diagnostics />}
+        {section === "health" && (
+          <>
+            <Diagnostics healthOnly />
+            <Configuration />
+          </>
+        )}
+        {section === "api-centre" && <Diagnostics />}
         {section === "settings" && <Configuration />}
         {section === "announcements" && <Announcements />}
         {page.queues?.map((kind) => (
