@@ -24,10 +24,10 @@ export function StatCard({
           "border-0 bg-ops-foreground/5 text-ops-foreground shadow-none hover:bg-ops-foreground/[0.08] hover:shadow-none",
       )}
     >
-      <p className={cn("text-xs", invert ? "text-ops-foreground/50" : "text-muted-foreground")}>{label}</p>
+      <p className={cn("text-xs", invert ? "text-ops-muted" : "text-muted-foreground")}>{label}</p>
       <p className="mt-1 font-display text-2xl tabular-nums tracking-tight sm:text-3xl">{value}</p>
       {hint ? (
-        <p className={cn("mt-1 text-xs", invert ? "text-ops-foreground/50" : "text-muted-foreground")}>{hint}</p>
+        <p className={cn("mt-1 text-xs", invert ? "text-ops-muted" : "text-muted-foreground")}>{hint}</p>
       ) : null}
     </Card>
   );

@@ -44,7 +44,7 @@ function Headline({
   const change = previous == null ? null : periodChange(value, previous);
   return (
     <AdminCard>
-      <p className="text-sm text-ops-foreground/65">{label}</p>
+      <p className="text-sm text-ops-muted">{label}</p>
       <strong className="mt-2 block text-2xl tabular-nums">
         {percent
           ? formatAdminPercent(value, 2)
@@ -53,7 +53,7 @@ function Headline({
             : formatAdminCount(value)}
       </strong>
       {change ? (
-        <p className="mt-2 text-xs text-ops-foreground/55">
+        <p className="mt-2 text-xs text-ops-muted">
           {formatAdminDelta(change.delta, change.deltaPct)} vs previous period
         </p>
       ) : null}
@@ -126,7 +126,7 @@ export function AdminRevenuePage() {
       <AdminCard className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
         <div>
           <p className="font-medium">Test mode payments</p>
-          <p className="text-sm text-ops-foreground/65">
+          <p className="text-sm text-ops-muted">
             Include sandbox providers
             {data?.testProviders.length ? ` (${data.testProviders.join(", ")})` : ""}. Turn
             this off to see live captured payments only.
@@ -165,7 +165,7 @@ export function AdminRevenuePage() {
             <Headline label="Average order value" value={data.summary.averageOrderValue} />
             <Headline label="Take rate" value={data.summary.takeRatePct} money={false} percent />
           </div>
-          <p className="text-xs text-ops-foreground/55">
+          <p className="text-xs text-ops-muted">
             Total sales are captured payment amounts. Platform fees are Fanecto’s gross
             revenue. Net profit is platform fees minus fees lost to refunds.
           </p>
@@ -173,7 +173,7 @@ export function AdminRevenuePage() {
             title="Revenue over time"
             data={data.timeseries}
             series={[
-              { key: "sales", label: "Sales", color: "#f4f0ea" },
+              { key: "sales", label: "Sales", color: "var(--ops-chart-secondary)" },
               { key: "fees", label: "Fees", color: "#a1112b" },
               { key: "netProfit", label: "Net profit", color: "#2f6b4f" },
             ]}
@@ -189,7 +189,7 @@ export function AdminRevenuePage() {
               }))}
               bars={[
                 { key: "sales", label: "Sales" },
-                { key: "fees", label: "Fees", color: "#f4f0ea" },
+                { key: "fees", label: "Fees", color: "var(--ops-chart-secondary)" },
               ]}
             />
             <AdminBarChart
@@ -214,7 +214,7 @@ export function AdminRevenuePage() {
                     <div className="flex flex-wrap items-start justify-between gap-2">
                       <div>
                         <p className="font-medium">{row.title}</p>
-                        <p className="text-xs text-ops-foreground/55">
+                        <p className="text-xs text-ops-muted">
                           {humanizeKind(row.kind)} · {humanizeStatus(row.status)} ·{" "}
                           {humanizeProvider(row.provider)}
                           {row.isTest ? " · Test" : ""}
@@ -224,7 +224,7 @@ export function AdminRevenuePage() {
                         <p className="font-semibold tabular-nums">
                           {formatAdminMoney(row.amount)}
                         </p>
-                        <p className="text-xs text-ops-foreground/55">
+                        <p className="text-xs text-ops-muted">
                           Fee {formatAdminMoney(row.fee)}
                         </p>
                       </div>
@@ -258,7 +258,7 @@ export function AdminRevenuePage() {
                         )}
                       </div>
                     ) : null}
-                    <p className="mt-2 text-xs text-ops-foreground/50">
+                    <p className="mt-2 text-xs text-ops-muted">
                       {formatAdminDateTime(row.createdAt)}
                     </p>
                   </li>

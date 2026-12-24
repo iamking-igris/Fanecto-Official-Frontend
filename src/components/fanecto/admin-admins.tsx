@@ -119,7 +119,7 @@ export function AdminAdminsPage() {
                 style={{ width: `${(strength.score / 4) * 100}%` }}
               />
             </div>
-            <p className="mt-1 text-xs text-ops-foreground/60">
+            <p className="mt-1 text-xs text-ops-muted">
               {strength.label} · minimum 10 characters
             </p>
           </div>
@@ -134,7 +134,7 @@ export function AdminAdminsPage() {
               className="bg-transparent text-ops-foreground"
             />
             {confirm && !passwordsMatch(password, confirm) ? (
-              <p className="mt-1 text-xs text-red-300">Passwords do not match.</p>
+              <p className="mt-1 text-xs text-ops-danger">Passwords do not match.</p>
             ) : null}
           </div>
           <div className="sm:col-span-2">
@@ -171,8 +171,8 @@ export function AdminAdminsPage() {
                   {admin.name}
                   {admin.isSelf ? " · you" : ""}
                 </p>
-                <p className="text-sm text-ops-foreground/60">{admin.email}</p>
-                <p className="text-xs text-ops-foreground/50">
+                <p className="text-sm text-ops-muted">{admin.email}</p>
+                <p className="text-xs text-ops-muted">
                   Joined {formatAdminDateTime(admin.createdAt)}
                   {admin.lastSeenAt ? ` · Last seen ${formatAdminDateTime(admin.lastSeenAt)}` : ""}
                 </p>

@@ -18,14 +18,23 @@ import {
 } from "recharts";
 import { AdminCard, AdminEmpty } from "./chrome";
 
-const COLORS = ["#a1112b", "#f4f0ea", "#d4a017", "#2f6b4f", "#6b8cae", "#c45c26"];
+const COLORS = [
+  "#a1112b",
+  "var(--ops-chart-secondary)",
+  "#d4a017",
+  "#2f6b4f",
+  "#6b8cae",
+  "#c45c26",
+];
 
 const tooltipStyle = {
-  background: "#1c1917",
-  border: "1px solid rgba(244,240,234,0.12)",
+  background: "var(--ops-tooltip-bg)",
+  border: "1px solid var(--ops-tooltip-border)",
   borderRadius: 12,
-  color: "#f4f0ea",
+  color: "var(--ops-tooltip-fg)",
 };
+
+const legendStyle = { color: "var(--color-ops-foreground)" };
 
 function ChartFrame({
   title,
@@ -40,7 +49,7 @@ function ChartFrame({
     <AdminCard>
       <h2 className="mb-4 text-base font-semibold">{title}</h2>
       {empty ? (
-        <p className="py-10 text-sm text-ops-foreground/60">No data in this range.</p>
+        <p className="py-10 text-sm text-ops-muted">No data in this range.</p>
       ) : (
         <div className="h-64 w-full min-w-0">{children}</div>
       )}
@@ -61,11 +70,11 @@ export function AdminAreaChart({
     <ChartFrame title={title} empty={!data.length}>
       <ResponsiveContainer width="100%" height="100%">
         <AreaChart data={data}>
-          <CartesianGrid stroke="rgba(244,240,234,0.08)" />
-          <XAxis dataKey="date" stroke="rgba(244,240,234,0.45)" fontSize={11} />
-          <YAxis stroke="rgba(244,240,234,0.45)" fontSize={11} />
+          <CartesianGrid stroke="var(--ops-chart-grid)" />
+          <XAxis dataKey="date" stroke="var(--ops-chart-axis)" fontSize={11} />
+          <YAxis stroke="var(--ops-chart-axis)" fontSize={11} />
           <Tooltip contentStyle={tooltipStyle} />
-          <Legend />
+          <Legend wrapperStyle={legendStyle} />
           {series.map((item, index) => (
             <Area
               key={item.key}
@@ -96,11 +105,11 @@ export function AdminLineChart({
     <ChartFrame title={title} empty={!data.length}>
       <ResponsiveContainer width="100%" height="100%">
         <LineChart data={data}>
-          <CartesianGrid stroke="rgba(244,240,234,0.08)" />
-          <XAxis dataKey="date" stroke="rgba(244,240,234,0.45)" fontSize={11} />
-          <YAxis stroke="rgba(244,240,234,0.45)" fontSize={11} />
+          <CartesianGrid stroke="var(--ops-chart-grid)" />
+          <XAxis dataKey="date" stroke="var(--ops-chart-axis)" fontSize={11} />
+          <YAxis stroke="var(--ops-chart-axis)" fontSize={11} />
           <Tooltip contentStyle={tooltipStyle} />
-          <Legend />
+          <Legend wrapperStyle={legendStyle} />
           {series.map((item, index) => (
             <Line
               key={item.key}
@@ -133,11 +142,11 @@ export function AdminBarChart({
     <ChartFrame title={title} empty={!data.length}>
       <ResponsiveContainer width="100%" height="100%">
         <BarChart data={data}>
-          <CartesianGrid stroke="rgba(244,240,234,0.08)" />
-          <XAxis dataKey={xKey} stroke="rgba(244,240,234,0.45)" fontSize={11} />
-          <YAxis stroke="rgba(244,240,234,0.45)" fontSize={11} />
+          <CartesianGrid stroke="var(--ops-chart-grid)" />
+          <XAxis dataKey={xKey} stroke="var(--ops-chart-axis)" fontSize={11} />
+          <YAxis stroke="var(--ops-chart-axis)" fontSize={11} />
           <Tooltip contentStyle={tooltipStyle} />
-          <Legend />
+          <Legend wrapperStyle={legendStyle} />
           {bars.map((item, index) => (
             <Bar
               key={item.key}
@@ -179,7 +188,7 @@ export function AdminDonutChart({
             ))}
           </Pie>
           <Tooltip contentStyle={tooltipStyle} />
-          <Legend />
+          <Legend wrapperStyle={legendStyle} />
         </PieChart>
       </ResponsiveContainer>
     </ChartFrame>

@@ -30,8 +30,14 @@
   --color-crimson: #a1112b;
   --color-success: #2f6b4f;
   --color-warning: #9a6700;
-  --color-ops: #141210;
-  --color-ops-foreground: #f4f0ea;
+  --color-ops: #f8fafc;
+  --color-ops-foreground: #0f172a;
+  --color-ops-muted: #475569;
+  --color-ops-accent: #a1112b;
+  --color-ops-danger: #b91c1c;
+  --color-ops-success: #047857;
+  --color-ops-warning: #b45309;
+  --color-ops-info: #0369a1;
 
   --radius-sm: 0.375rem;
   --radius-md: 0.625rem;
@@ -113,7 +119,44 @@
 
 @utility surface-ops {
   border-radius: var(--radius-xl);
-  background-color: color-mix(in oklab, var(--color-ops-foreground) 6%, transparent);
+  background-color: var(--ops-card);
+  border: 1px solid var(--ops-border);
+  box-shadow: var(--ops-shadow);
+}
+
+:root {
+  --ops-card: #ffffff;
+  --ops-border: #e2e8f0;
+  --ops-shadow:
+    0px 0px 0px 1px rgba(15, 23, 42, 0.04),
+    0px 1px 2px -1px rgba(15, 23, 42, 0.06),
+    0px 8px 20px -16px rgba(15, 23, 42, 0.18);
+  --ops-chart-grid: #e2e8f0;
+  --ops-chart-axis: #475569;
+  --ops-chart-secondary: #334155;
+  --ops-tooltip-bg: #ffffff;
+  --ops-tooltip-border: #e2e8f0;
+  --ops-tooltip-fg: #0f172a;
+}
+
+html[data-admin-theme="dark"] {
+  --color-ops: #141210;
+  --color-ops-foreground: #f4f0ea;
+  --color-ops-muted: #c9c2b8;
+  --color-ops-accent: #fca5a5;
+  --color-ops-danger: #fca5a5;
+  --color-ops-success: #6ee7b7;
+  --color-ops-warning: #fcd34d;
+  --color-ops-info: #7dd3fc;
+  --ops-card: color-mix(in oklab, #f4f0ea 6%, transparent);
+  --ops-border: transparent;
+  --ops-shadow: none;
+  --ops-chart-grid: rgba(244, 240, 234, 0.08);
+  --ops-chart-axis: rgba(244, 240, 234, 0.45);
+  --ops-chart-secondary: #f4f0ea;
+  --ops-tooltip-bg: #1c1917;
+  --ops-tooltip-border: rgba(244, 240, 234, 0.12);
+  --ops-tooltip-fg: #f4f0ea;
 }
 
 @keyframes fanecto-fade-up {

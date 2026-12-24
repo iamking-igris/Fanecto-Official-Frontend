@@ -36,10 +36,10 @@ function toChip(person: DisputeUserCard) {
 }
 
 function priorityTone(priority: string) {
-  if (priority === "urgent") return "bg-red-500/20 text-red-200";
-  if (priority === "high") return "bg-amber-500/20 text-amber-200";
-  if (priority === "low") return "bg-ops-foreground/10 text-ops-foreground/70";
-  return "bg-sky-500/15 text-sky-200";
+  if (priority === "urgent") return "bg-red-500/20 text-ops-danger";
+  if (priority === "high") return "bg-amber-500/20 text-ops-warning";
+  if (priority === "low") return "bg-ops-foreground/10 text-ops-muted";
+  return "bg-sky-500/15 text-ops-info";
 }
 
 export function AdminDisputesPage() {
@@ -96,7 +96,7 @@ export function AdminDisputesPage() {
         />
         <select
           aria-label="Filter by type"
-          className="rounded-md border border-ops-foreground/15 bg-transparent p-2"
+          className="rounded-md border border-ops-foreground/15 bg-transparent p-2 text-ops-foreground"
           value={type}
           onChange={(e) => {
             setType(e.target.value);
@@ -112,7 +112,7 @@ export function AdminDisputesPage() {
         </select>
         <select
           aria-label="Filter by category"
-          className="rounded-md border border-ops-foreground/15 bg-transparent p-2"
+          className="rounded-md border border-ops-foreground/15 bg-transparent p-2 text-ops-foreground"
           value={category}
           onChange={(e) => {
             setCategory(e.target.value);
@@ -128,7 +128,7 @@ export function AdminDisputesPage() {
         </select>
         <select
           aria-label="Filter by priority"
-          className="rounded-md border border-ops-foreground/15 bg-transparent p-2"
+          className="rounded-md border border-ops-foreground/15 bg-transparent p-2 text-ops-foreground"
           value={priority}
           onChange={(e) => {
             setPriority(e.target.value);
@@ -161,7 +161,7 @@ export function AdminDisputesPage() {
             <div className="flex flex-wrap items-start justify-between gap-2">
               <div>
                 <p className="font-semibold">{item.subject}</p>
-                <p className="text-xs text-ops-foreground/55">
+                <p className="text-xs text-ops-muted">
                   {humanizeDisputeLabel(item.type)} · {humanizeDisputeLabel(item.category)} ·{" "}
                   {formatAdminDateTime(item.lastActivityAt || item.createdAt)}
                 </p>
@@ -198,7 +198,7 @@ export function AdminDisputesPage() {
               ) : null}
             </div>
             {item.amountAtStake != null ? (
-              <p className="text-sm text-ops-foreground/70">
+              <p className="text-sm text-ops-muted">
                 Amount at stake {formatAdminMoney(item.amountAtStake)}
               </p>
             ) : null}

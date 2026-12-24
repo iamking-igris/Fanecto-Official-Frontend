@@ -57,7 +57,7 @@ export function AdminAnalyticsPage() {
               ["Properties", data.totals.properties],
             ].map(([label, value]) => (
               <AdminCard key={String(label)}>
-                <p className="text-sm text-ops-foreground/65">{label}</p>
+                <p className="text-sm text-ops-muted">{label}</p>
                 <strong className="mt-2 block text-2xl tabular-nums">
                   {formatAdminCount(value)}
                 </strong>
@@ -114,7 +114,7 @@ export function AdminAnalyticsPage() {
               {data.topAreas.length ? (
                 <div className="overflow-x-auto">
                   <table className="w-full min-w-[320px] text-left text-sm">
-                    <thead className="text-ops-foreground/55">
+                    <thead className="text-ops-muted">
                       <tr>
                         <th className="py-2 font-medium">Area</th>
                         <th className="py-2 font-medium">Listings</th>

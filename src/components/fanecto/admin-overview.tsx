@@ -55,7 +55,7 @@ export function AdminOverviewPage() {
                     <li key={item.key}>
                       <Link
                         to={item.href as never}
-                        className="flex items-center justify-between gap-3 py-3 transition-colors hover:text-red-200"
+                        className="flex items-center justify-between gap-3 py-3 transition-colors hover:text-ops-accent"
                       >
                         <span className="flex items-center gap-2">
                           <span
@@ -119,10 +119,10 @@ export function AdminOverviewPage() {
                       <div>
                         <p className="font-medium">{item.title}</p>
                         {item.subtitle ? (
-                          <p className="text-sm text-ops-foreground/60">{item.subtitle}</p>
+                          <p className="text-sm text-ops-muted">{item.subtitle}</p>
                         ) : null}
                       </div>
-                      <time className="text-xs text-ops-foreground/50">
+                      <time className="text-xs text-ops-muted">
                         {formatAdminDateTime(item.createdAt)}
                       </time>
                     </>
@@ -132,7 +132,7 @@ export function AdminOverviewPage() {
                       {href ? (
                         <Link
                           to={href as never}
-                          className="flex items-start justify-between gap-3 hover:text-red-200"
+                          className="flex items-start justify-between gap-3 hover:text-ops-accent"
                         >
                           {content}
                         </Link>

@@ -19,10 +19,12 @@ import {
   LayoutDashboard,
   Menu,
   MessageSquare,
+  Moon,
   Search,
   LifeBuoy,
   Settings,
   Shield,
+  Sun,
   UserRound,
   Users,
   Wallet,
@@ -52,6 +54,7 @@ import {
 import { NavCountBadge } from "@/components/layout/nav-badge";
 import { AdminSearch } from "@/components/fanecto/admin-search";
 import { MaintenanceBanner } from "@/components/fanecto/maintenance-banner";
+import { useAdminTheme } from "@/lib/fanecto/use-admin-theme";
 import type { Role } from "@/lib/fanecto/types";
 import { cn } from "@/lib/utils";
 
@@ -256,6 +259,8 @@ export function AppShell({
   const items = NAV[role];
   const primary = MOBILE_PRIMARY[role];
   const dark = role === "admin";
+  const adminTheme = useAdminTheme(dark);
+  const invertLogo = adminTheme.dark;
   const navigate = useNavigate();
   const [accountOpen, setAccountOpen] = useState(false);
   const [moreOpen, setMoreOpen] = useState(false);
@@ -313,10 +318,10 @@ export function AppShell({
           )}
         >
           <div className="flex h-16 items-center px-4">
-            <Logo invert={dark} to={ROLE_HOME[role]} />
+            <Logo invert={invertLogo} to={ROLE_HOME[role]} />
           </div>
           {dark && (
-            <div className="px-6 pb-3 text-xs font-semibold uppercase tracking-widest text-ops-foreground/60">
+            <div className="px-6 pb-3 text-xs font-semibold uppercase tracking-widest text-ops-muted">
               Control Centre
             </div>
           )}
@@ -333,7 +338,7 @@ export function AppShell({
                   {groupChanged && group ? (
                     <button
                       type="button"
-                      className="mt-4 mb-1 flex w-full items-center justify-between px-3 text-[10px] font-semibold uppercase tracking-wider text-ops-foreground/55 hover:text-ops-foreground"
+                      className="mt-4 mb-1 flex w-full items-center justify-between px-3 text-[10px] font-semibold uppercase tracking-wider text-ops-muted hover:text-ops-foreground"
                       aria-expanded={!collapsed}
                       onClick={() =>
                         setCollapsedGroups((prev) => ({
@@ -355,10 +360,10 @@ export function AppShell({
                       "flex items-center gap-3 rounded-xl px-3 py-2.5 text-sm font-medium transition-colors",
                       active
                         ? dark
-                          ? "bg-primary/15 text-red-300 ring-1 ring-inset ring-primary/20"
+                          ? "bg-primary/15 text-ops-accent ring-1 ring-inset ring-primary/20"
                           : "bg-secondary text-foreground"
                         : dark
-                          ? "text-ops-foreground/65 hover:bg-ops-foreground/5 hover:text-ops-foreground"
+                          ? "text-ops-muted hover:bg-ops-foreground/5 hover:text-ops-foreground"
                           : "text-muted-foreground hover:bg-secondary/80 hover:text-foreground",
                     )}
                   >
@@ -383,7 +388,7 @@ export function AppShell({
             className={cn(
               "border-t px-4 py-3 text-xs",
               dark
-                ? "border-ops-foreground/10 text-ops-foreground/60"
+                ? "border-ops-foreground/10 text-ops-muted"
                 : "border-border text-muted-foreground",
             )}
           >
@@ -401,11 +406,30 @@ export function AppShell({
             )}
           >
             <div className="flex min-w-0 items-center gap-3 lg:hidden">
-              <Logo invert={dark} wordmark to={ROLE_HOME[role]} />
+              <Logo invert={invertLogo} wordmark to={ROLE_HOME[role]} />
             </div>
             {dark ? <AdminSearch /> : null}
             <div className="ml-auto flex items-center gap-2">
               {dark ? <AdminSearch mobile /> : null}
+              {dark ? (
+                <button
+                  type="button"
+                  onClick={adminTheme.toggle}
+                  aria-label={
+                    adminTheme.theme === "dark"
+                      ? "Switch admin panel to light mode"
+                      : "Switch admin panel to dark mode"
+                  }
+                  title={adminTheme.theme === "dark" ? "Light mode" : "Dark mode"}
+                  className="grid size-11 place-items-center rounded-full text-ops-foreground hover:bg-ops-foreground/10 focus-visible:ring-2 focus-visible:ring-primary"
+                >
+                  {adminTheme.theme === "dark" ? (
+                    <Sun className="size-4" />
+                  ) : (
+                    <Moon className="size-4" />
+                  )}
+                </button>
+              ) : null}
               <NotificationCenter dark={dark} />
               {user ? (
                 <Sheet open={accountOpen} onOpenChange={setAccountOpen}>
@@ -413,7 +437,10 @@ export function AppShell({
                     <button
                       data-tour="account"
                       aria-label="Account menu"
-                      className="grid size-11 place-items-center rounded-full hover:bg-secondary focus-visible:ring-2 focus-visible:ring-primary"
+                      className={cn(
+                        "grid size-11 place-items-center rounded-full focus-visible:ring-2 focus-visible:ring-primary",
+                        dark ? "hover:bg-ops-foreground/10" : "hover:bg-secondary",
+                      )}
                     >
                       <Avatar className="size-9 text-foreground">
                         <AvatarImage src={user.avatar} alt="" />
@@ -525,7 +552,7 @@ export function AppShell({
                 active
                   ? "text-primary"
                   : dark
-                    ? "text-ops-foreground/60"
+                    ? "text-ops-muted"
                     : "text-muted-foreground",
               )}
             >
@@ -557,7 +584,7 @@ export function AppShell({
             moreActive || moreOpen
               ? "text-primary"
               : dark
-                ? "text-ops-foreground/60"
+                ? "text-ops-muted"
                 : "text-muted-foreground",
           )}
         >

@@ -36,7 +36,7 @@ export function AdminPageHeader({
   const router = useRouter();
   return (
     <div className="space-y-4">
-      <div className="flex flex-wrap items-center gap-2 text-xs text-ops-foreground/55">
+      <div className="flex flex-wrap items-center gap-2 text-xs text-ops-muted">
         {backTo ? (
           <Button
             type="button"
@@ -81,7 +81,7 @@ export function AdminPageHeader({
             {title}
           </h1>
           {description ? (
-            <p className="mt-2 text-sm text-ops-foreground/65 sm:text-base">{description}</p>
+            <p className="mt-2 text-sm text-ops-muted sm:text-base">{description}</p>
           ) : null}
         </div>
         <div className="flex min-w-0 flex-wrap items-center gap-2">
@@ -132,7 +132,7 @@ export function AdminRangeSelector({
             "rounded-full px-3 py-1.5 text-xs font-medium transition-colors",
             value === range
               ? "bg-primary text-primary-foreground"
-              : "text-ops-foreground/70 hover:text-ops-foreground",
+              : "text-ops-muted hover:text-ops-foreground",
           )}
         >
           {rangeLabel(range)}
@@ -186,7 +186,7 @@ export function AdminError({
   return (
     <AdminCard className="border border-dashed border-ops-foreground/15">
       <h2 className="text-lg font-semibold">This page didn’t load</h2>
-      <p className="mt-2 text-sm text-ops-foreground/70">
+      <p className="mt-2 text-sm text-ops-muted">
         {message || "The admin API is unavailable. Retry in a moment."}
       </p>
       <Button className="mt-4" onClick={onRetry}>
@@ -206,7 +206,7 @@ export function AdminEmpty({
   return (
     <AdminCard className="border border-dashed border-ops-foreground/15">
       <h2 className="text-lg font-semibold">{title}</h2>
-      <p className="mt-2 text-sm text-ops-foreground/70">{body}</p>
+      <p className="mt-2 text-sm text-ops-muted">{body}</p>
     </AdminCard>
   );
 }
