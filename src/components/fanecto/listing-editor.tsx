@@ -14,6 +14,7 @@ import {
   type PropertyUpdateInput,
 } from "@/api/services/properties";
 import { ListingActions } from "@/components/fanecto/listing-actions";
+import { ReportDisputeButton } from "@/components/fanecto/report-dispute";
 import { ProposeAgreementButton } from "@/components/fanecto/propose-agreement-dialog";
 import { canEditListing, canProposeOnListing } from "@/lib/fanecto/property-management";
 import { VideoUpload } from "@/components/fanecto/video-upload";
@@ -449,6 +450,14 @@ export function ListingEditor({ propertyId }: { propertyId: string }) {
                 Preview
               </Link>
             </Button>
+            <ReportDisputeButton
+              context={{
+                type: "report",
+                category: "property",
+                propertyId: property.id,
+                subject: `Listing issue · ${property.title}`,
+              }}
+            />
           </div>
         }
       />

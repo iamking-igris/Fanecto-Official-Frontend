@@ -27,6 +27,19 @@ import {
   type AdminSupportTicket,
   type AdminUserProfile,
 } from "../../lib/fanecto/admin-metrics.ts";
+import { mapAdminSearch, type AdminSearchResult } from "../../lib/fanecto/admin-search.ts";
+import {
+  mapAdminSettings,
+  mapSettingsHistory,
+  type AdminSettingsPayload,
+  type SettingsHistoryEntry,
+} from "../../lib/fanecto/admin-settings.ts";
+import {
+  mapDisputeDetail,
+  mapDisputeList,
+  type DisputeDetail,
+  type DisputeList,
+} from "../../lib/fanecto/disputes.ts";
 
 export type { UserPublicDto };
 
@@ -752,4 +765,107 @@ export function replyToSupportTicket(
       const tickets = mapAdminSupportList(row.ticket ? [row.ticket] : []);
       return { ...mapped, ticket: tickets.items[0] ?? null };
     });
+}
+
+/** GET /api/v1/admin/search?q=&limit= */
+export function searchAdmin(q: string, limit = 5): Promise<AdminSearchResult> {
+  return api
+    .get<unknown>(adminPath("/search"), { query: { q, limit } })
+    .then(mapAdminSearch);
+}
+
+/** GET /api/v1/admin/settings */
+export function getAdminSettings(): Promise<AdminSettingsPayload> {
+  return api.get<unknown>(adminPath("/settings")).then(mapAdminSettings);
+}
+
+/** PATCH /api/v1/admin/settings */
+export function patchAdminSettings(body: Record<string, unknown>): Promise<AdminSettingsPayload> {
+  return api.patch<unknown>(adminPath("/settings"), body).then(mapAdminSettings);
+}
+
+/** GET /api/v1/admin/settings/history?limit= */
+export function getAdminSettingsHistory(limit = 20): Promise<SettingsHistoryEntry[]> {
+  return api
+    .get<unknown>(adminPath("/settings/history"), { query: { limit } })
+    .then(mapSettingsHistory);
+}
+
+export type AdminDisputeQuery = {
+  status?: string;
+  type?: string;
+  category?: string;
+  priority?: string;
+  q?: string;
+  page?: number;
+};
+
+/** GET /api/v1/admin/disputes */
+export function listAdminDisputes(opts: AdminDisputeQuery = {}): Promise<DisputeList> {
+  return api
+    .get<unknown>(adminPath("/disputes"), {
+      query: {
+        status: opts.status || undefined,
+        type: opts.type || undefined,
+        category: opts.category || undefined,
+        priority: opts.priority || undefined,
+        q: opts.q || undefined,
+        page: opts.page ?? 0,
+      },
+    })
+    .then(mapDisputeList);
+}
+
+/** GET /api/v1/admin/disputes/{id} */
+export function getAdminDispute(id: string): Promise<DisputeDetail> {
+  return api
+    .get<unknown>(adminPath("/disputes/" + encodeURIComponent(id)))
+    .then((raw) => mapDisputeDetail(raw, true));
+}
+
+/** POST /api/v1/admin/disputes/{id}/assign */
+export function assignAdminDispute(id: string, adminId: string | null): Promise<DisputeDetail> {
+  return api
+    .post<unknown>(adminPath("/disputes/" + encodeURIComponent(id) + "/assign"), {
+      admin_id: adminId,
+    })
+    .then((raw) => mapDisputeDetail(raw, true));
+}
+
+/** POST /api/v1/admin/disputes/{id}/status */
+export function setAdminDisputeStatus(
+  id: string,
+  body: { status: string; priority?: string; note?: string },
+): Promise<DisputeDetail> {
+  return api
+    .post<unknown>(adminPath("/disputes/" + encodeURIComponent(id) + "/status"), body)
+    .then((raw) => mapDisputeDetail(raw, true));
+}
+
+/** POST /api/v1/admin/disputes/{id}/note */
+export function addAdminDisputeNote(id: string, body: string): Promise<DisputeDetail> {
+  return api
+    .post<unknown>(adminPath("/disputes/" + encodeURIComponent(id) + "/note"), { body })
+    .then((raw) => mapDisputeDetail(raw, true));
+}
+
+/** POST /api/v1/admin/disputes/{id}/message */
+export function messageAdminDispute(
+  id: string,
+  body: string,
+  to: "both" | "opener" | "against",
+): Promise<DisputeDetail> {
+  return api
+    .post<unknown>(adminPath("/disputes/" + encodeURIComponent(id) + "/message"), { body, to })
+    .then((raw) => mapDisputeDetail(raw, true));
+}
+
+/** POST /api/v1/admin/disputes/{id}/resolve */
+export function resolveAdminDispute(
+  id: string,
+  body: Record<string, unknown>,
+): Promise<DisputeDetail> {
+  return api
+    .post<unknown>(adminPath("/disputes/" + encodeURIComponent(id) + "/resolve"), body)
+    .then((raw) => mapDisputeDetail(raw, true));
 }

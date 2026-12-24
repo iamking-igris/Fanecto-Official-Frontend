@@ -1,10 +1,13 @@
 import { createFileRoute, Link } from "@tanstack/react-router";
 import { PublicShell } from "@/components/layout/public-shell";
 import { Button } from "@/components/ui/button";
+import { formatPlatformFeeLabel } from "@/lib/fanecto/platform-config";
+import { usePlatformConfig } from "@/lib/fanecto/use-platform-config";
 
 export const Route = createFileRoute("/about")({ component: AboutPage });
 
 function AboutPage() {
+  const fee = formatPlatformFeeLabel(usePlatformConfig().platformFeePct);
   return (
     <PublicShell>
       <div className="mx-auto max-w-3xl px-4 py-12 sm:py-16">
@@ -28,7 +31,7 @@ function AboutPage() {
         </div>
 
         <div className="mt-10 grid gap-3 sm:grid-cols-3">
-          <Fact label="Rental fee" value="5%" />
+          <Fact label="Rental fee" value={fee} />
           <Fact label="Inspection platform fee" value="20%" />
           <Fact label="Roommate connect" value="₦3,000" />
         </div>

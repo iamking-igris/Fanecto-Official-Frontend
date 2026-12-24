@@ -31,6 +31,7 @@ import { formatDateTime, formatNaira, formatPlace } from "@/lib/fanecto/format";
 import { useFanecto } from "@/lib/fanecto/store";
 import { INSPECTION_DISCLAIMER, type InspectionReport } from "@/lib/fanecto/types";
 import { cn } from "@/lib/utils";
+import { ReportDisputeButton } from "@/components/fanecto/report-dispute";
 
 export const Route = createFileRoute("/inspector/inspections/$id")({
   component: function Comp() {
@@ -474,6 +475,16 @@ function View({ id }: { id: string }) {
               </Link>
             </Button>
           ) : null}
+          <ReportDisputeButton
+            context={{
+              type: "dispute",
+              category: "inspection",
+              inspectionId: id,
+              propertyId: inspection.propertyId,
+              againstUserId: inspection.seekerId,
+              subject: "Inspection dispute",
+            }}
+          />
         </Card>
       ) : null}
 

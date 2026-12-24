@@ -19,6 +19,7 @@ import {
   agreementCanEnd,
   agreementEndLabel,
 } from "@/lib/fanecto/agreement-actions";
+import { ReportDisputeButton } from "@/components/fanecto/report-dispute";
 
 export function useManagementAgreements() {
   const user = useCurrentFanectoUser();
@@ -279,6 +280,16 @@ export function AgreementDetail({
             {agreementEndLabel(a.status)}
           </Button>
         )}
+        {role !== "admin" ? (
+          <ReportDisputeButton
+            context={{
+              type: "dispute",
+              category: "other",
+              agreementId: a.id,
+              subject: `Agreement dispute · ${a.property_title}`,
+            }}
+          />
+        ) : null}
       </div>
       {counter && canRespond && (
         <form

@@ -20,8 +20,6 @@ import { SmartShell } from "@/components/layout/smart-shell";
 import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from "@/components/ui/dialog";
-import { Label } from "@/components/ui/label";
-import { Textarea } from "@/components/ui/textarea";
 import { ROLE_HOME } from "@/lib/fanecto/constants";
 import {
   bedsLabel,
@@ -41,6 +39,9 @@ import {
 } from "@/lib/fanecto/inspector-stats";
 import { INSPECTION_DISCLAIMER, type Property } from "@/lib/fanecto/types";
 import { cn } from "@/lib/utils";
+import { ReportDisputeDialog } from "@/components/fanecto/report-dispute";
+import { usePlatformConfig } from "@/lib/fanecto/use-platform-config";
+import { formatPlatformFeeLabel } from "@/lib/fanecto/platform-config";
 
 
 function propertyBackFallback(role?: string) {
@@ -157,15 +158,14 @@ function PropertyDetailPage() {
   const startRentalConversation = useFanecto((s) => s.startRentalConversation);
   const bookAndPayInspection = useFanecto((s) => s.bookAndPayInspection);
   const startInspectionInquiry = useFanecto((s) => s.startInspectionInquiry);
-  const fileReport = useFanecto((s) => s.fileReport);
   const [active, setActive] = useState(0);
   const [lightbox, setLightbox] = useState(false);
   const [inspectOpen, setInspectOpen] = useState(false);
   const [payOpen, setPayOpen] = useState(false);
   const [reportOpen, setReportOpen] = useState(false);
   const [inspectorId, setInspectorId] = useState<string | null>(null);
-  const [reportReason, setReportReason] = useState("");
   const [messaging, setMessaging] = useState(false);
+  const feeLabel = formatPlatformFeeLabel(usePlatformConfig().platformFeePct);
   const searchParams = Route.useSearch();
 
   useEffect(() => {
@@ -551,7 +551,7 @@ function PropertyDetailPage() {
                 </Button>
               </div>
               <p className="mt-3 text-xs text-muted-foreground">
-                The tenant pays rent plus a 5% fee. Refundable caution fees are not subject to the 5% platform fee.
+                The tenant pays rent plus a {feeLabel} fee. Refundable caution fees are not subject to the {feeLabel} platform fee.
               </p>
             </Card>
           </aside>
@@ -681,34 +681,17 @@ function PropertyDetailPage() {
         </DialogContent>
       </Dialog>
 
-      <Dialog open={reportOpen} onOpenChange={setReportOpen}>
-        <DialogContent>
-          <DialogHeader>
-            <DialogTitle>Report this listing</DialogTitle>
-            <DialogDescription>Reports go to Fanecto operations. Do not include National ID numbers.</DialogDescription>
-          </DialogHeader>
-          <Label htmlFor="rep">Reason</Label>
-          <Textarea id="rep" value={reportReason} onChange={(e) => setReportReason(e.target.value)} />
-          <Button
-            onClick={async () => {
-              const r = await fileReport({
-                reporterId: user?.id ?? "guest",
-                targetType: "property",
-                targetId: property.id,
-                reason: reportReason || "Reported listing",
-              });
-              if (!r.ok) {
-                toast.error(r.error ?? "Could not submit the report.");
-                return;
-              }
-              setReportOpen(false);
-              toast.success("Report submitted to operations.");
-            }}
-          >
-            Submit report
-          </Button>
-        </DialogContent>
-      </Dialog>
+      <ReportDisputeDialog
+        open={reportOpen}
+        onOpenChange={setReportOpen}
+        context={{
+          type: "report",
+          category: "listing_inaccurate",
+          propertyId: property.id,
+          againstUserId: property.landlordId,
+          subject: `Report ${property.title}`,
+        }}
+      />
 
       <Dialog open={lightbox} onOpenChange={setLightbox}>
         <DialogContent className="max-w-4xl border-0 bg-charcoal p-2 text-card sm:rounded-2xl">

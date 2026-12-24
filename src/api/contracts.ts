@@ -376,6 +376,15 @@ export const ENDPOINTS: readonly ApiEndpoint[] = [
   { operation: "admin.users.message", method: "POST", domain: "admin", status: "agreed", note: "POST /admin/users/{id}/message {body, support_ticket_id?}" },
   { operation: "admin.support.list", method: "GET", domain: "admin", status: "agreed", note: "GET /admin/support?status=&q=&page=" },
   { operation: "admin.support.reply", method: "POST", domain: "admin", status: "agreed", note: "POST /admin/support/{ticket_id}/reply {body, status?}" },
+  { operation: "admin.search", method: "GET", domain: "admin", status: "agreed", note: "GET /admin/search?q=&limit=" },
+  { operation: "admin.settings.get", method: "GET", domain: "admin", status: "agreed", note: "GET /admin/settings" },
+  { operation: "admin.settings.patch", method: "PATCH", domain: "admin", status: "agreed", note: "PATCH /admin/settings with reason" },
+  { operation: "admin.settings.history", method: "GET", domain: "admin", status: "agreed", note: "GET /admin/settings/history?limit=" },
+  { operation: "platform.config", method: "GET", domain: "platform", status: "agreed", note: "GET /platform/config public" },
+  { operation: "admin.disputes.list", method: "GET", domain: "admin", status: "agreed", note: "GET /admin/disputes" },
+  { operation: "admin.disputes.get", method: "GET", domain: "admin", status: "agreed", note: "GET /admin/disputes/{id}" },
+  { operation: "disputes.create", method: "POST", domain: "disputes", status: "agreed", note: "POST /disputes" },
+  { operation: "disputes.mine", method: "GET", domain: "disputes", status: "agreed", note: "GET /disputes/mine" },
 
   // --- Files (local storage until R2 credentials are configured) -----------
   // One verified pipeline: POST /uploads/presign → PUT upload_url (raw bytes)

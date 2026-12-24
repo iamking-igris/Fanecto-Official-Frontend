@@ -1,5 +1,7 @@
-import { createFileRoute } from "@tanstack/react-router";
-import { AdminScreen } from "@/components/fanecto/admin-screen";
+import { createFileRoute, redirect } from "@tanstack/react-router";
+
 export const Route = createFileRoute("/admin/reports")({
-  component: () => <AdminScreen section="reports" />,
+  beforeLoad: () => {
+    throw redirect({ to: "/admin/disputes" });
+  },
 });

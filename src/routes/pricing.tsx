@@ -2,10 +2,13 @@ import { createFileRoute, Link } from "@tanstack/react-router";
 import { CheckCircle2 } from "lucide-react";
 import { PublicShell } from "@/components/layout/public-shell";
 import { Button } from "@/components/ui/button";
+import { formatPlatformFeeLabel } from "@/lib/fanecto/platform-config";
+import { usePlatformConfig } from "@/lib/fanecto/use-platform-config";
 
 export const Route = createFileRoute("/pricing")({ component: PricingPage });
 
 function PricingPage() {
+  const fee = formatPlatformFeeLabel(usePlatformConfig().platformFeePct);
   return (
     <PublicShell>
       <div className="mx-auto max-w-6xl px-4 py-12 sm:py-16">
@@ -21,7 +24,7 @@ function PricingPage() {
         <div className="mt-12 grid gap-6 md:grid-cols-3">
           <PriceCard
             title="Rental through Fanecto"
-            price="5%"
+            price={fee}
             unit="of rent, paid by the tenant"
             points={[
               "Added to rent, never to refundable caution fees",

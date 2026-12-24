@@ -22,6 +22,8 @@ import type { PaymentRequest as Rent } from "@/lib/fanecto/types";
 import { Pair, RequestRent, refreshRent } from "./rent-request";
 import { Loading } from "./loading";
 import { usePaymentConfig } from "./payment-pending";
+import { ReportDisputeButton } from "./report-dispute";
+import { formatPlatformFeeLabel } from "@/lib/fanecto/platform-config";
 
 const day = (iso: string) =>
   new Date(iso).toLocaleDateString("en-GB", {
@@ -101,7 +103,7 @@ function download(r: Rent, receipt: boolean) {
     "Payment due: " + r.dueDate,
     "Rent: " + money(r.annualRent),
     "Refundable caution fee: " + money(r.deposit),
-    ...(r.totalPayable > r.annualRent + r.deposit ? ["Fanecto fee (5%): " + money(r.fanectoFee)] : []),
+    ...(r.totalPayable > r.annualRent + r.deposit ? ["Fanecto fee (" + formatPlatformFeeLabel() + "): " + money(r.fanectoFee)] : []),
     "Total: " + money(r.totalPayable),
     "Status: " + labels[r.status],
     ...(receipt
@@ -207,7 +209,7 @@ function Review({
         {!!r.deposit && (
           <Pair label="Refundable caution fee" value={money(r.deposit)} />
         )}
-        {r.totalPayable > r.annualRent + r.deposit && <Pair label="Fanecto fee (5%)" value={money(r.fanectoFee)} />}
+        {r.totalPayable > r.annualRent + r.deposit && <Pair label={`Fanecto fee (${formatPlatformFeeLabel()})`} value={money(r.fanectoFee)} />}
         <div className="border-t pt-2">
           <Pair
             label={r.status === "paid" ? "Total paid" : "Total payable"}
@@ -419,7 +421,7 @@ export function RentCard({ r, chat = false }: { r: Rent; chat?: boolean }) {
         {outstanding(r) && <Pair label="Due" value={day(r.dueDate)} />}
         <Pair label="Rent" value={money(r.annualRent)} />
         {!!r.deposit && <Pair label="Refundable caution fee" value={money(r.deposit)} />}
-        {r.totalPayable > r.annualRent + r.deposit && <Pair label="Fanecto fee (5%)" value={money(r.fanectoFee)} />}
+        {r.totalPayable > r.annualRent + r.deposit && <Pair label={`Fanecto fee (${formatPlatformFeeLabel()})`} value={money(r.fanectoFee)} />}
         <Pair
           label={paid ? "Total paid" : "Total"}
           value={money(r.totalPayable)}
@@ -454,6 +456,16 @@ export function RentCard({ r, chat = false }: { r: Rent; chat?: boolean }) {
             </Link>
           </Button>
         )}
+        <ReportDisputeButton
+          context={{
+            type: "dispute",
+            category: "payment",
+            paymentId: r.paymentId || r.id,
+            propertyId: r.propertyId,
+            againstUserId: provider ? r.toUserId : r.fromUserId,
+            subject: `Rental dispute · ${r.propertyTitle || "payment"}`,
+          }}
+        />
         {!provider && !r.managementParticipant && schedule && !chat && (
           <Button variant="ghost" size="sm" asChild>
             <Link

@@ -13,6 +13,7 @@ const badges: BadgeSummary = {
   unread_notifications: 1,
   pending_agreements: 3,
   pending_inspections: 4,
+  disputes_open: 0,
 };
 
 function pill(count: number, label: string) {

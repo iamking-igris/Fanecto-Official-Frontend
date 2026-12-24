@@ -127,7 +127,13 @@ const pages: Record<
       "Current server configuration and product rules. Changes to deployment-managed values require backend configuration.",
   },
 };
-export function AdminScreen({ section }: { section: string }) {
+export function AdminScreen({
+  section,
+  focusId,
+}: {
+  section: string;
+  focusId?: string;
+}) {
   const page = pages[section];
   if (!page) {
     return (
@@ -172,7 +178,7 @@ export function AdminScreen({ section }: { section: string }) {
         {section === "settings" && <Configuration />}
         {section === "announcements" && <Announcements />}
         {page.queues?.map((kind) => (
-          <Queue key={kind} kind={kind} />
+          <Queue key={kind} kind={kind} focusId={focusId} />
         ))}
       </div>
     </RoleGate>

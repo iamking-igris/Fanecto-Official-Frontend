@@ -14,6 +14,7 @@ import { Card } from "@/components/ui/card";
 import { ROLE_LABEL } from "@/lib/fanecto/constants";
 import { formatDate } from "@/lib/fanecto/format";
 import { useCurrentFanectoUser, useFanecto } from "@/lib/fanecto/store";
+import { ReportDisputeButton } from "@/components/fanecto/report-dispute";
 
 export const Route = createFileRoute("/people/$id")({
   component: PersonProfile,
@@ -98,6 +99,16 @@ function PersonProfile() {
             <Link to="/profile">Edit your profile</Link>
           </Button>
         )}
+        {viewer && viewer.id !== id ? (
+          <ReportDisputeButton
+            context={{
+              type: "report",
+              category: "behaviour",
+              againstUserId: id,
+              subject: "Reported profile",
+            }}
+          />
+        ) : null}
       </div>
     </SmartShell>
   );

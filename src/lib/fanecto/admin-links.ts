@@ -24,6 +24,7 @@ export const ADMIN_ROUTES = {
   messages: "/admin/messages",
   support: "/admin/support",
   reports: "/admin/reports",
+  disputes: "/admin/disputes",
   announcements: "/admin/announcements",
   roles: "/admin/roles",
   auditLogs: "/admin/audit-logs",
@@ -41,7 +42,8 @@ const ATTENTION_HREFS: Record<string, string> = {
   support_open: ADMIN_ROUTES.support,
   refunds_pending: ADMIN_ROUTES.refunds,
   payouts_awaiting: ADMIN_ROUTES.payouts,
-  reports_open: ADMIN_ROUTES.reports,
+  reports_open: ADMIN_ROUTES.disputes,
+  disputes_open: ADMIN_ROUTES.disputes,
   appeals_open: ADMIN_ROUTES.suspensions,
 };
 
@@ -64,18 +66,31 @@ export function adminSupportHref(ticketId?: string | null): string {
   return `${ADMIN_ROUTES.support}?ticket=${encodeURIComponent(id)}`;
 }
 
-function normalizePath(href: string): string {
+function splitHref(href: string): { path: string; search: string } {
   const trimmed = href.trim();
-  if (!trimmed) return "";
+  if (!trimmed) return { path: "", search: "" };
   try {
     if (trimmed.startsWith("http://") || trimmed.startsWith("https://")) {
-      return new URL(trimmed).pathname.replace(/\/$/, "") || "/";
+      const url = new URL(trimmed);
+      return {
+        path: url.pathname.replace(/\/$/, "") || "/",
+        search: url.search,
+      };
     }
   } catch {
-    return "";
+    return { path: "", search: "" };
   }
-  const path = trimmed.split("?")[0]?.split("#")[0] ?? "";
-  return path.replace(/\/$/, "") || "/";
+  const [rawPath, rawSearch] = trimmed.split("?");
+  const path = (rawPath ?? "").split("#")[0]?.replace(/\/$/, "") || "/";
+  return { path, search: rawSearch ? `?${rawSearch.split("#")[0]}` : "" };
+}
+
+function normalizePath(href: string): string {
+  return splitHref(href).path;
+}
+
+function withSearch(path: string, search: string): string {
+  return search ? `${path}${search}` : path;
 }
 
 /** Keep only frontend routes that exist. Unknown hrefs become null. */
@@ -87,15 +102,17 @@ export function resolveAdminHref(href: unknown, fallbackKey?: string): string | 
   if (typeof href !== "string") {
     return fallbackKey ? (ATTENTION_HREFS[fallbackKey] ?? null) : null;
   }
-  const path = normalizePath(href);
+  const { path, search } = splitHref(href);
   if (!path) return fallbackKey ? (ATTENTION_HREFS[fallbackKey] ?? null) : null;
-  if (KNOWN_HREFS.has(path)) return path;
+  if (path === ADMIN_ROUTES.reports) return ADMIN_ROUTES.disputes;
+  if (KNOWN_HREFS.has(path)) return withSearch(path, search);
   if (path.startsWith(`${ADMIN_ROUTES.users}/`) && path !== ADMIN_ROUTES.users) {
     return path;
   }
+  if (path.startsWith(`${ADMIN_ROUTES.disputes}/`)) return path;
   if (path.startsWith(`${ADMIN_ROUTES.agreements}/`)) return path;
-  if (path.startsWith(`${ADMIN_ROUTES.messages}`)) return ADMIN_ROUTES.messages;
-  if (path.startsWith(`${ADMIN_ROUTES.support}`)) return ADMIN_ROUTES.support;
+  if (path.startsWith(`${ADMIN_ROUTES.messages}`)) return withSearch(ADMIN_ROUTES.messages, search);
+  if (path.startsWith(`${ADMIN_ROUTES.support}`)) return withSearch(ADMIN_ROUTES.support, search);
   return fallbackKey ? (ATTENTION_HREFS[fallbackKey] ?? ADMIN_ROUTES.overview) : null;
 }
 

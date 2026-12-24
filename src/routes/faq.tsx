@@ -1,6 +1,9 @@
 import { createFileRoute, Link } from "@tanstack/react-router";
 import { PublicShell } from "@/components/layout/public-shell";
 import { Button } from "@/components/ui/button";
+import { formatPlatformFeeLabel, platformFeeExampleTotal } from "@/lib/fanecto/platform-config";
+import { usePlatformConfig } from "@/lib/fanecto/use-platform-config";
+import { formatNaira } from "@/lib/fanecto/format";
 
 export const Route = createFileRoute("/faq")({ component: FaqPage });
 
@@ -16,6 +19,20 @@ const FAQS = [
 ];
 
 function FaqPage() {
+  const fee = formatPlatformFeeLabel(usePlatformConfig().platformFeePct);
+  const faqs = FAQS.map((item) =>
+    item.q === "What is the rental platform fee?"
+      ? {
+          ...item,
+          a: `The tenant pays ${fee} on top of the agreed rent. A ₦500,000 rent costs ${formatNaira(platformFeeExampleTotal())} before any refundable caution fee. Caution fees are exempt from the platform fee.`,
+        }
+      : item.q === "Do I need an agent to list or rent?"
+        ? {
+            ...item,
+            a: `No. Landlords can list directly. Agents are optional and must be verified before publishing. Any agent commission is agreed between landlord and agent and is separate from Fanecto’s ${fee} fee.`,
+          }
+        : item,
+  );
   return (
     <PublicShell>
       <div className="mx-auto max-w-3xl px-4 py-12 sm:py-16">
@@ -23,7 +40,7 @@ function FaqPage() {
         <h1 className="mt-2 font-display text-4xl font-medium tracking-tight sm:text-5xl">Common questions</h1>
         <p className="mt-4 text-sm text-muted-foreground">Straight answers about fees, trust signals and how Fanecto works.</p>
         <dl className="mt-10 space-y-4">
-          {FAQS.map((f) => (
+          {faqs.map((f) => (
             <div key={f.q} className="rounded-2xl bg-card p-5 shadow-[var(--shadow-border)]">
               <dt className="font-semibold">{f.q}</dt>
               <dd className="mt-2 text-sm text-muted-foreground">{f.a}</dd>

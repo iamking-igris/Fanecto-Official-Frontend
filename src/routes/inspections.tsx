@@ -26,6 +26,7 @@ import { formatDateTime, formatNaira, formatPlace } from "@/lib/fanecto/format";
 import { useCurrentFanectoUser, useFanecto } from "@/lib/fanecto/store";
 import { INSPECTION_DISCLAIMER } from "@/lib/fanecto/types";
 import { cn } from "@/lib/utils";
+import { ReportDisputeButton } from "@/components/fanecto/report-dispute";
 import { z } from "zod";
 
 const searchSchema = z.object({
@@ -379,6 +380,16 @@ function InspectionDetail({
             </Link>
           </Button>
         ) : null}
+        <ReportDisputeButton
+          context={{
+            type: "dispute",
+            category: "inspection",
+            inspectionId,
+            propertyId: property.id,
+            againstUserId: inspection.inspectorId,
+            subject: `Inspection dispute · ${property.title}`,
+          }}
+        />
       </div>
 
       {/* Rating — only when report ready and not yet rated */}
@@ -419,6 +430,16 @@ function RateSection({
           <Stars value={clientRating} />
           <span className="text-sm text-muted-foreground">{clientRating}/5</span>
         </div>
+        <ReportDisputeButton
+          label="Report"
+          variant="ghost"
+          context={{
+            type: "report",
+            category: "inspection",
+            inspectionId,
+            subject: "Reported inspection review",
+          }}
+        />
       </div>
     );
   }

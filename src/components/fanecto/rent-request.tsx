@@ -17,6 +17,7 @@ import { formatNaira as money, rentalFee } from "@/lib/fanecto/format";
 import { addRentDays, MAX_RENT_MONTHS, nextRentExpiry, rentDay, rentExpiry, rentTermLabel } from "@/lib/fanecto/rent-schedule";
 import { useFanecto } from "@/lib/fanecto/store";
 import type { PaymentRequest } from "@/lib/fanecto/types";
+import { formatPlatformFeeLabel } from "@/lib/fanecto/platform-config";
 
 export function refreshRent(chat?: string, paid = false) {
   const s = useFanecto.getState();
@@ -300,7 +301,7 @@ function Form({
         </label>
         <div className="space-y-2 rounded-2xl bg-secondary/55 p-4">
           <Pair label="Tenant pays" value={money(amount + fee + Number(deposit))} />
-          <Pair label="Fanecto fee (5% of rent)" value={money(fee)} />
+          <Pair label={`Fanecto fee (${formatPlatformFeeLabel()} of rent)`} value={money(fee)} />
           <div className="flex flex-wrap items-center justify-between gap-2 border-t pt-2">
             <span>Net rent</span>
             <strong className="text-xl text-primary">
