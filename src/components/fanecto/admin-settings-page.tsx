@@ -129,7 +129,7 @@ export function AdminSettingsPage() {
             <label key={field.key} className="block space-y-1.5">
               <span className="text-sm font-medium">{field.label}</span>
               {field.help ? (
-                <span className="block text-xs text-ops-foreground/55">{field.help}</span>
+                <span className="block text-xs text-ops-muted">{field.help}</span>
               ) : null}
               {field.type === "boolean" ? (
                 <Switch
@@ -177,7 +177,7 @@ export function AdminSettingsPage() {
                 </div>
               )}
               {errors[field.key] ? (
-                <span className="text-xs text-red-300">{errors[field.key]}</span>
+                <span className="text-xs text-ops-danger">{errors[field.key]}</span>
               ) : null}
             </label>
           ))}
@@ -189,7 +189,7 @@ export function AdminSettingsPage() {
       {legacy ? (
         <AdminCard>
           <h2 className="mb-3 text-lg font-semibold">Deployment configuration</h2>
-          <p className="mb-3 text-sm text-ops-foreground/60">
+          <p className="mb-3 text-sm text-ops-muted">
             Read-only values from the current server configuration.
           </p>
           {Object.entries(legacy).map(([key, value]) => (
@@ -315,13 +315,13 @@ function HistoryPanel({
       <h2 className="mb-3 text-lg font-semibold">Change history</h2>
       {error ? (
         <div className="space-y-2">
-          <p className="text-sm text-ops-foreground/70">{error}</p>
+          <p className="text-sm text-ops-muted">{error}</p>
           <Button size="sm" variant="outline" onClick={onRetry}>
             Retry
           </Button>
         </div>
       ) : !entries.length ? (
-        <p className="text-sm text-ops-foreground/60">No setting changes have been recorded yet.</p>
+        <p className="text-sm text-ops-muted">No setting changes have been recorded yet.</p>
       ) : (
         <ul className="divide-y divide-ops-foreground/10">
           {entries.map((entry) => (
@@ -329,8 +329,8 @@ function HistoryPanel({
               <p className="font-medium">
                 {entry.actor?.name || "Admin"} · {formatAdminDateTime(entry.changedAt)}
               </p>
-              {entry.reason ? <p className="text-ops-foreground/60">{entry.reason}</p> : null}
-              <ul className="mt-1 text-ops-foreground/70">
+              {entry.reason ? <p className="text-ops-muted">{entry.reason}</p> : null}
+              <ul className="mt-1 text-ops-muted">
                 {entry.changes.map((change) => (
                   <li key={change.key}>
                     {change.label || change.key}: {String(change.before ?? "—")} →{" "}

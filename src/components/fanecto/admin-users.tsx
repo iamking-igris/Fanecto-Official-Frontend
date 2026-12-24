@@ -75,7 +75,7 @@ export function AdminUsersPage() {
           />
           <select
             aria-label="Filter by role"
-            className="rounded-md border border-ops-foreground/15 bg-transparent p-2"
+            className="rounded-md border border-ops-foreground/15 bg-transparent p-2 text-ops-foreground"
             value={role}
             onChange={(e) => {
               setRole(e.target.value);
@@ -91,7 +91,7 @@ export function AdminUsersPage() {
           </select>
           <select
             aria-label="Filter by status"
-            className="rounded-md border border-ops-foreground/15 bg-transparent p-2"
+            className="rounded-md border border-ops-foreground/15 bg-transparent p-2 text-ops-foreground"
             value={status}
             onChange={(e) => {
               setStatus(e.target.value);
@@ -192,7 +192,7 @@ export function AdminUsersPage() {
                 </Button>
               </div>
               {self ? (
-                <p className="text-xs text-ops-foreground/55">
+                <p className="text-xs text-ops-muted">
                   This is your account. Suspend, ban and delete are disabled.
                 </p>
               ) : null}

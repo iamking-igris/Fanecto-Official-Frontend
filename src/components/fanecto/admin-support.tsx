@@ -54,7 +54,7 @@ export function AdminSupportPage({ initialTicketId }: { initialTicketId?: string
         />
         <select
           aria-label="Filter by status"
-          className="rounded-md border border-ops-foreground/15 bg-transparent p-2"
+          className="rounded-md border border-ops-foreground/15 bg-transparent p-2 text-ops-foreground"
           value={status}
           onChange={(e) => {
             setStatus(e.target.value);
@@ -92,7 +92,7 @@ export function AdminSupportPage({ initialTicketId }: { initialTicketId?: string
                   <strong>{ticket.subject}</strong>
                   <Badge variant="outline">{humanizeStatus(ticket.status)}</Badge>
                 </div>
-                <p className="mt-1 text-sm text-ops-foreground/60">
+                <p className="mt-1 text-sm text-ops-muted">
                   {ticket.user?.name || "Unknown user"} · {ticket.category}
                 </p>
               </button>
@@ -102,7 +102,7 @@ export function AdminSupportPage({ initialTicketId }: { initialTicketId?: string
             <AdminCard className="space-y-4">
               <div>
                 <h2 className="text-xl font-semibold">{selected.subject}</h2>
-                <p className="text-sm text-ops-foreground/60">
+                <p className="text-sm text-ops-muted">
                   {humanizeStatus(selected.status)} · {formatAdminDateTime(selected.createdAt)}
                 </p>
               </div>

@@ -67,7 +67,7 @@ export function NotificationCenter({ dark }: { dark?: boolean }) {
             <li
               className={cn(
                 "text-sm",
-                dark ? "text-ops-foreground/60" : "text-muted-foreground",
+                dark ? "text-ops-muted" : "text-muted-foreground",
               )}
             >
               No alerts yet.
@@ -111,7 +111,7 @@ export function NotificationCenter({ dark }: { dark?: boolean }) {
                   <p
                     className={cn(
                       "mt-0.5 text-xs",
-                      dark ? "text-ops-foreground/60" : "text-muted-foreground",
+                      dark ? "text-ops-muted" : "text-muted-foreground",
                     )}
                   >
                     {n.body}
@@ -119,7 +119,7 @@ export function NotificationCenter({ dark }: { dark?: boolean }) {
                   <p
                     className={cn(
                       "mt-1 text-[11px]",
-                      dark ? "text-ops-foreground/40" : "text-muted-foreground",
+                      dark ? "text-ops-muted" : "text-muted-foreground",
                     )}
                   >
                     {relativeTime(n.createdAt)}

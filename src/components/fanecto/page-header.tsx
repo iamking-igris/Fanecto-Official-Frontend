@@ -34,7 +34,7 @@ export function PageHeader({
           <p
             className={cn(
               "mt-2 text-sm sm:text-base",
-              invert ? "text-ops-foreground/65" : "text-muted-foreground",
+              invert ? "text-ops-muted" : "text-muted-foreground",
             )}
           >
             {description}

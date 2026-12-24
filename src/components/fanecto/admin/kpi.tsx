@@ -25,13 +25,13 @@ export function KpiCard({
   const body = (
     <>
       <div className="flex items-start justify-between gap-2">
-        <p className="text-sm text-ops-foreground/65">{label}</p>
+        <p className="text-sm text-ops-muted">{label}</p>
         <span
           className={cn(
             "inline-flex items-center gap-1 rounded-full px-2 py-0.5 text-[11px] font-medium",
-            tone === "up" && "bg-success/15 text-emerald-300",
-            tone === "down" && "bg-destructive/15 text-red-300",
-            tone === "flat" && "bg-ops-foreground/10 text-ops-foreground/60",
+            tone === "up" && "bg-success/15 text-ops-success",
+            tone === "down" && "bg-destructive/15 text-ops-danger",
+            tone === "flat" && "bg-ops-foreground/10 text-ops-muted",
           )}
         >
           {tone === "up" ? (

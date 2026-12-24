@@ -122,7 +122,7 @@ export function AdminDisputeDetailPage({ disputeId }: { disputeId: string }) {
               <label className="text-sm">
                 Status
                 <select
-                  className="mt-1 w-full rounded-md border border-ops-foreground/15 bg-transparent p-2"
+                  className="mt-1 w-full rounded-md border border-ops-foreground/15 bg-transparent p-2 text-ops-foreground"
                   value={data.status}
                   disabled={busy}
                   onChange={(e) =>
@@ -142,7 +142,7 @@ export function AdminDisputeDetailPage({ disputeId }: { disputeId: string }) {
               <label className="text-sm">
                 Priority
                 <select
-                  className="mt-1 w-full rounded-md border border-ops-foreground/15 bg-transparent p-2"
+                  className="mt-1 w-full rounded-md border border-ops-foreground/15 bg-transparent p-2 text-ops-foreground"
                   value={data.priority}
                   disabled={busy}
                   onChange={(e) =>
@@ -165,7 +165,7 @@ export function AdminDisputeDetailPage({ disputeId }: { disputeId: string }) {
               <label className="text-sm">
                 Assignee
                 <select
-                  className="mt-1 w-full rounded-md border border-ops-foreground/15 bg-transparent p-2"
+                  className="mt-1 w-full rounded-md border border-ops-foreground/15 bg-transparent p-2 text-ops-foreground"
                   value={data.assignedTo?.id ?? ""}
                   disabled={busy}
                   onChange={(e) =>
@@ -210,10 +210,10 @@ export function AdminDisputeDetailPage({ disputeId }: { disputeId: string }) {
           <div className="grid gap-3 md:grid-cols-2 xl:grid-cols-3">
             {data.linked.map((record) => (
               <AdminCard key={`${record.kind}-${record.id}`}>
-                <p className="text-xs uppercase tracking-wider text-ops-foreground/50">{record.kind}</p>
+                <p className="text-xs uppercase tracking-wider text-ops-muted">{record.kind}</p>
                 <p className="mt-1 font-medium">{record.title}</p>
                 {record.href ? (
-                  <Link to={record.href as never} className="mt-2 inline-block text-sm text-red-200">
+                  <Link to={record.href as never} className="mt-2 inline-block text-sm text-ops-accent">
                     Open record
                   </Link>
                 ) : null}
@@ -265,14 +265,14 @@ export function AdminDisputeDetailPage({ disputeId }: { disputeId: string }) {
                       : "border-ops-foreground/10",
                   )}
                 >
-                  <div className="flex flex-wrap justify-between gap-2 text-xs text-ops-foreground/55">
+                  <div className="flex flex-wrap justify-between gap-2 text-xs text-ops-muted">
                     <span>
                       {item.author?.name || "System"} · {humanizeDisputeLabel(item.kind)}
                     </span>
                     <time>{formatAdminDateTime(item.createdAt)}</time>
                   </div>
                   {isInternalNote(item) ? (
-                    <p className="mt-1 text-xs font-semibold uppercase tracking-wide text-amber-200">
+                    <p className="mt-1 text-xs font-semibold uppercase tracking-wide text-ops-warning">
                       Only admins see this
                     </p>
                   ) : null}
@@ -280,7 +280,7 @@ export function AdminDisputeDetailPage({ disputeId }: { disputeId: string }) {
                 </div>
               ))
             ) : (
-              <p className="text-sm text-ops-foreground/60">No messages yet.</p>
+              <p className="text-sm text-ops-muted">No messages yet.</p>
             )}
             <div className="flex flex-wrap gap-2">
               {(

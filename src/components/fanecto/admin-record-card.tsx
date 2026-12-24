@@ -85,7 +85,7 @@ export function CopyIdButton({
       variant="ghost"
       className={
         tone === "ops"
-          ? "size-8 shrink-0 text-ops-foreground/50 hover:bg-ops-foreground/10 hover:text-ops-foreground"
+          ? "size-8 shrink-0 text-ops-muted hover:bg-ops-foreground/10 hover:text-ops-foreground"
           : "size-8 shrink-0 text-muted-foreground"
       }
       aria-label="Copy ID"
@@ -141,7 +141,7 @@ export function PersonChip({
           <p
             className={
               ops
-                ? "text-[10px] uppercase tracking-wide text-ops-foreground/50"
+                ? "text-[10px] uppercase tracking-wide text-ops-muted"
                 : "text-[10px] uppercase tracking-wide text-muted-foreground"
             }
           >
@@ -152,7 +152,7 @@ export function PersonChip({
         <p
           className={
             ops
-              ? "truncate text-xs text-ops-foreground/60"
+              ? "truncate text-xs text-ops-muted"
               : "truncate text-xs text-muted-foreground"
           }
         >
@@ -200,10 +200,10 @@ function PropertyBlock({
     <div className="min-w-0">
       <p className="text-sm font-medium">{title}</p>
       {location ? (
-        <p className="text-xs text-ops-foreground/60">{location}</p>
+        <p className="text-xs text-ops-muted">{location}</p>
       ) : null}
       {status ? (
-        <p className="text-xs text-ops-foreground/50">{status}</p>
+        <p className="text-xs text-ops-muted">{status}</p>
       ) : null}
     </div>
   );
@@ -230,7 +230,7 @@ function AdminStars({ value }: { value: number }) {
         ))}
       </span>
       {stars.value ? (
-        <span className="text-xs tabular-nums text-ops-foreground/70">
+        <span className="text-xs tabular-nums text-ops-muted">
           {stars.value.toFixed(1)}
         </span>
       ) : null}
@@ -250,7 +250,7 @@ function KindBody({ model }: { model: AdminCardModel }) {
             </blockquote>
           ) : null}
           {model.reviewByline ? (
-            <p className="text-sm text-ops-foreground/70">{model.reviewByline}</p>
+            <p className="text-sm text-ops-muted">{model.reviewByline}</p>
           ) : null}
         </div>
       ) : null}
@@ -259,13 +259,13 @@ function KindBody({ model }: { model: AdminCardModel }) {
         <div className="flex flex-wrap gap-x-4 gap-y-1 text-sm">
           <strong>{model.amountLabel}</strong>
           {model.feeLabel ? (
-            <span className="text-ops-foreground/70">Fee {model.feeLabel}</span>
+            <span className="text-ops-muted">Fee {model.feeLabel}</span>
           ) : null}
           {model.kindLabel ? (
-            <span className="text-ops-foreground/70">{model.kindLabel}</span>
+            <span className="text-ops-muted">{model.kindLabel}</span>
           ) : null}
           {model.providerLabel ? (
-            <span className="text-ops-foreground/70">{model.providerLabel}</span>
+            <span className="text-ops-muted">{model.providerLabel}</span>
           ) : null}
         </div>
       ) : null}
@@ -297,14 +297,14 @@ function KindBody({ model }: { model: AdminCardModel }) {
       ) : null}
 
       {model.scheduledLabel ? (
-        <p className="text-sm text-ops-foreground/70">
+        <p className="text-sm text-ops-muted">
           Scheduled {model.scheduledLabel}
         </p>
       ) : null}
 
       {model.inspection?.property_title &&
       model.inspection.property_title !== model.property?.title ? (
-        <p className="text-sm text-ops-foreground/70">
+        <p className="text-sm text-ops-muted">
           Inspection · {model.inspection.property_title}
           {model.inspection.scheduled_at
             ? ` · ${formatAdminDateTime(model.inspection.scheduled_at)}`
@@ -317,14 +317,14 @@ function KindBody({ model }: { model: AdminCardModel }) {
       ) : null}
 
       {model.reason ? (
-        <p className="text-sm text-ops-foreground/70">Reason: {model.reason}</p>
+        <p className="text-sm text-ops-muted">Reason: {model.reason}</p>
       ) : null}
 
       {model.details.length ? (
         <dl className="grid gap-2 sm:grid-cols-2">
           {model.details.map((item) => (
             <div key={item.label}>
-              <dt className="text-xs text-ops-foreground/50">{item.label}</dt>
+              <dt className="text-xs text-ops-muted">{item.label}</dt>
               <dd className="text-sm">{item.value}</dd>
             </div>
           ))}
@@ -359,9 +359,9 @@ export function AdminRecordCard({
             ) : null}
           </div>
           {model.subtitle ? (
-            <p className="mt-0.5 text-sm text-ops-foreground/60">{model.subtitle}</p>
+            <p className="mt-0.5 text-sm text-ops-muted">{model.subtitle}</p>
           ) : null}
-          <p className="mt-1 text-xs text-ops-foreground/50">{model.dateLabel}</p>
+          <p className="mt-1 text-xs text-ops-muted">{model.dateLabel}</p>
         </div>
         <CopyIdButton id={record.id} />
       </div>

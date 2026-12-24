@@ -82,7 +82,7 @@ function ResultRow({
           <Highlight text={item.title} query={query} />
         </span>
         {item.subtitle ? (
-          <span className="block truncate text-xs text-ops-foreground/60">
+          <span className="block truncate text-xs text-ops-muted">
             <Highlight text={item.subtitle} query={query} />
           </span>
         ) : null}
@@ -205,7 +205,7 @@ export function AdminSearch({ mobile = false }: { mobile?: boolean }) {
       onKeyDown={onPaletteKey}
     >
       <div className="flex items-center gap-2 border-b border-ops-foreground/10 px-3 py-2">
-        <Search className="size-4 text-ops-foreground/50" />
+        <Search className="size-4 text-ops-muted" />
         <Input
           ref={inputRef}
           value={state.query}
@@ -213,14 +213,14 @@ export function AdminSearch({ mobile = false }: { mobile?: boolean }) {
           placeholder="Search people, listings, payments…"
           className="border-0 bg-transparent text-ops-foreground shadow-none focus-visible:ring-0"
         />
-        <kbd className="hidden rounded border border-ops-foreground/15 px-1.5 py-0.5 text-[10px] text-ops-foreground/50 sm:inline">
+        <kbd className="hidden rounded border border-ops-foreground/15 px-1.5 py-0.5 text-[10px] text-ops-muted sm:inline">
           Esc
         </kbd>
       </div>
       <div className="min-h-0 flex-1 overflow-y-auto p-2">
         {state.query.trim().length < SEARCH_MIN_CHARS ? (
           <div className="space-y-2 p-2">
-            <p className="text-xs font-semibold uppercase tracking-wider text-ops-foreground/50">
+            <p className="text-xs font-semibold uppercase tracking-wider text-ops-muted">
               Recent searches
             </p>
             {recent.length ? (
@@ -235,14 +235,14 @@ export function AdminSearch({ mobile = false }: { mobile?: boolean }) {
                 </button>
               ))
             ) : (
-              <p className="text-sm text-ops-foreground/60">Type at least 2 characters.</p>
+              <p className="text-sm text-ops-muted">Type at least 2 characters.</p>
             )}
           </div>
         ) : loading ? (
-          <p className="p-3 text-sm text-ops-foreground/60">Searching…</p>
+          <p className="p-3 text-sm text-ops-muted">Searching…</p>
         ) : error ? (
           <div className="space-y-2 p-3">
-            <p className="text-sm text-ops-foreground/70">{error}</p>
+            <p className="text-sm text-ops-muted">{error}</p>
             <Button
               size="sm"
               variant="outline"
@@ -252,11 +252,11 @@ export function AdminSearch({ mobile = false }: { mobile?: boolean }) {
             </Button>
           </div>
         ) : !items.length ? (
-          <p className="p-3 text-sm text-ops-foreground/60">No matches for “{state.query}”.</p>
+          <p className="p-3 text-sm text-ops-muted">No matches for “{state.query}”.</p>
         ) : (
           groups.map((group) => (
             <div key={group.type} className="mb-2">
-              <p className="px-3 py-1 text-[10px] font-semibold uppercase tracking-wider text-ops-foreground/50">
+              <p className="px-3 py-1 text-[10px] font-semibold uppercase tracking-wider text-ops-muted">
                 {group.label}
               </p>
               {group.items.map((item) => {
@@ -293,7 +293,7 @@ export function AdminSearch({ mobile = false }: { mobile?: boolean }) {
         <button
           type="button"
           onClick={() => dispatch({ type: "open" })}
-          className="hidden min-w-0 flex-1 items-center gap-2 rounded-xl border border-ops-foreground/15 bg-ops-foreground/5 px-3 py-2 text-left text-sm text-ops-foreground/60 hover:bg-ops-foreground/10 lg:flex"
+          className="hidden min-w-0 flex-1 items-center gap-2 rounded-xl border border-ops-foreground/15 bg-ops-foreground/5 px-3 py-2 text-left text-sm text-ops-muted hover:bg-ops-foreground/10 lg:flex"
         >
           <Search className="size-4" />
           <span className="truncate">Search Control Centre</span>

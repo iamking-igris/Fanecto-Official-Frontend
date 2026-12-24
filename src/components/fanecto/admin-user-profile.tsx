@@ -86,7 +86,7 @@ export function AdminUserProfilePage({ userId }: { userId: string }) {
                   compact
                 />
               </div>
-              <p className="text-sm text-ops-foreground/65">
+              <p className="text-sm text-ops-muted">
                 {humanizeRole(user.role)} · {user.email}
                 {user.phone ? ` · ${user.phone}` : ""}
               </p>
@@ -96,7 +96,7 @@ export function AdminUserProfilePage({ userId }: { userId: string }) {
                 {user.fanectoVerified ? <Badge variant="verified">Fanecto Verified</Badge> : null}
               </div>
               {user.statusReason ? (
-                <p className="mt-2 text-sm text-ops-foreground/60">{user.statusReason}</p>
+                <p className="mt-2 text-sm text-ops-muted">{user.statusReason}</p>
               ) : null}
             </div>
           </AdminCard>
@@ -113,7 +113,7 @@ export function AdminUserProfilePage({ userId }: { userId: string }) {
               ["Support tickets", data.stats.supportTickets],
             ].map(([label, value]) => (
               <AdminCard key={String(label)}>
-                <p className="text-sm text-ops-foreground/65">{label}</p>
+                <p className="text-sm text-ops-muted">{label}</p>
                 <strong className="mt-1 block text-xl tabular-nums">{value}</strong>
               </AdminCard>
             ))}
@@ -153,7 +153,7 @@ export function AdminUserProfilePage({ userId }: { userId: string }) {
               ) : null}
             </div>
             {self && selfReason && !selfReason.allowed ? (
-              <p className="text-sm text-ops-foreground/60">{selfReason.reason}</p>
+              <p className="text-sm text-ops-muted">{selfReason.reason}</p>
             ) : null}
           </AdminCard>
 
@@ -172,7 +172,7 @@ export function AdminUserProfilePage({ userId }: { userId: string }) {
                 data.listings.map((row) => (
                   <AdminCard key={row.id}>
                     <p className="font-medium">{row.title}</p>
-                    <p className="text-sm text-ops-foreground/60">
+                    <p className="text-sm text-ops-muted">
                       {humanizeStatus(row.status)} · {formatAdminDateTime(row.createdAt)}
                     </p>
                   </AdminCard>
@@ -186,7 +186,7 @@ export function AdminUserProfilePage({ userId }: { userId: string }) {
                 data.inspections.map((row) => (
                   <AdminCard key={row.id}>
                     <p className="font-medium">{row.propertyTitle}</p>
-                    <p className="text-sm text-ops-foreground/60">
+                    <p className="text-sm text-ops-muted">
                       {humanizeStatus(row.status)} · {formatAdminDateTime(row.scheduledAt)}
                     </p>
                   </AdminCard>
@@ -200,7 +200,7 @@ export function AdminUserProfilePage({ userId }: { userId: string }) {
                 data.payments.map((row) => (
                   <AdminCard key={row.id}>
                     <p className="font-medium">{formatAdminMoney(row.amount)}</p>
-                    <p className="text-sm text-ops-foreground/60">
+                    <p className="text-sm text-ops-muted">
                       {humanizeStatus(row.kind)} · {humanizeStatus(row.status)} ·{" "}
                       {formatAdminDateTime(row.createdAt)}
                     </p>
@@ -241,7 +241,7 @@ export function AdminUserProfilePage({ userId }: { userId: string }) {
                 data.supportTickets.map((row) => (
                   <AdminCard key={row.id}>
                     <p className="font-medium">{row.subject}</p>
-                    <p className="text-sm text-ops-foreground/60">
+                    <p className="text-sm text-ops-muted">
                       {humanizeStatus(row.status)} · {row.category}
                     </p>
                     <Button asChild size="sm" variant="outline" className="mt-2">
@@ -258,7 +258,7 @@ export function AdminUserProfilePage({ userId }: { userId: string }) {
                 data.audit.map((row) => (
                   <AdminCard key={row.id}>
                     <p className="font-medium">{humanizeAction(row.action)}</p>
-                    <p className="text-sm text-ops-foreground/60">
+                    <p className="text-sm text-ops-muted">
                       {row.actor?.name || "System"} · {formatAdminDateTime(row.createdAt)}
                     </p>
                     {row.reason ? <p className="text-sm">{row.reason}</p> : null}

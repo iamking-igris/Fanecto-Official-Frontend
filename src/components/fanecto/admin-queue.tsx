@@ -117,7 +117,7 @@ export function Queue({ kind, focusId }: { kind: Kind; focusId?: string }) {
         </h2>
         <input
           aria-label="Search records"
-          className="min-w-0 grow rounded-lg border bg-transparent p-2"
+          className="min-w-0 grow rounded-lg border bg-transparent p-2 text-ops-foreground"
           placeholder="Search by name, email, title or ID"
           value={q}
           maxLength={100}
@@ -183,7 +183,7 @@ export function Queue({ kind, focusId }: { kind: Kind; focusId?: string }) {
           </select>
         </div>
       )}
-      <p role="status" className="text-sm text-ops-foreground/70">
+      <p role="status" className="text-sm text-ops-muted">
         {notice || error || (!data ? "Loading records…" : "")}
       </p>
       {error ? (
@@ -201,7 +201,7 @@ export function Queue({ kind, focusId }: { kind: Kind; focusId?: string }) {
       {data && !data.items.length ? (
         <div className="surface-ops border border-dashed border-ops-foreground/15 p-6">
           <p className="font-medium">No matching records</p>
-          <p className="mt-1 text-sm text-ops-foreground/60">
+          <p className="mt-1 text-sm text-ops-muted">
             Try another search or clear the filters.
           </p>
         </div>
