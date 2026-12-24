@@ -250,6 +250,9 @@ describe("person chip and attention links", () => {
   it("keeps known admin routes and remaps attention keys", () => {
     assert.equal(resolveAdminHref("/admin/refunds"), "/admin/refunds");
     assert.equal(attentionHref("support_open", "/nope"), "/admin/support");
+    assert.equal(attentionHref("disputes_open", "/admin/reports"), "/admin/disputes");
+    assert.equal(attentionHref("reports_open", ""), "/admin/disputes");
+    assert.equal(resolveAdminHref("/admin/properties?id=p1"), "/admin/properties?id=p1");
     assert.equal(activityHref("signup", "/admin/users/u9"), "/admin/users/u9");
     assert.equal(resolveAdminHref("/admin/does-not-exist"), null);
   });

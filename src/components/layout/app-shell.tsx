@@ -50,6 +50,8 @@ import {
   navBadgeLabel,
 } from "@/lib/fanecto/nav-badges";
 import { NavCountBadge } from "@/components/layout/nav-badge";
+import { AdminSearch } from "@/components/fanecto/admin-search";
+import { MaintenanceBanner } from "@/components/fanecto/maintenance-banner";
 import type { Role } from "@/lib/fanecto/types";
 import { cn } from "@/lib/utils";
 
@@ -79,6 +81,7 @@ const ADMIN_GROUPS: { label: string; items: NavItem[] }[] = [
       },
       { to: "/admin/verified", label: "Fanecto Verified", icon: BadgeCheck },
       { to: "/admin/suspensions", label: "Trust & Safety", icon: ShieldAlert },
+      { to: "/admin/disputes", label: "Disputes & Reports", icon: FileText },
     ],
   },
   {
@@ -110,7 +113,6 @@ const ADMIN_GROUPS: { label: string; items: NavItem[] }[] = [
       },
       { to: "/admin/messages", label: "Messages", icon: MessageSquare },
       { to: "/admin/support", label: "Help & Support", icon: LifeBuoy },
-      { to: "/admin/reports", label: "Reports & Disputes", icon: FileText },
       { to: "/admin/announcements", label: "Announcements", icon: Megaphone },
     ],
   },
@@ -297,6 +299,7 @@ export function AppShell({
 
   return (
     <div className={cn("min-h-dvh bg-background", dark && "bg-ops")}>
+      <MaintenanceBanner />
       {user && pathname.replace(/\/$/, "") === ROLE_HOME[role] && (
         <DashboardTour key={user.id + role} user={user} items={items} />
       )}
@@ -400,7 +403,9 @@ export function AppShell({
             <div className="flex min-w-0 items-center gap-3 lg:hidden">
               <Logo invert={dark} wordmark to={ROLE_HOME[role]} />
             </div>
+            {dark ? <AdminSearch /> : null}
             <div className="ml-auto flex items-center gap-2">
+              {dark ? <AdminSearch mobile /> : null}
               <NotificationCenter dark={dark} />
               {user ? (
                 <Sheet open={accountOpen} onOpenChange={setAccountOpen}>

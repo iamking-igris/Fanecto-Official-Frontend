@@ -7,6 +7,8 @@ import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Textarea } from "@/components/ui/textarea";
 import { useCurrentFanectoUser } from "@/lib/fanecto/store";
+import { formatPlatformFeeLabel } from "@/lib/fanecto/platform-config";
+import { usePlatformConfig } from "@/lib/fanecto/use-platform-config";
 
 export const Route = createFileRoute("/help")({ component: HelpPage });
 
@@ -21,9 +23,18 @@ const TOPICS = [
 
 function HelpPage() {
   const user = useCurrentFanectoUser();
+  const fee = formatPlatformFeeLabel(usePlatformConfig().platformFeePct);
   const [q, setQ] = useState("");
   const [sent, setSent] = useState(false);
-  const filtered = TOPICS.filter(
+  const topics = TOPICS.map((topic) =>
+    topic.title === "Payments & fees"
+      ? {
+          ...topic,
+          body: `Students pay rent plus ${fee} and any refundable caution fee. The platform fee does not apply to the caution fee. Inspections cost the inspector’s quoted fee. Fanecto deducts 20% from the inspector’s payout. Roommate connection: ₦3,000.`,
+        }
+      : topic,
+  );
+  const filtered = topics.filter(
     (t) => !q || `${t.title} ${t.body}`.toLowerCase().includes(q.toLowerCase()),
   );
 
@@ -86,6 +97,14 @@ function HelpPage() {
             </form>
           )}
         </div>
+
+        {user ? (
+          <p className="mt-6 text-sm">
+            <Link to="/disputes" className="text-primary hover:underline">
+              My disputes & reports
+            </Link>
+          </p>
+        ) : null}
 
         <div className="mt-8 flex flex-wrap gap-3 text-sm">
           <Link to="/faq" className="text-primary hover:underline">FAQ</Link>

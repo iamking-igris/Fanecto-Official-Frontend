@@ -14,6 +14,7 @@ import { PersonAvatar } from "./person-avatar";
 import { Stars } from "./stars";
 import { FanectoVerifiedBadge, IdentityVerifiedBadge } from "./badges";
 import { ProposeAgreementButton } from "./propose-agreement-dialog";
+import { ReportDisputeButton } from "./report-dispute";
 
 export function useProvider(id?: string) {
   const viewer = useCurrentFanectoUser()?.id;
@@ -176,6 +177,17 @@ export function ProfileRecord({ p, reload }: { p: ProviderProfile; reload: () =>
           <span className="text-xs text-muted-foreground">{formatDate(r.date)}</span>
         </div>
         {r.comment && <p className="whitespace-pre-wrap text-sm">{r.comment}</p>}
+        <ReportDisputeButton
+          label="Report"
+          variant="ghost"
+          context={{
+            type: "report",
+            category: "other",
+            againstUserId: p.id,
+            reviewId: "id" in r && typeof (r as { id?: string }).id === "string" ? (r as { id?: string }).id : undefined,
+            subject: "Reported review",
+          }}
+        />
       </div>
     ));
   return (
@@ -252,6 +264,16 @@ export function ProviderDetails({ p, reload }: { p: ProviderProfile; reload: () 
       </dl>
       {viewer?.role === "landlord" && p.role === "agent" ? (
         <ProposeAgreementButton agentId={p.id} label="Propose Agreement" variant="default" />
+      ) : null}
+      {viewer && viewer.id !== p.id ? (
+        <ReportDisputeButton
+          context={{
+            type: "report",
+            category: "behaviour",
+            againstUserId: p.id,
+            subject: `Report ${p.display_name}`,
+          }}
+        />
       ) : null}
       <ProfileRecord p={p} reload={reload} />
     </>

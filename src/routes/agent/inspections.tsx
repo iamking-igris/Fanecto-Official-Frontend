@@ -14,6 +14,7 @@ import { inspectionProperty, pendingInspectionAccess } from "@/lib/fanecto/inspe
 import { useInspectionFeed } from "@/lib/fanecto/use-inspection-detail";
 import { Loading } from "@/components/fanecto/loading";
 import { RoleGate } from "@/components/layout/role-gate";
+import { ReportDisputeButton } from "@/components/fanecto/report-dispute";
 import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
 import {
@@ -146,6 +147,16 @@ function View() {
                       </Button>
                     ) : null}
                     <CancelInspectionButton inspectionId={i.id} />
+                    <ReportDisputeButton
+                      context={{
+                        type: "dispute",
+                        category: "inspection",
+                        inspectionId: i.id,
+                        propertyId: i.propertyId,
+                        againstUserId: i.inspectorId,
+                        subject: `Inspection dispute · ${p.title}`,
+                      }}
+                    />
                   </div>
                 </Card>
               );

@@ -6,6 +6,9 @@ import { Sheet, SheetContent, SheetHeader, SheetTitle, SheetTrigger } from "@/co
 import { ROLE_HOME } from "@/lib/fanecto/constants";
 import { useCurrentFanectoUser } from "@/lib/fanecto/store";
 import { cn } from "@/lib/utils";
+import { MaintenanceBanner } from "@/components/fanecto/maintenance-banner";
+import { usePlatformConfig } from "@/lib/fanecto/use-platform-config";
+import { formatPlatformFeeLabel } from "@/lib/fanecto/platform-config";
 
 const links = [
   { to: "/properties", label: "Homes" },
@@ -21,6 +24,7 @@ export function PublicShell({ children }: { children: React.ReactNode }) {
 
   return (
     <div className="min-h-dvh bg-background text-foreground">
+      <MaintenanceBanner />
       <header className="sticky top-0 z-40 border-b border-border/80 bg-background/90 backdrop-blur-md">
         <div className="mx-auto flex h-16 max-w-6xl items-center justify-between gap-3 px-4">
           <Logo />
@@ -92,6 +96,7 @@ export function PublicShell({ children }: { children: React.ReactNode }) {
 }
 
 export function SiteFooter() {
+  const fee = formatPlatformFeeLabel(usePlatformConfig().platformFeePct);
   return (
     <footer className="mt-16 border-t border-border bg-card">
       <div className="mx-auto grid max-w-6xl gap-8 px-4 py-12 sm:grid-cols-2 lg:grid-cols-5">
@@ -131,7 +136,7 @@ export function SiteFooter() {
         </div>
       </div>
       <div className="border-t border-border px-4 py-4 text-center text-xs text-muted-foreground">
-        © Fanecto · Fees: 5% rental · ₦3,000 roommate connection · 20% inspection fee deducted from the inspector payout
+        © Fanecto · Fees: {fee} rental · ₦3,000 roommate connection · 20% inspection fee deducted from the inspector payout
       </div>
     </footer>
   );

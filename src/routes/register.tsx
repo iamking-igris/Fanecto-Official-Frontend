@@ -10,6 +10,7 @@ import { endpointStatus, isApiError } from "@/api";
 import { register } from "@/api/services/auth";
 import { ROLE_HOME } from "@/lib/fanecto/constants";
 import { useFanecto } from "@/lib/fanecto/store";
+import { usePlatformConfig } from "@/lib/fanecto/use-platform-config";
 import type { Role } from "@/lib/fanecto/types";
 
 const searchSchema = z.object({
@@ -53,10 +54,12 @@ function RegisterPage() {
   const [showPw, setShowPw] = useState(false);
   const [submitting, setSubmitting] = useState(false);
   const [formError, setFormError] = useState<string | null>(null);
+  const config = usePlatformConfig();
+  const signupsOpen = config.signupsEnabled;
 
   async function onSubmit(e: React.FormEvent) {
     e.preventDefault();
-    if (!registrationReady || submitting) return;
+    if (!registrationReady || submitting || !signupsOpen) return;
     setFormError(null);
     setSubmitting(true);
     try {
@@ -99,6 +102,11 @@ function RegisterPage() {
       <p className="mt-2 text-sm text-muted-foreground">
         Choose how you’ll use Fanecto.
       </p>
+      {!signupsOpen ? (
+        <p className="mt-4 rounded-xl border border-border bg-secondary/50 px-3 py-2 text-sm">
+          New sign-ups are paused. Existing accounts can still sign in.
+        </p>
+      ) : null}
       <form className="mt-6 space-y-4" onSubmit={onSubmit}>
         <div>
           <span id="roles" className="text-sm font-medium">
@@ -228,7 +236,7 @@ function RegisterPage() {
         <Button
           type="submit"
           className="w-full"
-          disabled={!registrationReady || submitting}
+          disabled={!registrationReady || submitting || !signupsOpen}
         >
           {submitting ? "Creating account…" : "Create account"}
         </Button>

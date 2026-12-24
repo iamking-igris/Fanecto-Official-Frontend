@@ -17,6 +17,9 @@ import { PublicShell } from "@/components/layout/public-shell";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { useFanecto } from "@/lib/fanecto/store";
+import { formatPlatformFeeLabel, platformFeeExampleTotal } from "@/lib/fanecto/platform-config";
+import { formatNaira } from "@/lib/fanecto/format";
+import { usePlatformConfig } from "@/lib/fanecto/use-platform-config";
 
 export const Route = createFileRoute("/")({ component: HomePage });
 
@@ -32,6 +35,7 @@ function HomePage() {
   );
   const [q, setQ] = useState("");
   const navigate = useNavigate();
+  const fee = formatPlatformFeeLabel(usePlatformConfig().platformFeePct);
 
   return (
     <PublicShell>
@@ -110,7 +114,7 @@ function HomePage() {
           <TrustTile
             icon={<Wallet className="size-5" />}
             title="Fees shown upfront"
-            body="Review rent, the 5% fee and any refundable caution fee before you pay."
+            body={`Review rent, the ${fee} fee and any refundable caution fee before you pay.`}
           />
         </div>
       </section>
@@ -149,7 +153,7 @@ function HomePage() {
           <div className="mt-10 grid gap-6 md:grid-cols-3">
             <PriceCard
               title="Rental through Fanecto"
-              price="5%"
+              price={fee}
               unit="of rent, paid by the tenant"
               points={[
                 "Added to rent, never to refundable caution fees",
@@ -319,7 +323,13 @@ function HomePage() {
           <p className="text-center text-xs font-semibold uppercase tracking-[0.14em] text-muted-foreground">FAQ</p>
           <h2 className="mt-1 text-center font-display text-3xl font-medium tracking-tight">Common questions</h2>
           <dl className="mt-10 space-y-6">
-            {FAQS.map((f) => (
+            {FAQS.map((item) => ({
+              ...item,
+              q: item.q.replace("5%", fee),
+              a: item.a
+                .replaceAll("5%", fee)
+                .replace("₦525,000", formatNaira(platformFeeExampleTotal())),
+            })).map((f) => (
               <div key={f.q} className="rounded-2xl bg-card p-5 shadow-[var(--shadow-border)]">
                 <dt className="font-semibold">{f.q}</dt>
                 <dd className="mt-2 text-sm text-muted-foreground">{f.a}</dd>

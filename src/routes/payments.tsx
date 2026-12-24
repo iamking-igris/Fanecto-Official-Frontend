@@ -22,6 +22,7 @@ import { formatDate, formatNaira } from "@/lib/fanecto/format";
 import { platformFeeAddedToStudentBill } from "@/lib/fanecto/inspection-finance";
 import { useCurrentFanectoUser, useFanecto } from "@/lib/fanecto/store";
 import { cn } from "@/lib/utils";
+import { ReportDisputeButton } from "@/components/fanecto/report-dispute";
 
 export const Route = createFileRoute("/payments")({ component: PaymentsRoute });
 
@@ -405,6 +406,14 @@ function PaymentsPage() {
               <p className="text-xs text-muted-foreground">
                 Payment record from Fanecto — not a bank-confirmed receipt.
               </p>
+              <ReportDisputeButton
+                context={{
+                  type: "dispute",
+                  category: "payment",
+                  paymentId: detail.id,
+                  subject: `Payment ${detail.reference}`,
+                }}
+              />
               <DialogFooter>
                 <Button onClick={() => setDetailId(null)}>Close</Button>
               </DialogFooter>

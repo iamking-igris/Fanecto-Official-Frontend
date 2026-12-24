@@ -1,4 +1,4 @@
-import { RENTAL_FEE_RATE } from "./constants";
+import { getPlatformFeeRate } from "./platform-config";
 import type {
   AgreementStatus,
   InspectionStatus,
@@ -28,7 +28,7 @@ export function formatCompactNaira(amount: number) {
 }
 
 export function rentalFee(grossRent: number) {
-  return Math.round(grossRent * RENTAL_FEE_RATE);
+  return Math.round(grossRent * getPlatformFeeRate());
 }
 
 export function rentalTotal(grossRent: number) {

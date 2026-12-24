@@ -33,6 +33,7 @@ import { VoiceRecorder, type VoiceDraft } from "./voice-recorder";
 import { PersonAvatar } from "./person-avatar";
 import { ChatPersonName } from "./chat-person-name";
 import { IdentityVerifiedBadge } from "./badges";
+import { ReportMessageMenu } from "./report-dispute";
 import { mergeChatPerson, shouldShowIdentityVerifiedBadge, shouldShowMessageSenderName } from "@/lib/fanecto/chat-verification";
 import { usePresence } from "@/lib/fanecto/presence";
 import { isLiveUpdatesConnected } from "@/lib/fanecto/live-updates";
@@ -1075,6 +1076,7 @@ export function Inbox({ initialId }: { initialId?: string }) {
                             <button type="button" aria-label={conv.pinnedMessage?.id === m.id ? "Unpin message" : "Pin message"} title={conv.pinnedMessage?.id === m.id ? "Unpin" : "Pin"} disabled={interactionBusy} onClick={() => void togglePin(m.id, conv.pinnedMessage?.id !== m.id)} className={cn("grid size-8 place-items-center rounded-md hover:bg-secondary", conv.pinnedMessage?.id === m.id && "text-primary")}><Pin className="size-3.5" /></button>
                           </> : Boolean(m.likeCount) && <span className="flex items-center gap-1 text-xs"><Heart className="size-3.5" />{m.likeCount}</span>}
                           {m.body && <button type="button" aria-label="Copy message text" title="Copy" onClick={() => void navigator.clipboard.writeText(m.body).then(() => toast.success("Message copied")).catch(() => toast.error("Could not copy message"))} className="grid size-8 place-items-center rounded-md hover:bg-secondary"><Copy className="size-3.5" /></button>}
+                          {!mine ? <ReportMessageMenu messageId={m.id} againstUserId={m.senderId} /> : null}
                         </div>
                         {m.warning ? (
                           <p className="mt-0.5 max-w-[min(85%,24rem)] text-[10px] text-destructive">

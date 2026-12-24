@@ -11,6 +11,9 @@ import { Textarea } from "@/components/ui/textarea";
 import { formatDateTime } from "@/lib/fanecto/format";
 import { useCurrentFanectoUser, useFanecto } from "@/lib/fanecto/store";
 import { cn } from "@/lib/utils";
+import { Link } from "@tanstack/react-router";
+import { formatPlatformFeeLabel } from "@/lib/fanecto/platform-config";
+import { usePlatformConfig } from "@/lib/fanecto/use-platform-config";
 
 export const Route = createFileRoute("/support")({ component: SupportRoute });
 
@@ -65,6 +68,7 @@ function SupportRoute() {
 
 function SupportPage() {
   const user = useCurrentFanectoUser();
+  const fee = formatPlatformFeeLabel(usePlatformConfig().platformFeePct);
   const tickets = useFanecto((s) => s.supportTickets.filter((t) => t.userId === user?.id));
   const submit = useFanecto((s) => s.submitSupportTicket);
 
@@ -78,7 +82,14 @@ function SupportPage() {
   const [errors, setErrors] = useState<Record<string, string>>({});
 
   const filtered = useMemo(() => {
-    return ARTICLES.filter((a) => {
+    return ARTICLES.map((article) =>
+      article.id === "a-rent-fee"
+        ? {
+            ...article,
+            body: `You pay rent plus ${fee} and any refundable caution fee. The caution fee is not subject to the platform fee.`,
+          }
+        : article,
+    ).filter((a) => {
       if (cat !== "All" && a.category !== cat) return false;
       if (!q.trim()) return true;
       const hay = `${a.title} ${a.body} ${a.category}`.toLowerCase();
@@ -121,6 +132,11 @@ function SupportPage() {
         title="Help & Support"
         description="Answers for payments, inspections, roommates and your account. Submit a request below — tickets are sent to Fanecto support."
       />
+      <p className="text-sm">
+        <Link to="/disputes" className="text-primary hover:underline">
+          My disputes & reports
+        </Link>
+      </p>
 
       <section className="space-y-3">
         <Input

@@ -63,6 +63,8 @@ import { Route as AgentPaymentsRouteImport } from './routes/agent/payments'
 import { Route as AgentProfileRouteImport } from './routes/agent/profile'
 import { Route as AgentVerificationRouteImport } from './routes/agent/verification'
 import { Route as AuthCallbackRouteImport } from './routes/auth/callback'
+import { Route as DisputesIndexRouteImport } from './routes/disputes/index'
+import { Route as DisputesDisputeIdRouteImport } from './routes/disputes/$disputeId'
 import { Route as InspectorAvailabilityRouteImport } from './routes/inspector/availability'
 import { Route as InspectorDashboardRouteImport } from './routes/inspector/dashboard'
 import { Route as InspectorEarningsRouteImport } from './routes/inspector/earnings'
@@ -91,6 +93,8 @@ import { Route as SettingsSecurityRouteImport } from './routes/settings.security
 import { Route as SettingsVerificationRouteImport } from './routes/settings.verification'
 import { Route as AdminAgreementsIndexRouteImport } from './routes/admin/agreements/index'
 import { Route as AdminAgreementsIdRouteImport } from './routes/admin/agreements/$id'
+import { Route as AdminDisputesIndexRouteImport } from './routes/admin/disputes/index'
+import { Route as AdminDisputesDisputeIdRouteImport } from './routes/admin/disputes/$disputeId'
 import { Route as AdminUsersIndexRouteImport } from './routes/admin/users/index'
 import { Route as AdminUsersUserIdRouteImport } from './routes/admin/users/$userId'
 import { Route as AgentAgreementsIndexRouteImport } from './routes/agent/agreements/index'
@@ -375,6 +379,16 @@ const AuthCallbackRoute = AuthCallbackRouteImport.update({
   path: '/auth/callback',
   getParentRoute: () => rootRouteImport,
 } as any)
+const DisputesIndexRoute = DisputesIndexRouteImport.update({
+  id: '/disputes/',
+  path: '/disputes/',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const DisputesDisputeIdRoute = DisputesDisputeIdRouteImport.update({
+  id: '/disputes/$disputeId',
+  path: '/disputes/$disputeId',
+  getParentRoute: () => rootRouteImport,
+} as any)
 const InspectorAvailabilityRoute = InspectorAvailabilityRouteImport.update({
   id: '/inspector/availability',
   path: '/inspector/availability',
@@ -515,6 +529,16 @@ const AdminAgreementsIdRoute = AdminAgreementsIdRouteImport.update({
   path: '/admin/agreements/$id',
   getParentRoute: () => rootRouteImport,
 } as any)
+const AdminDisputesIndexRoute = AdminDisputesIndexRouteImport.update({
+  id: '/admin/disputes/',
+  path: '/admin/disputes/',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const AdminDisputesDisputeIdRoute = AdminDisputesDisputeIdRouteImport.update({
+  id: '/admin/disputes/$disputeId',
+  path: '/admin/disputes/$disputeId',
+  getParentRoute: () => rootRouteImport,
+} as any)
 const AdminUsersIndexRoute = AdminUsersIndexRouteImport.update({
   id: '/admin/users/',
   path: '/admin/users/',
@@ -635,6 +659,7 @@ export interface FileRoutesByFullPath {
   '/agent/profile': typeof AgentProfileRoute
   '/agent/verification': typeof AgentVerificationRoute
   '/auth/callback': typeof AuthCallbackRoute
+  '/disputes/$disputeId': typeof DisputesDisputeIdRoute
   '/inspector/availability': typeof InspectorAvailabilityRoute
   '/inspector/dashboard': typeof InspectorDashboardRoute
   '/inspector/earnings': typeof InspectorEarningsRoute
@@ -659,11 +684,13 @@ export interface FileRoutesByFullPath {
   '/settings/verification': typeof SettingsVerificationRoute
   '/admin/': typeof AdminIndexRoute
   '/agent/': typeof AgentIndexRoute
+  '/disputes/': typeof DisputesIndexRoute
   '/landlord/': typeof LandlordIndexRoute
   '/properties/': typeof PropertiesIndexRoute
   '/roommates/': typeof RoommatesIndexRoute
   '/settings/': typeof SettingsIndexRoute
   '/admin/agreements/$id': typeof AdminAgreementsIdRoute
+  '/admin/disputes/$disputeId': typeof AdminDisputesDisputeIdRoute
   '/admin/users/$userId': typeof AdminUsersUserIdRoute
   '/agent/agreements/$id': typeof AgentAgreementsIdRoute
   '/agent/properties/new': typeof AgentPropertiesNewRoute
@@ -672,6 +699,7 @@ export interface FileRoutesByFullPath {
   '/landlord/properties/$id': typeof LandlordPropertiesIdRoute
   '/landlord/properties/new': typeof LandlordPropertiesNewRoute
   '/admin/agreements/': typeof AdminAgreementsIndexRoute
+  '/admin/disputes/': typeof AdminDisputesIndexRoute
   '/admin/users/': typeof AdminUsersIndexRoute
   '/agent/agreements/': typeof AgentAgreementsIndexRoute
   '/agent/properties/': typeof AgentPropertiesIndexRoute
@@ -731,6 +759,7 @@ export interface FileRoutesByTo {
   '/agent/profile': typeof AgentProfileRoute
   '/agent/verification': typeof AgentVerificationRoute
   '/auth/callback': typeof AuthCallbackRoute
+  '/disputes/$disputeId': typeof DisputesDisputeIdRoute
   '/inspector/availability': typeof InspectorAvailabilityRoute
   '/inspector/dashboard': typeof InspectorDashboardRoute
   '/inspector/earnings': typeof InspectorEarningsRoute
@@ -755,11 +784,13 @@ export interface FileRoutesByTo {
   '/settings/verification': typeof SettingsVerificationRoute
   '/admin': typeof AdminIndexRoute
   '/agent': typeof AgentIndexRoute
+  '/disputes': typeof DisputesIndexRoute
   '/landlord': typeof LandlordIndexRoute
   '/properties': typeof PropertiesIndexRoute
   '/roommates': typeof RoommatesIndexRoute
   '/settings': typeof SettingsIndexRoute
   '/admin/agreements/$id': typeof AdminAgreementsIdRoute
+  '/admin/disputes/$disputeId': typeof AdminDisputesDisputeIdRoute
   '/admin/users/$userId': typeof AdminUsersUserIdRoute
   '/agent/agreements/$id': typeof AgentAgreementsIdRoute
   '/agent/properties/new': typeof AgentPropertiesNewRoute
@@ -768,6 +799,7 @@ export interface FileRoutesByTo {
   '/landlord/properties/$id': typeof LandlordPropertiesIdRoute
   '/landlord/properties/new': typeof LandlordPropertiesNewRoute
   '/admin/agreements': typeof AdminAgreementsIndexRoute
+  '/admin/disputes': typeof AdminDisputesIndexRoute
   '/admin/users': typeof AdminUsersIndexRoute
   '/agent/agreements': typeof AgentAgreementsIndexRoute
   '/agent/properties': typeof AgentPropertiesIndexRoute
@@ -829,6 +861,7 @@ export interface FileRoutesById {
   '/agent/profile': typeof AgentProfileRoute
   '/agent/verification': typeof AgentVerificationRoute
   '/auth/callback': typeof AuthCallbackRoute
+  '/disputes/$disputeId': typeof DisputesDisputeIdRoute
   '/inspector/availability': typeof InspectorAvailabilityRoute
   '/inspector/dashboard': typeof InspectorDashboardRoute
   '/inspector/earnings': typeof InspectorEarningsRoute
@@ -853,11 +886,13 @@ export interface FileRoutesById {
   '/settings/verification': typeof SettingsVerificationRoute
   '/admin/': typeof AdminIndexRoute
   '/agent/': typeof AgentIndexRoute
+  '/disputes/': typeof DisputesIndexRoute
   '/landlord/': typeof LandlordIndexRoute
   '/properties/': typeof PropertiesIndexRoute
   '/roommates/': typeof RoommatesIndexRoute
   '/settings/': typeof SettingsIndexRoute
   '/admin/agreements/$id': typeof AdminAgreementsIdRoute
+  '/admin/disputes/$disputeId': typeof AdminDisputesDisputeIdRoute
   '/admin/users/$userId': typeof AdminUsersUserIdRoute
   '/agent/agreements/$id': typeof AgentAgreementsIdRoute
   '/agent/properties/new': typeof AgentPropertiesNewRoute
@@ -866,6 +901,7 @@ export interface FileRoutesById {
   '/landlord/properties/$id': typeof LandlordPropertiesIdRoute
   '/landlord/properties/new': typeof LandlordPropertiesNewRoute
   '/admin/agreements/': typeof AdminAgreementsIndexRoute
+  '/admin/disputes/': typeof AdminDisputesIndexRoute
   '/admin/users/': typeof AdminUsersIndexRoute
   '/agent/agreements/': typeof AgentAgreementsIndexRoute
   '/agent/properties/': typeof AgentPropertiesIndexRoute
@@ -928,6 +964,7 @@ export interface FileRouteTypes {
     | '/agent/profile'
     | '/agent/verification'
     | '/auth/callback'
+    | '/disputes/$disputeId'
     | '/inspector/availability'
     | '/inspector/dashboard'
     | '/inspector/earnings'
@@ -952,11 +989,13 @@ export interface FileRouteTypes {
     | '/settings/verification'
     | '/admin/'
     | '/agent/'
+    | '/disputes/'
     | '/landlord/'
     | '/properties/'
     | '/roommates/'
     | '/settings/'
     | '/admin/agreements/$id'
+    | '/admin/disputes/$disputeId'
     | '/admin/users/$userId'
     | '/agent/agreements/$id'
     | '/agent/properties/new'
@@ -965,6 +1004,7 @@ export interface FileRouteTypes {
     | '/landlord/properties/$id'
     | '/landlord/properties/new'
     | '/admin/agreements/'
+    | '/admin/disputes/'
     | '/admin/users/'
     | '/agent/agreements/'
     | '/agent/properties/'
@@ -1024,6 +1064,7 @@ export interface FileRouteTypes {
     | '/agent/profile'
     | '/agent/verification'
     | '/auth/callback'
+    | '/disputes/$disputeId'
     | '/inspector/availability'
     | '/inspector/dashboard'
     | '/inspector/earnings'
@@ -1048,11 +1089,13 @@ export interface FileRouteTypes {
     | '/settings/verification'
     | '/admin'
     | '/agent'
+    | '/disputes'
     | '/landlord'
     | '/properties'
     | '/roommates'
     | '/settings'
     | '/admin/agreements/$id'
+    | '/admin/disputes/$disputeId'
     | '/admin/users/$userId'
     | '/agent/agreements/$id'
     | '/agent/properties/new'
@@ -1061,6 +1104,7 @@ export interface FileRouteTypes {
     | '/landlord/properties/$id'
     | '/landlord/properties/new'
     | '/admin/agreements'
+    | '/admin/disputes'
     | '/admin/users'
     | '/agent/agreements'
     | '/agent/properties'
@@ -1121,6 +1165,7 @@ export interface FileRouteTypes {
     | '/agent/profile'
     | '/agent/verification'
     | '/auth/callback'
+    | '/disputes/$disputeId'
     | '/inspector/availability'
     | '/inspector/dashboard'
     | '/inspector/earnings'
@@ -1145,11 +1190,13 @@ export interface FileRouteTypes {
     | '/settings/verification'
     | '/admin/'
     | '/agent/'
+    | '/disputes/'
     | '/landlord/'
     | '/properties/'
     | '/roommates/'
     | '/settings/'
     | '/admin/agreements/$id'
+    | '/admin/disputes/$disputeId'
     | '/admin/users/$userId'
     | '/agent/agreements/$id'
     | '/agent/properties/new'
@@ -1158,6 +1205,7 @@ export interface FileRouteTypes {
     | '/landlord/properties/$id'
     | '/landlord/properties/new'
     | '/admin/agreements/'
+    | '/admin/disputes/'
     | '/admin/users/'
     | '/agent/agreements/'
     | '/agent/properties/'
@@ -1219,6 +1267,7 @@ export interface RootRouteChildren {
   AgentProfileRoute: typeof AgentProfileRoute
   AgentVerificationRoute: typeof AgentVerificationRoute
   AuthCallbackRoute: typeof AuthCallbackRoute
+  DisputesDisputeIdRoute: typeof DisputesDisputeIdRoute
   InspectorAvailabilityRoute: typeof InspectorAvailabilityRoute
   InspectorDashboardRoute: typeof InspectorDashboardRoute
   InspectorEarningsRoute: typeof InspectorEarningsRoute
@@ -1238,10 +1287,12 @@ export interface RootRouteChildren {
   RoommatesNewRoute: typeof RoommatesNewRoute
   AdminIndexRoute: typeof AdminIndexRoute
   AgentIndexRoute: typeof AgentIndexRoute
+  DisputesIndexRoute: typeof DisputesIndexRoute
   LandlordIndexRoute: typeof LandlordIndexRoute
   PropertiesIndexRoute: typeof PropertiesIndexRoute
   RoommatesIndexRoute: typeof RoommatesIndexRoute
   AdminAgreementsIdRoute: typeof AdminAgreementsIdRoute
+  AdminDisputesDisputeIdRoute: typeof AdminDisputesDisputeIdRoute
   AdminUsersUserIdRoute: typeof AdminUsersUserIdRoute
   AgentAgreementsIdRoute: typeof AgentAgreementsIdRoute
   AgentPropertiesNewRoute: typeof AgentPropertiesNewRoute
@@ -1250,6 +1301,7 @@ export interface RootRouteChildren {
   LandlordPropertiesIdRoute: typeof LandlordPropertiesIdRoute
   LandlordPropertiesNewRoute: typeof LandlordPropertiesNewRoute
   AdminAgreementsIndexRoute: typeof AdminAgreementsIndexRoute
+  AdminDisputesIndexRoute: typeof AdminDisputesIndexRoute
   AdminUsersIndexRoute: typeof AdminUsersIndexRoute
   AgentAgreementsIndexRoute: typeof AgentAgreementsIndexRoute
   AgentPropertiesIndexRoute: typeof AgentPropertiesIndexRoute
@@ -1638,6 +1690,20 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof AuthCallbackRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/disputes/': {
+      id: '/disputes/'
+      path: '/disputes'
+      fullPath: '/disputes/'
+      preLoaderRoute: typeof DisputesIndexRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/disputes/$disputeId': {
+      id: '/disputes/$disputeId'
+      path: '/disputes/$disputeId'
+      fullPath: '/disputes/$disputeId'
+      preLoaderRoute: typeof DisputesDisputeIdRouteImport
+      parentRoute: typeof rootRouteImport
+    }
     '/inspector/availability': {
       id: '/inspector/availability'
       path: '/inspector/availability'
@@ -1834,6 +1900,20 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof AdminAgreementsIdRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/admin/disputes/': {
+      id: '/admin/disputes/'
+      path: '/admin/disputes'
+      fullPath: '/admin/disputes/'
+      preLoaderRoute: typeof AdminDisputesIndexRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/admin/disputes/$disputeId': {
+      id: '/admin/disputes/$disputeId'
+      path: '/admin/disputes/$disputeId'
+      fullPath: '/admin/disputes/$disputeId'
+      preLoaderRoute: typeof AdminDisputesDisputeIdRouteImport
+      parentRoute: typeof rootRouteImport
+    }
     '/admin/users/': {
       id: '/admin/users/'
       path: '/admin/users'
@@ -2003,6 +2083,7 @@ const rootRouteChildren: RootRouteChildren = {
   AgentProfileRoute: AgentProfileRoute,
   AgentVerificationRoute: AgentVerificationRoute,
   AuthCallbackRoute: AuthCallbackRoute,
+  DisputesDisputeIdRoute: DisputesDisputeIdRoute,
   InspectorAvailabilityRoute: InspectorAvailabilityRoute,
   InspectorDashboardRoute: InspectorDashboardRoute,
   InspectorEarningsRoute: InspectorEarningsRoute,
@@ -2022,10 +2103,12 @@ const rootRouteChildren: RootRouteChildren = {
   RoommatesNewRoute: RoommatesNewRoute,
   AdminIndexRoute: AdminIndexRoute,
   AgentIndexRoute: AgentIndexRoute,
+  DisputesIndexRoute: DisputesIndexRoute,
   LandlordIndexRoute: LandlordIndexRoute,
   PropertiesIndexRoute: PropertiesIndexRoute,
   RoommatesIndexRoute: RoommatesIndexRoute,
   AdminAgreementsIdRoute: AdminAgreementsIdRoute,
+  AdminDisputesDisputeIdRoute: AdminDisputesDisputeIdRoute,
   AdminUsersUserIdRoute: AdminUsersUserIdRoute,
   AgentAgreementsIdRoute: AgentAgreementsIdRoute,
   AgentPropertiesNewRoute: AgentPropertiesNewRoute,
@@ -2034,6 +2117,7 @@ const rootRouteChildren: RootRouteChildren = {
   LandlordPropertiesIdRoute: LandlordPropertiesIdRoute,
   LandlordPropertiesNewRoute: LandlordPropertiesNewRoute,
   AdminAgreementsIndexRoute: AdminAgreementsIndexRoute,
+  AdminDisputesIndexRoute: AdminDisputesIndexRoute,
   AdminUsersIndexRoute: AdminUsersIndexRoute,
   AgentAgreementsIndexRoute: AgentAgreementsIndexRoute,
   AgentPropertiesIndexRoute: AgentPropertiesIndexRoute,

@@ -2,6 +2,8 @@ import { createFileRoute, Link } from "@tanstack/react-router";
 import { Eye, Handshake, Home, ShieldCheck, Sparkles, Wallet } from "lucide-react";
 import { PublicShell } from "@/components/layout/public-shell";
 import { Button } from "@/components/ui/button";
+import { formatPlatformFeeLabel } from "@/lib/fanecto/platform-config";
+import { usePlatformConfig } from "@/lib/fanecto/use-platform-config";
 
 export const Route = createFileRoute("/how-it-works")({ component: HowItWorks });
 
@@ -45,6 +47,7 @@ const STEPS = [
 ];
 
 function HowItWorks() {
+  const fee = formatPlatformFeeLabel(usePlatformConfig().platformFeePct);
   return (
     <PublicShell>
       <section className="relative isolate overflow-hidden">
@@ -69,7 +72,7 @@ function HowItWorks() {
 
       <div className="mx-auto max-w-6xl px-4 py-12 sm:py-16">
         <div className="grid gap-3 sm:grid-cols-3">
-          <FeeTile label="Rental through Fanecto" value="5%" hint="Added to rent, excluding caution fees" />
+          <FeeTile label="Rental through Fanecto" value={fee} hint="Added to rent, excluding caution fees" />
           <FeeTile label="Inspection platform fee" value="20%" hint="Deducted from the inspector payout" />
           <FeeTile label="Roommate connection" value="₦3,000" hint="Paid by the person who connects" />
         </div>

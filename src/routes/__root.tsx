@@ -7,6 +7,7 @@ import { RealtimeBridge } from "@/lib/fanecto/realtime-bridge";
 import { AuthProvider } from "@/lib/auth/provider";
 import { BackendStatusNotice } from "@/components/backend-status-notice";
 import { PreviewHostBridge } from "@/components/preview-host-bridge";
+import { PlatformConfigBridge } from "@/components/fanecto/platform-config-bridge";
 import { TooltipProvider } from "@/components/ui/tooltip";
 import { Toaster } from "sonner";
 import { hasAccessToken, onUnauthorized } from "@/api";
@@ -52,6 +53,7 @@ function Root() {
       </head>
       <body>
         <PreviewHostBridge />
+        <PlatformConfigBridge />
         <BackendStatusNotice />
         <SessionBootstrap setReady={setReady} />
         <AuthProvider ready={ready}>

@@ -80,6 +80,11 @@ function SettingsHome() {
           <SettingsLink to="/help" title="Help" hint="How Fanecto works" />
         )}
         <SettingsLink
+          to="/disputes"
+          title="My disputes & reports"
+          hint="Track cases you opened with Fanecto"
+        />
+        <SettingsLink
           to="/settings/legal"
           title="Legal & privacy"
           hint="Terms and privacy"

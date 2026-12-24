@@ -42,9 +42,9 @@ export const queues = {
   audit: "Audit log",
 };
 export type Kind = keyof typeof queues;
-export function Queue({ kind }: { kind: Kind }) {
+export function Queue({ kind, focusId }: { kind: Kind; focusId?: string }) {
   const [page, go] = useState(0),
-    [q, search] = useState(""),
+    [q, search] = useState(focusId ?? ""),
     [revision, refresh] = useState(0);
   const [data, set] = useState<{ items: admin.AdminRecord[]; total: number }>();
   const [error, fail] = useState(""),
@@ -81,6 +81,14 @@ export function Queue({ kind }: { kind: Kind }) {
       clearTimeout(timer);
     };
   }, [kind, page, q, revision, role, status]);
+  useEffect(() => {
+    if (focusId) search(focusId);
+  }, [focusId]);
+  useEffect(() => {
+    if (!focusId || !data) return;
+    const node = window.document.getElementById(`admin-record-${focusId}`);
+    node?.scrollIntoView({ behavior: "smooth", block: "center" });
+  }, [focusId, data]);
   async function save(reason: string) {
     if (!decision || busy) return;
     const { id, action } = decision;
@@ -202,7 +210,10 @@ export function Queue({ kind }: { kind: Kind }) {
         {data?.items.map((r) => (
           <article
             key={r.id}
-            className="surface-ops space-y-3 p-4 text-sm [overflow-wrap:anywhere]"
+            id={`admin-record-${r.id}`}
+            className={`surface-ops space-y-3 p-4 text-sm [overflow-wrap:anywhere] ${
+              focusId && r.id === focusId ? "ring-2 ring-primary/60" : ""
+            }`}
           >
             <AdminRecordCard kind={kind} record={r} />
             {kind === "identity" && r.fields.document_on_file && (
