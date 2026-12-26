@@ -10,7 +10,7 @@ import {
   LIVE_AUTH_CLOSE_CODE,
   type LiveSocketLike,
 } from "./live-updates.ts";
-import { targetsForLiveEvent } from "./live-refresh.ts";
+import { badgesFromLiveEvent, targetsForLiveEvent } from "./live-refresh.ts";
 
 class MockSocket implements LiveSocketLike {
   static instances: MockSocket[] = [];
@@ -94,6 +94,16 @@ describe("live event dispatch", () => {
 
     const inspection = parseLiveEvent({ type: "inspection.updated", payload: { id: "i1" } });
     assert.deepEqual(targetsForLiveEvent(inspection!), ["inspections", "badges"]);
+  });
+
+  it("does not clear badges on a legacy empty invalidation event", () => {
+    assert.equal(badgesFromLiveEvent({ type: "badges.updated", payload: {} }), null);
+    const summary = badgesFromLiveEvent({ type: "badges.updated", payload: {
+      unread_messages: 0, unread_notifications: 2, pending_agreements: 0,
+      pending_inspections: 0, disputes_open: 0, identity_pending: 1, support_open: 0,
+    } });
+    assert.equal(summary?.disputes_open, 0);
+    assert.equal(summary?.identity_pending, 1);
   });
 
   it("delivers badges, message, agreement, and inspection events to the client handler", async () => {

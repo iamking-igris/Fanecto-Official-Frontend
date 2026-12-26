@@ -278,6 +278,7 @@ export function AppShell({
   const conversations = useFanecto((s) => s.conversations);
   const messages = useFanecto((s) => s.messages);
   const badges = useFanecto((s) => s.badges ?? EMPTY_BADGES);
+  const badgesLoaded = useFanecto((s) => s.loaders.badges.loaded);
   const loadConversations = useFanecto((s) => s.loadConversations);
   const loadBadges = useFanecto((s) => s.loadBadges);
   useEffect(() => {
@@ -296,9 +297,9 @@ export function AppShell({
   const liveBadges = useMemo(
     () => ({
       ...badges,
-      unread_messages: Math.max(badges.unread_messages, localUnreadMessages),
+      unread_messages: badgesLoaded ? badges.unread_messages : localUnreadMessages,
     }),
-    [badges, localUnreadMessages],
+    [badges, badgesLoaded, localUnreadMessages],
   );
   const moreBadgeCount = moreMenuBadgeCount(moreItems, role, liveBadges);
 

@@ -45,6 +45,7 @@ import {
   type DisputeUserCard,
   type ResolveDraft,
 } from "@/lib/fanecto/disputes";
+import { useFanecto } from "@/lib/fanecto/store";
 import { useAdminQuery } from "@/lib/fanecto/use-admin-query";
 import { cn } from "@/lib/utils";
 
@@ -84,6 +85,7 @@ export function AdminDisputeDetailPage({ disputeId }: { disputeId: string }) {
     try {
       const next = await promise;
       query.setData(next.id ? next : await getAdminDispute(disputeId));
+      void useFanecto.getState().loadBadges({ force: true });
       toast.success(ok);
     } catch (error) {
       toast.error(error instanceof Error ? error.message : "Unable to update this case");

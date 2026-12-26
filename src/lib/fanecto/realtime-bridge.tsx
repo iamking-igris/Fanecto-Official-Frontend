@@ -79,7 +79,7 @@ export function RealtimeBridge() {
     const client = createLiveUpdatesClient({
       onEvent: (event) => {
         const badges = badgesFromLiveEvent(event);
-        if (badges) useFanecto.getState().setBadges(badges);
+        if (badges && useFanecto.getState().sessionUserId === userId) useFanecto.getState().setBadges(badges);
         if (event.type === "message.created" || event.type === "conversation.updated") {
           const current = useFanecto.getState();
           if (current.sessionUserId === userId) {
@@ -130,18 +130,30 @@ export function RealtimeBridge() {
       },
       onStatus: (status) => {
         setLiveUpdatesConnected(status === "open");
+        if (status === "open") void useFanecto.getState().loadBadges({ force: true });
       },
     });
     setSharedLiveUpdatesClient(client);
     client.start();
 
-    const onVisible = () => client.handleVisibilityOrNetwork();
+    const refreshBadges = () => {
+      if (document.visibilityState === "visible" && useFanecto.getState().sessionUserId === userId) {
+        void useFanecto.getState().loadBadges({ force: true });
+      }
+    };
+    const onVisible = () => {
+      client.handleVisibilityOrNetwork();
+      refreshBadges();
+    };
+    // Recover missed events (including an unavailable socket or another server worker).
+    const badgeTimer = window.setInterval(refreshBadges, 30_000);
     document.addEventListener("visibilitychange", onVisible);
     window.addEventListener("online", onVisible);
     window.addEventListener("offline", onVisible);
     window.addEventListener("pageshow", onVisible);
 
     return () => {
+      window.clearInterval(badgeTimer);
       refresh.dispose();
       client.stop();
       setSharedLiveUpdatesClient(null);

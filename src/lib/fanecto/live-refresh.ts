@@ -38,6 +38,10 @@ export function targetsForLiveEvent(event: LiveEvent): LiveRefreshTarget[] {
 
 export function badgesFromLiveEvent(event: LiveEvent) {
   if (event.type !== "badges.updated") return null;
+  // Older servers can send an empty invalidation event before the actual
+  // summary. Never interpret an invalidation as "everything cleared".
+  const required = ["unread_messages", "unread_notifications", "pending_agreements", "pending_inspections"];
+  if (!required.every((key) => typeof event.payload[key] === "number")) return null;
   return toBadgeSummary(event.payload);
 }
 

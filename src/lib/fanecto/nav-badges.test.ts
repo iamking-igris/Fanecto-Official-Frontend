@@ -33,6 +33,22 @@ describe("navbar badge counts", () => {
     assert.equal(navBadgeCount("/agent/agreements", "inspector", badges), 0);
   });
 
+  it("excludes read-only admin sections and clears resolved queues including More", () => {
+    const active = { ...badges, disputes_open: 1, identity_pending: 2, support_open: 1 };
+    assert.equal(navBadgeCount("/admin/inspections", "admin", active), 0);
+    assert.equal(navBadgeCount("/admin/agreements", "admin", active), 0);
+    assert.equal(navBadgeCount("/admin/disputes", "admin", active), 1);
+    assert.equal(navBadgeCount("/admin/verification", "admin", active), 2);
+    assert.equal(navBadgeCount("/admin/support", "admin", active), 1);
+    const more = [ { to: "/admin/inspections" }, { to: "/admin/agreements" }, { to: "/admin/disputes" } ];
+    assert.equal(moreMenuBadgeCount(more, "admin", active), 1);
+    assert.equal(moreMenuBadgeCount(more, "admin", badges), 0);
+    assert.equal(navBadgeCount("/admin/analytics", "admin", active), 0);
+    assert.equal(navBadgeCount("/admin/disputes", "admin", badges), 0);
+    assert.equal(navBadgeCount("/admin/verification", "admin", badges), 0);
+    assert.equal(navBadgeCount("/admin/support", "admin", badges), 0);
+  });
+
   it("renders the same compact pill markup used on Inbox / Messages", () => {
     const landlordAgreements = navBadgeCount("/landlord/agreements", "landlord", badges);
     const html = pill(
