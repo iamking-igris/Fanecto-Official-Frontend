@@ -17,6 +17,8 @@ export interface BadgeSummary {
   pending_agreements: number;
   pending_inspections: number;
   disputes_open: number;
+  identity_pending?: number;
+  support_open?: number;
 }
 
 export const EMPTY_BADGES: BadgeSummary = {
@@ -25,6 +27,8 @@ export const EMPTY_BADGES: BadgeSummary = {
   pending_agreements: 0,
   pending_inspections: 0,
   disputes_open: 0,
+  identity_pending: 0,
+  support_open: 0,
 };
 
 export type LiveEventType =
@@ -60,6 +64,8 @@ export function toBadgeSummary(raw: unknown): BadgeSummary {
     pending_agreements: asCount(row.pending_agreements),
     pending_inspections: asCount(row.pending_inspections),
     disputes_open: asCount(row.disputes_open),
+    identity_pending: asCount(row.identity_pending),
+    support_open: asCount(row.support_open),
   };
 }
 

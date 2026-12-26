@@ -188,12 +188,13 @@ async function runLoader(
 ): Promise<void> {
   const current = get().loaders[key];
   if (current.loading) {
-    if (opts?.force && (key === "rentRequests" || key === "payments" || key === "myProperties")) {
+    if (opts?.force && (key === "rentRequests" || key === "payments" || key === "myProperties" || key === "badges")) {
       const viewer = get().sessionUserId;
       setTimeout(() => {
         if (viewer && viewer === get().sessionUserId) {
           if (key === "rentRequests") void get().loadRentRequests(opts);
           else if (key === "payments") void get().loadPayments(opts);
+          else if (key === "badges") void get().loadBadges(opts);
           else void get().loadMyProperties(opts);
         }
       }, 500);
@@ -1390,8 +1391,9 @@ export const useFanecto = createWithEqualityFn<FanectoState & FanectoActions>()(
           ),
         });
         // Optimistic. A failed stamp must not undo the local clear or toast.
-        void svcMessaging.markConversationRead(conversationId).catch(() => undefined);
-        void get().loadBadges({ force: true });
+        void svcMessaging.markConversationRead(conversationId)
+          .catch(() => undefined)
+          .finally(() => { if (get().sessionUserId === user.id) void get().loadBadges({ force: true }); });
       },
       unreadConversationCount: () => {
         const s = get();
