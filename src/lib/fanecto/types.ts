@@ -771,6 +771,14 @@ export interface MessagePreview {
   kind: string;
 }
 
+export interface ChatCaseReference {
+  id: string;
+  source: "dispute" | "support";
+  type: "report" | "dispute" | "support";
+  subject: string;
+  status: string;
+}
+
 export interface ChatMessage {
   id: string;
   conversationId: string;
@@ -788,6 +796,7 @@ export interface ChatMessage {
   /** Structured message kinds for inspection workflow */
   kind?: "text" | "quote" | "system" | "rent";
   quoteId?: string;
+  caseReference?: ChatCaseReference;
   replyTo?: MessagePreview;
   likeCount?: number;
   likedByMe?: boolean;

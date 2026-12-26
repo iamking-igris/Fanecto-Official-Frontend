@@ -196,3 +196,13 @@ it("applies live conversation and message payloads without dropping existing row
   assert.equal(liveMessage.messages[0]?.sender?.fanectoVerified, true);
   assert.equal(liveMessage.conversations[0]?.participantProfiles?.them?.verificationStatus, "verified");
 });
+
+it("maps report, dispute and ticket references without confusing them with quote messages", () => {
+  for (const type of ["report", "dispute", "support"] as const) {
+    const reference = { id: "case-1", source: type === "support" ? "support" as const : "dispute" as const, type, subject: "Case", status: "resolved" };
+    const mapped = toMessage({ id: "m1", conversation_id: "c1", sender_id: "admin", body: "Resolved", kind: "text", created_at: "2026-12-04T12:00:00Z", case_reference: reference });
+    assert.deepEqual(mapped.caseReference, reference);
+    assert.equal(mapped.kind, "text");
+    assert.equal(mapped.quoteId, undefined);
+  }
+});

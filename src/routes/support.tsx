@@ -1,5 +1,5 @@
 import { createFileRoute } from "@tanstack/react-router";
-import { useMemo, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import { toast } from "sonner";
 import { EmptyState } from "@/components/fanecto/empty-state";
 import { PageHeader } from "@/components/fanecto/page-header";
@@ -60,7 +60,7 @@ const CATEGORIES = ["All", "Payments", "Inspections", "Roommates", "Messages", "
 
 function SupportRoute() {
   return (
-    <RoleGate allow={["student", "seeker"]}>
+    <RoleGate allow={["student", "seeker", "landlord", "agent", "inspector"]}>
       <SupportPage />
     </RoleGate>
   );
@@ -71,6 +71,8 @@ function SupportPage() {
   const fee = formatPlatformFeeLabel(usePlatformConfig().platformFeePct);
   const tickets = useFanecto((s) => s.supportTickets.filter((t) => t.userId === user?.id));
   const submit = useFanecto((s) => s.submitSupportTicket);
+  const loadTickets = useFanecto((s) => s.loadTickets);
+  useEffect(() => { if (user?.id) void loadTickets({ force: true }); }, [user?.id, loadTickets]);
 
   const [q, setQ] = useState("");
   const [cat, setCat] = useState<(typeof CATEGORIES)[number]>("All");
@@ -256,7 +258,7 @@ function SupportPage() {
         ) : (
           <ul className="space-y-2">
             {tickets.map((t) => (
-              <li key={t.id} className="rounded-xl border border-border bg-card px-4 py-3">
+              <li key={t.id} id={`ticket-${t.id}`} className="scroll-mt-24 rounded-xl border border-border bg-card px-4 py-3">
                 <div className="flex flex-wrap items-baseline justify-between gap-2">
                   <p className="font-medium">{t.subject}</p>
                   <span className="text-xs capitalize text-muted-foreground">{t.status.replace("_", " ")}</span>

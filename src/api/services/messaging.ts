@@ -14,7 +14,7 @@
 
 import { api } from "../client.ts";
 import { resolveChatVerification } from "../../lib/fanecto/chat-verification.ts";
-import type { ChatMessage, ChatProfile, Conversation, ConversationContext, MessagePreview, Role } from "@/lib/fanecto/types";
+import type { ChatCaseReference, ChatMessage, ChatProfile, Conversation, ConversationContext, MessagePreview, Role } from "@/lib/fanecto/types";
 
 // --- Backend DTOs (verified against app/api/v1/endpoints/messages.py) ------
 
@@ -73,6 +73,7 @@ export interface MessageDto {
   kind: string;
   created_at: string;
   quote_id?: string | null;
+  case_reference?: ChatCaseReference | null;
   like_count?: number;
   liked_by_me?: boolean;
   reply_to?: MessagePreviewDto | null;
@@ -269,6 +270,7 @@ export function toMessage(
     kind,
     status: "sent",
     quoteId: dto.quote_id ?? undefined,
+    caseReference: dto.case_reference ?? undefined,
     likeCount: dto.like_count ?? 0,
     likedByMe: dto.liked_by_me ?? false,
     replyTo: toMessagePreview(dto.reply_to),
@@ -433,10 +435,10 @@ export function listMessages(conversationId: string): Promise<MessageDto[]> {
 }
 
 /** POST /api/v1/messages/conversations/{id} — send one message (gate enforced). */
-export function sendMessage(conversationId: string, body: string, attachments: MessageAttachmentInput[] = [], replyToId?: string): Promise<MessageDto> {
+export function sendMessage(conversationId: string, body: string, attachments: MessageAttachmentInput[] = [], replyToId?: string, caseReference?: Pick<ChatCaseReference, "source" | "id">): Promise<MessageDto> {
   return api.post<MessageDto>(
     `/api/v1/messages/conversations/${encodeURIComponent(conversationId)}`,
-    { body, attachments, reply_to_id: replyToId },
+    { body, attachments, reply_to_id: replyToId, case_source: caseReference?.source, case_id: caseReference?.id },
     attachments.length ? { timeoutMs: 90000 } : {},
   );
 }
@@ -463,4 +465,9 @@ export function setMessagePin(conversationId: string, messageId: string, pinned:
 
 export function getMessage(conversationId: string, messageId: string): Promise<MessageDto> {
   return api.get(`/api/v1/messages/conversations/${encodeURIComponent(conversationId)}/messages/${encodeURIComponent(messageId)}`);
+}
+
+
+export function listConversationCases(conversationId: string): Promise<ChatCaseReference[]> {
+  return api.get(`/api/v1/messages/conversations/${encodeURIComponent(conversationId)}/cases`);
 }
