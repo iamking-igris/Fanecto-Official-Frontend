@@ -305,3 +305,24 @@ export async function saveAvailability(config: InspectorAvailabilityConfig): Pro
   });
   return toFanectoUser(dto);
 }
+
+
+export function requestPasswordReset(email: string) {
+  return api.post<{ ok: boolean; message: string }>("/api/v1/auth/password/forgot", { email }, { auth: false });
+}
+export function resetPassword(token: string, password: string) {
+  return api.post<{ ok: boolean }>("/api/v1/auth/password/reset", { token, new_password: password }, { auth: false });
+}
+export function verifyEmail(token: string) {
+  return api.post<{ ok: boolean }>("/api/v1/auth/email/verify", { token }, { auth: false });
+}
+export function resendEmailVerification() {
+  return api.post<{ ok: boolean }>("/api/v1/auth/email/resend", {});
+}
+export interface EmailPreferences { enabled: boolean; verified: boolean; available: boolean }
+export function getEmailPreferences() {
+  return api.get<EmailPreferences>("/api/v1/auth/email/preferences");
+}
+export function updateEmailPreferences(enabled: boolean) {
+  return api.put<EmailPreferences>("/api/v1/auth/email/preferences", { enabled });
+}
