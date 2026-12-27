@@ -61,7 +61,7 @@ import {
 import { formatDateTime, formatNaira, formatPlace, relativeTime } from "@/lib/fanecto/format";
 import { canAccessRoommateChat } from "@/lib/fanecto/roommate-logic";
 import { useCurrentFanectoUser, useFanecto } from "@/lib/fanecto/store";
-import type { ChatAttachment, ChatMessage, ChatProfile, MessagePreview } from "@/lib/fanecto/types";
+import type { ChatAttachment, ChatCaseReference, ChatMessage, ChatProfile, MessagePreview } from "@/lib/fanecto/types";
 import { analyzeMessageSafety, type MessageSafetyResult } from "@/lib/fanecto/message-safety";
 import * as messaging from "@/api/services/messaging";
 import { isConversationUnread } from "@/lib/fanecto/unread";
@@ -115,6 +115,34 @@ function isAllowedFile(file: File) {
   if (file.size > MAX_FILE_BYTES) return { ok: false as const, error: "File must be under 8 MB" };
   if (!file.size || !ALLOWED_MIMES.has(file.type.split(";")[0])) return { ok: false as const, error: "Choose a supported image, PDF, audio or video file." };
   return { ok: true as const };
+}
+
+function caseTypeLabel(reference: ChatCaseReference) {
+  return reference.type === "support" ? "Support ticket" : reference.type === "report" ? "Report" : "Dispute";
+}
+
+function LinkedCaseCard({ reference, admin, mine }: { reference: ChatCaseReference; admin: boolean; mine: boolean }) {
+  const completed = ["resolved", "dismissed"].includes(reference.status);
+  const content = (
+    <>
+      <div className="flex items-center gap-1.5 font-semibold">
+        <FileText className="size-3.5 shrink-0" />
+        {caseTypeLabel(reference)} · #{reference.id.slice(0, 8).toUpperCase()}
+      </div>
+      <div className="break-words font-medium">{reference.subject}</div>
+      <div className="flex flex-wrap items-center gap-2">
+        <span className={cn("rounded-full px-2 py-0.5 capitalize", completed ? "bg-emerald-500/15" : "bg-current/10")}>{reference.status.replaceAll("_", " ")}</span>
+        <span className="underline underline-offset-2">View {reference.type === "support" ? "ticket" : "case"}</span>
+      </div>
+    </>
+  );
+  const className = cn("block space-y-1 rounded-lg border-l-2 px-2.5 py-2 text-xs", mine ? "border-primary-foreground/60 bg-primary-foreground/10" : "border-primary bg-background/60");
+  if (reference.source === "support") {
+    return admin ? <Link className={className} to="/admin/support" search={{ ticket: reference.id }}>{content}</Link>
+      : <Link className={className} to="/support" hash={`ticket-${reference.id}`}>{content}</Link>;
+  }
+  return admin ? <Link className={className} to="/admin/disputes/$disputeId" params={{ disputeId: reference.id }}>{content}</Link>
+    : <Link className={className} to="/disputes/$disputeId" params={{ disputeId: reference.id }}>{content}</Link>;
 }
 
 function OnlineDot() {
@@ -175,12 +203,19 @@ export function Inbox({ initialId }: { initialId?: string }) {
   const [detailsOpen, setDetailsOpen] = useState(false);
   const [draft, setDraft] = useState("");
   const [replyDraft, setReplyDraft] = useState<MessagePreview | null>(null);
+  const [caseDraft, setCaseDraft] = useState<ChatCaseReference | null>(null);
+  const [casePickerOpen, setCasePickerOpen] = useState(false);
+  const [caseOptions, setCaseOptions] = useState<ChatCaseReference[]>([]);
+  const [caseLoading, setCaseLoading] = useState(false);
+  const [caseError, setCaseError] = useState("");
+  const [caseQuery, setCaseQuery] = useState("");
+
   const [interactionBusy, setInteractionBusy] = useState(false);
   const composerRef = useRef<HTMLTextAreaElement>(null);
   const [referenceMessage, setReferenceMessage] = useState<ChatMessage | null>(null);
   const activeRef = useRef(active);
   activeRef.current = active;
-  useEffect(() => { setReplyDraft(null); setReferenceMessage(null); }, [active]);
+  useEffect(() => { setReplyDraft(null); setReferenceMessage(null); setCaseDraft(null); setCasePickerOpen(false); }, [active]);
   const [dismissedNotices, setDismissedNotices] = useState(() => new Set<string>());
   const [sending, setSending] = useState(false);
   const [safetyWarning, setSafetyWarning] = useState<MessageSafetyResult | null>(null);
@@ -542,6 +577,24 @@ export function Inbox({ initialId }: { initialId?: string }) {
     finally { setInteractionBusy(false); }
   };
 
+  const openCasePicker = async () => {
+    if (!active || user?.role !== "admin" || conv?.context !== "support") return;
+    const thread = active;
+    setCasePickerOpen(true);
+    setCaseOptions([]);
+    setCaseQuery("");
+    setCaseError("");
+    setCaseLoading(true);
+    try {
+      const rows = await messaging.listConversationCases(thread);
+      if (activeRef.current === thread) setCaseOptions(rows);
+    } catch {
+      if (activeRef.current === thread) setCaseError("Could not load cases. Try again.");
+    } finally {
+      if (activeRef.current === thread) setCaseLoading(false);
+    }
+  };
+
   const commitSend = async () => {
     if (!active || !canCompose || sending || recording) return;
     const hasText = Boolean(draft.trim());
@@ -559,11 +612,13 @@ export function Inbox({ initialId }: { initialId?: string }) {
         voiceUrl: voicePreview?.url,
         voiceDurationSec: voicePreview?.duration,
         replyToId: replyDraft?.id,
+        caseReference: caseDraft ?? undefined,
       });
       if (activeRef.current !== active) return;
       if (!result.blocked) {
         setDraft("");
         setReplyDraft(null);
+        setCaseDraft(null);
         pendingFiles.forEach(a => a.previewUrl && URL.revokeObjectURL(a.previewUrl));
         setPendingFiles([]);
         setVoicePreview(null);
@@ -1028,7 +1083,7 @@ export function Inbox({ initialId }: { initialId?: string }) {
                         <div
                           className={cn(
                             "min-w-0 max-w-[min(85%,24rem)] space-y-2 rounded-2xl px-3 py-2 text-sm leading-relaxed",
-                            m.replyTo && "w-[min(85%,24rem)]",
+                            (m.replyTo || m.caseReference) && "w-[min(85%,24rem)]",
                             mine
                               ? "rounded-br-md bg-primary text-primary-foreground"
                               : "rounded-bl-md bg-secondary text-foreground",
@@ -1054,6 +1109,7 @@ export function Inbox({ initialId }: { initialId?: string }) {
                               </span>
                             </button>
                           )}
+                          {m.caseReference && <LinkedCaseCard reference={m.caseReference} admin={user.role === "admin"} mine={mine} />}
                           {m.voiceUrl ? (
                             <VoiceBubble url={m.voiceUrl} duration={m.voiceDurationSec ?? 0} mine={mine} />
                           ) : null}
@@ -1106,6 +1162,38 @@ export function Inbox({ initialId }: { initialId?: string }) {
             }}>Jump to latest</button>}
             {/* Composer */}
             <div className="shrink-0 border-t border-border bg-card px-3 py-2 pb-[max(0.5rem,env(safe-area-inset-bottom))]">
+              {caseDraft && canCompose && (
+                <div className="mb-2 flex items-center gap-2 rounded-lg border-l-2 border-primary bg-secondary/60 p-2">
+                  <FileText className="size-4 shrink-0 text-primary" />
+                  <div className="min-w-0 flex-1 text-xs">
+                    <p className="font-semibold">Tagged {caseTypeLabel(caseDraft).toLowerCase()} · #{caseDraft.id.slice(0, 8).toUpperCase()}</p>
+                    <p className="truncate text-muted-foreground">{caseDraft.subject}</p>
+                  </div>
+                  <Button type="button" variant="ghost" size="icon" className="size-7" disabled={sending} aria-label="Remove case tag" onClick={() => setCaseDraft(null)}><X className="size-4" /></Button>
+                </div>
+              )}
+              {user.role === "admin" && conv.context === "support" && canCompose && (
+                <Dialog open={casePickerOpen} onOpenChange={setCasePickerOpen}>
+                  <DialogContent className="max-w-md">
+                    <DialogHeader>
+                      <DialogTitle>Tag a case</DialogTitle>
+                      <DialogDescription>Only cases involving this recipient are available.</DialogDescription>
+                    </DialogHeader>
+                    <Input value={caseQuery} onChange={e => setCaseQuery(e.target.value)} placeholder="Search reports, disputes or tickets" />
+                    <div className="max-h-[50vh] space-y-2 overflow-y-auto">
+                      {caseLoading ? <p className="p-3 text-sm text-muted-foreground">Loading cases…</p> : caseError ? <p className="p-3 text-sm text-destructive">{caseError}</p> : (() => {
+                        const matches = caseOptions.filter(c => `${c.subject} ${c.id} ${caseTypeLabel(c)} ${c.status}`.toLowerCase().includes(caseQuery.toLowerCase()));
+                        return matches.length ? matches.map(c => (
+                          <button key={`${c.source}-${c.id}`} type="button" className="block w-full rounded-lg border p-3 text-left hover:bg-secondary" onClick={() => { setCaseDraft(c); setCasePickerOpen(false); composerRef.current?.focus(); }}>
+                            <span className="block text-xs text-muted-foreground">{caseTypeLabel(c)} · #{c.id.slice(0, 8).toUpperCase()} · {c.status.replaceAll("_", " ")}</span>
+                            <span className="block break-words text-sm font-medium">{c.subject}</span>
+                          </button>
+                        )) : <p className="p-3 text-sm text-muted-foreground">No matching cases.</p>;
+                      })()}
+                    </div>
+                  </DialogContent>
+                </Dialog>
+              )}
               {replyDraft && canCompose && (
                 <div key={replyDraft.id} className="chat-arrive mb-2 flex items-center gap-2 rounded-lg border-l-2 border-primary bg-secondary/60 p-2">
                   <Reply className="size-4 shrink-0 text-primary" />
@@ -1219,6 +1307,9 @@ export function Inbox({ initialId }: { initialId?: string }) {
                   >
                     <Paperclip className="size-4" />
                   </Button>
+                  {user.role === "admin" && conv.context === "support" && (
+                    <Button type="button" variant="ghost" size="icon" className="size-10 shrink-0" disabled={!canCompose || sending || recording} onClick={() => void openCasePicker()} aria-label="Tag report or dispute" title="Tag a case"><FileText className="size-4" /></Button>
+                  )}
                   <textarea
                     ref={composerRef}
                     value={draft}
