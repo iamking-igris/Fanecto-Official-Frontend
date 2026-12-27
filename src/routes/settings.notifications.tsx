@@ -1,4 +1,7 @@
 import { createFileRoute } from "@tanstack/react-router";
+import { useEffect, useState } from "react";
+import { Button } from "@/components/ui/button";
+import { getEmailPreferences, updateEmailPreferences, resendEmailVerification, type EmailPreferences } from "@/api/services/auth";
 import { toast } from "sonner";
 import { PageHeader } from "@/components/fanecto/page-header";
 import {
@@ -17,13 +20,26 @@ export const Route = createFileRoute("/settings/notifications")({
 function NotificationSettings() {
   const user = useCurrentFanectoUser();
   const { enabled, setEnabled } = useAlertBadge(user?.id);
+  const [email, setEmail] = useState<EmailPreferences | null>(null);
+  const [busy, setBusy] = useState(false);
+  const [failed, setFailed] = useState(false);
+  useEffect(() => {
+    let active = true;
+    setEmail(null);
+    setFailed(false);
+    if (user?.id) getEmailPreferences().then(result => { if (active) setEmail(result); }).catch(() => { if (active) setFailed(true); });
+    return () => { active = false; };
+  }, [user?.id]);
+  const refreshEmail = async () => {
+    try { setEmail(await getEmailPreferences()); setFailed(false); } catch { setFailed(true); }
+  };
   if (!user) return null;
   return (
     <div className="space-y-5">
       <SettingsBack />
       <PageHeader
         title="Notifications"
-        description="Choose how alerts appear in this browser."
+        description="Manage browser alerts and emails sent to your account."
       />
       <SettingsSection
         title="In-app alerts"
@@ -40,6 +56,28 @@ function NotificationSettings() {
             }}
           />
         </div>
+      </SettingsSection>
+      <SettingsSection title="Email updates" description="Security emails remain enabled. Activity updates are delivered once your email is verified.">
+        {email ? <>
+          <div className="flex items-center justify-between gap-4 p-4">
+            <Label htmlFor="email-updates">Activity and transaction emails</Label>
+            <Switch id="email-updates" checked={email.enabled} disabled={busy} onCheckedChange={async value => {
+              setBusy(true);
+              try { setEmail(await updateEmailPreferences(value)); } catch { toast.error("Could not save your preference."); } finally { setBusy(false); }
+            }}/>
+          </div>
+          <div className="border-t p-4 space-y-2">
+            <p className="text-sm font-medium">{email.verified ? "Email verified" : "Email not verified"}</p>
+            <p className="text-sm text-muted-foreground break-all">{user.email}</p>
+            {!email.available ? <p className="text-sm text-muted-foreground">Email delivery is not configured yet.</p> : !email.verified && <>
+              <Button type="button" size="sm" variant="outline" disabled={busy} onClick={async () => {
+                setBusy(true);
+                try { await resendEmailVerification(); toast.success("Check your inbox for a verification link."); } catch { toast.error("Could not request a verification link."); } finally { setBusy(false); }
+              }}>Send verification link</Button>
+              <Button type="button" size="sm" variant="ghost" onClick={() => void refreshEmail()}>Refresh status</Button>
+            </>}
+          </div>
+        </> : <div className="p-4 text-sm text-muted-foreground">{failed ? <Button variant="outline" onClick={() => void refreshEmail()}>Retry loading email settings</Button> : "Loading email settings…"}</div>}
       </SettingsSection>
     </div>
   );

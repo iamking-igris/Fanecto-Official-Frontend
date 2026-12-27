@@ -138,6 +138,7 @@ function LoginPage() {
             </button>
           </div>
         </div>
+        <Link to="/forgot-password" className="block text-right text-sm font-medium text-primary">Forgot password?</Link>
         {formError ? (
           <p
             className="rounded-lg border border-red-200 bg-red-50 px-4 py-3 text-sm text-red-900"
