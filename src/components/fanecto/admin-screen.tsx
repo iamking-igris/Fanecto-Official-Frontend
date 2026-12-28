@@ -103,7 +103,7 @@ const pages: Record<
   },
   announcements: {
     title: "Announcements",
-    description: "Publish in-app announcements to an active user audience.",
+    description: "Publish in-app announcements and email important updates to eligible users.",
     queues: ["announcements"],
   },
   "audit-logs": {
@@ -267,6 +267,7 @@ function Announcements() {
   const [title, setTitle] = useState("");
   const [message, setMessage] = useState("");
   const [audience, setAudience] = useState("all");
+  const [sendEmail, setSendEmail] = useState(false);
   const [notice, setNotice] = useState("");
   const [busy, setBusy] = useState(false);
   return (
@@ -279,19 +280,23 @@ function Announcements() {
           !window.confirm(
             "Publish this in-app announcement to " +
               audience +
-              " active users?",
+              " active users?" +
+              (sendEmail ? " A branded email will also be queued for verified recipients with email updates enabled." : ""),
           )
         )
           return;
         setBusy(true);
         setNotice("");
         try {
-          const r = await admin.announce(title, message, audience);
+          const r = await admin.announce(title, message, audience, sendEmail);
           setNotice(
-            "Published to " + r.recipients + " users. Refresh history below.",
+            "Published to " + r.recipients + " users." +
+              (sendEmail ? " Email jobs queued: " + (r.email_recipients ?? 0) + "." : "") +
+              " Refresh history below.",
           );
           setTitle("");
           setMessage("");
+          setSendEmail(false);
         } catch (e) {
           setNotice(e instanceof Error ? e.message : "Publish failed");
         } finally {
@@ -335,6 +340,21 @@ function Announcements() {
           value={message}
           onChange={(e) => setMessage(e.target.value)}
         />
+      </label>
+      <label className="flex items-start gap-3 rounded-lg border border-border p-3 text-sm">
+        <input
+          type="checkbox"
+          className="mt-1 size-4 shrink-0 accent-primary"
+          checked={sendEmail}
+          disabled={busy}
+          onChange={(e) => setSendEmail(e.target.checked)}
+        />
+        <span>
+          <span className="block font-medium">Also email this important announcement</span>
+          <span className="block text-xs text-muted-foreground mt-1">
+            Only active users with verified email addresses and email updates enabled will receive it.
+          </span>
+        </span>
       </label>
       <Button type="submit" disabled={busy || !title.trim() || !message.trim()}>
         {busy ? "Publishing…" : "Publish announcement"}

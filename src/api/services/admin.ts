@@ -536,12 +536,13 @@ export const configuration = () =>
   api.get<Record<string, string | number | boolean>>(
     "/api/v1/admin/configuration",
   );
-export const announce = (title: string, message: string, audience: string) =>
-  api.post<{ recipients: number }>("/api/v1/admin/announcements", {
+export const announce = (title: string, message: string, audience: string, sendEmail = false) =>
+  api.post<{ recipients: number; email_recipients: number }>("/api/v1/admin/announcements", {
     title,
     message,
     audience,
     confirmed: true,
+    send_email: sendEmail,
   });
 export const identityDocument = (id: string) =>
   api.post<{ url: string }>(

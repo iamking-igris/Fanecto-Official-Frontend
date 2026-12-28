@@ -60,7 +60,7 @@ function NotificationSettings() {
       <SettingsSection title="Email updates" description="Security emails remain enabled. Activity updates are delivered once your email is verified.">
         {email ? <>
           <div className="flex items-center justify-between gap-4 p-4">
-            <Label htmlFor="email-updates">Activity and transaction emails</Label>
+            <Label htmlFor="email-updates">Activity, transaction and important announcement emails</Label>
             <Switch id="email-updates" checked={email.enabled} disabled={busy} onCheckedChange={async value => {
               setBusy(true);
               try { setEmail(await updateEmailPreferences(value)); } catch { toast.error("Could not save your preference."); } finally { setBusy(false); }
