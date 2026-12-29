@@ -26,9 +26,9 @@ export function PublicShell({ children }: { children: React.ReactNode }) {
     <div className="min-h-dvh bg-background text-foreground">
       <MaintenanceBanner />
       <header className="sticky top-0 z-40 border-b border-border/80 bg-background/90 backdrop-blur-md">
-        <div className="mx-auto flex h-16 max-w-6xl items-center justify-between gap-3 px-4">
-          <Logo />
-          <nav className="hidden items-center gap-7 md:flex">
+        <div className="flex h-16 w-full items-center justify-between gap-2 px-3 sm:gap-3 sm:px-6 lg:grid lg:grid-cols-[1fr_auto_1fr] lg:px-10 xl:px-12">
+          <Logo className="shrink-0 lg:justify-self-start" />
+          <nav aria-label="Main navigation" className="hidden items-center gap-6 lg:flex xl:gap-7">
             {links.map((l) => (
               <Link
                 key={l.to}
@@ -48,19 +48,19 @@ export function PublicShell({ children }: { children: React.ReactNode }) {
               </Link>
             ))}
           </nav>
-          <div className="flex items-center gap-2">
+          <div className="flex shrink-0 items-center gap-1 sm:gap-2 lg:justify-self-end">
             {user ? (
               <Button asChild size="sm" className="hidden sm:inline-flex">
                 <Link to={ROLE_HOME[user.role]}>Dashboard</Link>
               </Button>
             ) : (
-              <Button asChild size="sm" variant="charcoal" className="hidden sm:inline-flex">
-                <Link to="/login">Sign in</Link>
+              <Button asChild size="sm" variant="charcoal" className="px-2 sm:px-4">
+                <Link to="/login">Sign in / Sign up</Link>
               </Button>
             )}
             <Sheet>
               <SheetTrigger asChild>
-                <Button size="icon" variant="ghost" className="md:hidden" aria-label="Open menu">
+                <Button size="icon" variant="ghost" className="size-9 lg:hidden" aria-label="Open menu">
                   <Menu className="size-5" />
                 </Button>
               </SheetTrigger>
@@ -79,9 +79,14 @@ export function PublicShell({ children }: { children: React.ReactNode }) {
                       <Link to={ROLE_HOME[user.role]}>Dashboard</Link>
                     </Button>
                   ) : (
-                    <Button asChild variant="charcoal">
-                      <Link to="/login">Sign in</Link>
-                    </Button>
+                    <div className="flex flex-col gap-2 border-t border-border pt-4">
+                      <Button asChild variant="charcoal">
+                        <Link to="/login">Sign in</Link>
+                      </Button>
+                      <Button asChild variant="outline">
+                        <Link to="/register">Sign up</Link>
+                      </Button>
+                    </div>
                   )}
                 </div>
               </SheetContent>
