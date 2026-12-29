@@ -44,6 +44,7 @@ function unescapeHtml(value) {
     .replaceAll("&gt;", ">")
     .replaceAll("&quot;", '"')
     .replaceAll("&#39;", "'")
+    .replaceAll("&#x27;", "'")
     .replaceAll("&amp;", "&");
 }
 
@@ -339,24 +340,54 @@ function applyCustomCardFromFs(site, cwd) {
   return { ...site, card: "custom", image: disk };
 }
 
+/** Read only the application's server-rendered head, not untrusted body content. */
+function documentSeoMetadata(html) {
+  const head = String(html).split(/<\/head>/i)[0] ?? "";
+  const attr = (tag, key) => {
+    const match = tag.match(new RegExp("\\s" + key + "\\s*=\\s*([\"'])((?:(?!\\1).)*)\\1", "i"));
+    return match ? unescapeHtml(match[2]) : "";
+  };
+  const description = [...head.matchAll(/<meta\b[^>]*>/gi)]
+    .map(m => m[0]).find(tag => attr(tag, "name").toLowerCase() === "description");
+  const canonical = [...head.matchAll(/<link\b[^>]*>/gi)]
+    .map(m => m[0]).find(tag => attr(tag, "rel").toLowerCase() === "canonical");
+  let url = "";
+  try {
+    const parsed = new URL(canonical ? attr(canonical, "href") : "");
+    if (parsed.protocol === "https:" && !parsed.username && !parsed.password && !parsed.search && !parsed.hash) url = parsed.href;
+  } catch { /* No canonical URL for private / unavailable documents. */ }
+  return { description: description ? attr(description, "content") : "", url };
+}
+
 export function grokOgHeadTags({
   host = "",
   appName = DEFAULT_APP_NAME,
   site = {},
   documentTitle = "",
+  documentMetadata = { description: "", url: "" },
   cwd = process.cwd(),
 } = {}) {
-  const title = resolveOgTitle(site, appName, host, documentTitle);
-  const publicHost = resolvePublicHost(host);
+  const pageMetadata = Boolean(site.useDocumentMetadata);
+  const title = pageMetadata && documentTitle
+    ? documentTitle
+    : resolveOgTitle(site, appName, host, documentTitle);
+  const canonical = pageMetadata ? documentMetadata.url : "";
+  const publicHost = canonical ? publicAppHost(new URL(canonical).host) : resolvePublicHost(host);
   const tags = [
     `<meta name="twitter:card" content="summary_large_image">`,
     `<meta property="og:title" content="${escapeHtml(title)}">`,
   ];
-  const description = String(site.description ?? "").trim();
+  const description = String((pageMetadata && documentMetadata.description) || site.description || "").trim();
   if (description) {
     tags.push(`<meta property="og:description" content="${escapeHtml(description)}">`);
   }
-  if (String(site.type ?? "").toLowerCase() === "x:game") {
+  if (pageMetadata) {
+    tags.push(`<meta property="og:type" content="website">`);
+    tags.push(`<meta property="og:site_name" content="${escapeHtml(site.title || appName)}">`);
+    tags.push(`<meta name="twitter:title" content="${escapeHtml(title)}">`);
+    if (canonical) tags.push(`<meta property="og:url" content="${escapeHtml(canonical)}">`);
+    if (description) tags.push(`<meta name="twitter:description" content="${escapeHtml(description)}">`);
+  } else if (String(site.type ?? "").toLowerCase() === "x:game") {
     tags.push(`<meta property="og:type" content="x:game">`);
   }
   if (publicHost) {
@@ -368,6 +399,7 @@ export function grokOgHeadTags({
     const color = !custom ? placeholderCardColor(site) : "";
     if (color) image += `&color=${encodeURIComponent(color)}`;
     tags.push(`<meta property="og:image" content="${escapeHtml(image)}">`);
+    if (pageMetadata) tags.push(`<meta name="twitter:image" content="${escapeHtml(image)}">`);
     tags.push(`<meta property="og:image:width" content="1200">`);
     tags.push(`<meta property="og:image:height" content="630">`);
     const banner = String(site.banner ?? "").trim();
@@ -458,7 +490,7 @@ export function injectGrokPwaHead(html, ctx = {}) {
 
   next = insertAfterHeadOpen(
     next,
-    grokOgHeadTags({ host, appName, site, documentTitle, cwd }).join(""),
+    grokOgHeadTags({ host, appName, site, documentTitle, documentMetadata: documentSeoMetadata(html), cwd }).join(""),
   );
 
   if (readGrokExtensionsEnabled() && !next.includes("/grok-app-builder/extensions.js")) {
