@@ -4,7 +4,7 @@ import {
   Building2,
   CheckCircle2,
   ClipboardCheck,
-  Eye,
+  MapPin,
   Home,
   Search,
   ShieldCheck,
@@ -12,6 +12,8 @@ import {
   Wallet,
 } from "lucide-react";
 import { useEffect, useMemo, useState } from "react";
+import { EmptyState, ErrorState } from "@/components/fanecto/empty-state";
+import { Loading } from "@/components/fanecto/loading";
 import { PropertyCard } from "@/components/fanecto/property-card";
 import { PublicShell } from "@/components/layout/public-shell";
 import { Button } from "@/components/ui/button";
@@ -26,6 +28,7 @@ export const Route = createFileRoute("/")({ component: HomePage });
 function HomePage() {
   const loadProperties = useFanecto((s) => s.loadProperties);
   const properties = useFanecto((s) => s.properties);
+  const loader = useFanecto((s) => s.loaders.properties);
   useEffect(() => {
     void loadProperties();
   }, [loadProperties]);
@@ -40,91 +43,91 @@ function HomePage() {
   return (
     <PublicShell>
       {/* Hero */}
-      <section className="relative isolate overflow-hidden">
-        <div className="absolute inset-0">
-          <img
-            src="https://images.unsplash.com/photo-1600210492486-724fe5c67fb0?auto=format&fit=crop&w=2000&q=80"
-            alt=""
-            className="h-full w-full object-cover"
-          />
-          <div className="absolute inset-0 bg-charcoal/60" />
-        </div>
-        <div className="relative mx-auto flex max-w-6xl flex-col gap-8 px-4 py-16 sm:py-24 lg:py-28">
-          <p className="text-xs font-semibold uppercase tracking-[0.2em] text-card/70">
-            Nigerian housing · Trust first
-          </p>
-          <h1 className="max-w-3xl font-display text-4xl font-medium leading-[1.08] text-card sm:text-5xl lg:text-6xl">
-            Find a home you can actually trust.
-          </h1>
-          <p className="max-w-xl text-base text-card/85 sm:text-lg">
-            Search real listings, understand who listed them, book a physical inspection, and pay with fees shown
-            upfront — no hidden charges at checkout.
-          </p>
-          <form
-            className="flex w-full max-w-xl flex-col gap-2 rounded-2xl bg-card p-2 shadow-[var(--shadow-lift)] sm:flex-row sm:items-center"
-            onSubmit={(e) => {
-              e.preventDefault();
-              void navigate({ to: "/properties", search: { q } });
-            }}
-          >
-            <Input
-              value={q}
-              onChange={(e) => setQ(e.target.value)}
-              placeholder="Search Yaba, Akoka, Wuse 2, campus…"
-              aria-label="Search area"
-              className="border-0 bg-transparent shadow-none focus-visible:ring-0"
+      <section className="bg-card">
+        <div className="mx-auto grid max-w-6xl items-center gap-8 px-5 py-9 sm:px-6 sm:py-12 lg:grid-cols-[1fr_1.05fr] lg:gap-12 lg:py-16">
+          <div className="min-w-0 lg:py-8">
+            <h1 className="max-w-xl font-display text-[2.75rem] font-medium leading-[1.04] tracking-tight text-foreground sm:text-5xl lg:text-[3.75rem]">
+              Find a home you can <span className="text-primary">actually trust.</span>
+            </h1>
+            <p className="mt-5 max-w-lg text-base leading-relaxed text-muted-foreground sm:text-lg">
+              Discover student accommodation and apartments in Nigeria. Browse listings, arrange a physical inspection and see the full cost before you pay.
+            </p>
+            <form
+              className="mt-7 flex w-full flex-col gap-2 rounded-xl border border-border bg-card p-2 shadow-[var(--shadow-lift)] transition-colors focus-within:border-primary/60 sm:flex-row sm:items-center"
+              onSubmit={(e) => {
+                e.preventDefault();
+                void navigate({ to: "/properties", search: { q } });
+              }}
+            >
+              <div className="flex min-w-0 flex-1 items-center gap-2 pl-2">
+                <MapPin aria-hidden="true" className="size-5 shrink-0 text-primary" />
+                <div className="min-w-0 flex-1">
+                  <label htmlFor="home-search" className="block pl-1 pt-1 text-xs font-semibold text-foreground">Location</label>
+                  <Input
+                    id="home-search"
+                    value={q}
+                    onChange={(e) => setQ(e.target.value)}
+                    placeholder="Area, city or campus"
+                    className="h-8 min-w-0 border-0 bg-transparent px-1 text-base shadow-none focus-visible:ring-0 sm:text-sm"
+                  />
+                </div>
+              </div>
+              <Button type="submit" size="lg" className="w-full shrink-0 rounded-lg sm:w-auto sm:px-4">
+                <Search aria-hidden="true" className="size-4" /> Search homes
+              </Button>
+            </form>
+            <div className="mt-5 flex flex-wrap items-center gap-x-6 gap-y-3 text-sm">
+              <Link to="/properties" className="inline-flex items-center gap-1.5 font-semibold text-primary hover:underline">
+                Browse all homes <ArrowRight aria-hidden="true" className="size-4" />
+              </Link>
+              <Link to="/how-it-works" className="font-medium text-muted-foreground transition-colors hover:text-foreground">
+                How it works
+              </Link>
+            </div>
+          </div>
+          <div className="relative aspect-[16/9] overflow-hidden rounded-2xl bg-secondary sm:aspect-[16/10] lg:aspect-auto lg:min-h-[440px]">
+            <img
+              src="https://images.unsplash.com/photo-1600210492486-724fe5c67fb0?auto=format&fit=crop&w=1400&q=80"
+              alt="A bright, furnished apartment living room"
+              className="absolute inset-0 size-full object-cover object-center"
+              fetchPriority="high"
             />
-            <Button type="submit" className="shrink-0 sm:px-6">
-              <Search className="mr-2 size-4" />
-              Search homes
-            </Button>
-          </form>
-          <div className="flex flex-wrap gap-3 text-sm text-card/75">
-            <span className="inline-flex items-center gap-1.5">
-              <ShieldCheck className="size-4" /> Identity checks
-            </span>
-            <span className="inline-flex items-center gap-1.5">
-              <Eye className="size-4" /> Physical inspections
-            </span>
-            <span className="inline-flex items-center gap-1.5">
-              <Wallet className="size-4" /> Transparent fees
-            </span>
           </div>
         </div>
       </section>
 
       {/* Trust strip */}
-      <section className="border-b border-border bg-card">
-        <div className="mx-auto grid max-w-6xl gap-6 px-4 py-10 sm:grid-cols-2 lg:grid-cols-4">
+      <section className="border-y border-border bg-background" aria-label="The Fanecto approach">
+        <div className="mx-auto grid max-w-6xl grid-cols-1 gap-x-6 gap-y-5 px-5 py-7 sm:grid-cols-2 sm:px-6 lg:grid-cols-4 lg:gap-x-7 lg:py-9">
           <TrustTile
             icon={<Home className="size-5" />}
-            title="Homes first"
-            body="Browse real units by area and budget before you talk to anyone."
+            title="Find homes near you"
+            body="Browse by area and budget before contacting a provider."
           />
           <TrustTile
             icon={<ShieldCheck className="size-5" />}
             title="Clear trust signals"
-            body="Identity, business, and listing review shown separately — never one vague “verified” badge."
+            body="See identity, business and listing checks separately."
           />
           <TrustTile
             icon={<ClipboardCheck className="size-5" />}
             title="Inspect before you pay"
-            body="Book a physical inspection. Report comes first; rent payment is optional after."
+            body="Book a physical inspection and review the report before renting."
           />
           <TrustTile
             icon={<Wallet className="size-5" />}
             title="Fees shown upfront"
-            body={`Review rent, the ${fee} fee and any refundable caution fee before you pay.`}
+            body={`See rent, the ${fee} fee and any refundable caution fee.`}
           />
         </div>
       </section>
 
       {/* Featured homes */}
-      <section className="mx-auto max-w-6xl px-4 py-16">
+      <section className="mx-auto max-w-6xl px-5 py-10 sm:px-6 sm:py-14">
         <div className="flex flex-wrap items-end justify-between gap-4">
           <div>
-            <p className="text-xs font-semibold uppercase tracking-[0.14em] text-muted-foreground">Marketplace</p>
-            <h2 className="mt-1 font-display text-3xl font-medium tracking-tight">Featured homes</h2>
+            <h2 className="font-display text-3xl font-medium tracking-tight sm:text-4xl">Featured homes</h2>
+            <p className="mt-1 text-sm text-muted-foreground">Explore available listings on Fanecto.</p>
           </div>
           <Button asChild variant="outline">
             <Link to="/properties">
@@ -132,11 +135,17 @@ function HomePage() {
             </Link>
           </Button>
         </div>
-        <div className="mt-8 grid gap-6 sm:grid-cols-2 lg:grid-cols-3">
-          {featured.map((p) => (
-            <PropertyCard key={p.id} property={p} />
-          ))}
-        </div>
+        {featured.length > 0 ? (
+          <div className="mt-7 grid gap-6 sm:grid-cols-2 lg:grid-cols-3">
+            {featured.map((p) => <PropertyCard key={p.id} property={p} />)}
+          </div>
+        ) : loader.error ? (
+          <div className="mt-7"><ErrorState title="Homes couldn’t be loaded" body="Please try again to see available listings." onRetry={() => void loadProperties({ force: true })} /></div>
+        ) : loader.loading || !loader.loaded ? (
+          <Loading kind="homes" />
+        ) : (
+          <EmptyState className="mt-7" title="No homes to show yet" body="Check back for newly published properties." />
+        )}
       </section>
 
       {/* Pricing */}
@@ -391,11 +400,11 @@ const FAQS = [
 
 function TrustTile({ icon, title, body }: { icon: React.ReactNode; title: string; body: string }) {
   return (
-    <div className="flex gap-3">
-      <div className="mt-0.5 text-primary">{icon}</div>
+    <div className="flex items-start gap-3">
+      <div className="flex size-10 shrink-0 items-center justify-center rounded-lg bg-accent text-primary" aria-hidden="true">{icon}</div>
       <div>
-        <h3 className="font-semibold">{title}</h3>
-        <p className="mt-1 text-sm text-muted-foreground">{body}</p>
+        <h3 className="text-sm font-semibold text-foreground">{title}</h3>
+        <p className="mt-1 text-sm leading-relaxed text-muted-foreground">{body}</p>
       </div>
     </div>
   );
