@@ -50,6 +50,8 @@ export const ENDPOINTS: readonly ApiEndpoint[] = [
     note: "stateless JWT — no server endpoint; agreed behaviour is client-side token discard",
   },
   { operation: "auth.session", method: "GET", domain: "auth", status: "agreed", note: "GET /auth/me" },
+  { operation: "auth.journeyGuide.status", method: "GET", domain: "auth", status: "agreed", note: "GET /auth/me/journey-guide — account, role and version scoped" },
+  { operation: "auth.journeyGuide.advance", method: "POST", domain: "auth", status: "agreed", note: "POST /auth/me/journey-guide {version, step, acknowledge} — sequential progress and final acknowledgement" },
   { operation: "auth.password.forgot", method: "POST", domain: "auth", status: "agreed" },
   { operation: "auth.password.reset", method: "POST", domain: "auth", status: "agreed" },
   {

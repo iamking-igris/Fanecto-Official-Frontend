@@ -4,6 +4,7 @@ import { toast } from "sonner";
 import { EmptyState } from "@/components/fanecto/empty-state";
 import { PageHeader } from "@/components/fanecto/page-header";
 import { RoleGate } from "@/components/layout/role-gate";
+import { JourneyGuideReference } from "@/components/fanecto/journey-guide";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
@@ -34,7 +35,7 @@ const ARTICLES = [
     id: "a-roommate",
     category: "Roommates",
     title: "Roommate posts and the ₦3,000 connection fee",
-    body: "Creating a roommate post is free. Paying ₦3,000 lets you send a connection request and chat while the request is pending. Payment does not guarantee the other student will accept. There are no public roommate reviews.",
+    body: "Creating a roommate post and sending a request are free. Once the listing owner approves, the connecting user pays ₦3,000. Chat opens after payment is confirmed. There are no public roommate reviews.",
   },
   {
     id: "a-messages",
@@ -134,6 +135,7 @@ function SupportPage() {
         title="Help & Support"
         description="Answers for payments, inspections, roommates and your account. Submit a request below — tickets are sent to Fanecto support."
       />
+      <JourneyGuideReference role={user?.role} />
       <p className="text-sm">
         <Link to="/disputes" className="text-primary hover:underline">
           My disputes & reports

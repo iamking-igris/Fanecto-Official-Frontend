@@ -2,6 +2,7 @@ import { createRootRoute, HeadContent, Outlet, Scripts, useRouter } from "@tanst
 import { useEffect, useState } from "react";
 import { toast } from "sonner";
 import { PresenceProvider } from "@/lib/fanecto/presence";
+import { JourneyGuideGate } from "@/components/fanecto/journey-guide";
 import { PaymentMonitor } from "@/components/fanecto/payment-monitor";
 import { RealtimeBridge } from "@/lib/fanecto/realtime-bridge";
 import { AuthProvider } from "@/lib/auth/provider";
@@ -64,7 +65,7 @@ function Root() {
           <RealtimeBridge />
           <PresenceProvider ready={ready}>
           <TooltipProvider delayDuration={200}>
-            <Outlet />
+            <JourneyGuideGate><Outlet /></JourneyGuideGate>
             <Toaster richColors position="top-center" />
           </TooltipProvider>
           </PresenceProvider>
