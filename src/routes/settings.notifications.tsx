@@ -3,6 +3,7 @@ import { useEffect, useState } from "react";
 import { Button } from "@/components/ui/button";
 import { getEmailPreferences, updateEmailPreferences, resendEmailVerification, type EmailPreferences } from "@/api/services/auth";
 import { toast } from "sonner";
+import { DevicePushSettings } from "@/components/fanecto/device-push";
 import { PageHeader } from "@/components/fanecto/page-header";
 import {
   SettingsBack,
@@ -41,6 +42,7 @@ function NotificationSettings() {
         title="Notifications"
         description="Manage browser alerts and emails sent to your account."
       />
+      <DevicePushSettings key={user.id} userId={user.id} />
       <SettingsSection
         title="In-app alerts"
         description="You can still open the bell to read all your notifications."

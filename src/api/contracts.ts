@@ -330,6 +330,11 @@ export const ENDPOINTS: readonly ApiEndpoint[] = [
   // --- Reviews, notifications, reports -------------------------------------
   { operation: "reviews.create", method: "POST", domain: "reviews", status: "not_agreed" },
   { operation: "reviews.list", method: "GET", domain: "reviews", status: "not_agreed" },
+  { operation: "notifications.push.config", method: "GET", domain: "notifications", status: "agreed" },
+  { operation: "notifications.push.subscribe", method: "POST", domain: "notifications", status: "agreed" },
+  { operation: "notifications.push.preferences", method: "PATCH", domain: "notifications", status: "agreed" },
+  { operation: "notifications.push.unsubscribe", method: "DELETE", domain: "notifications", status: "agreed" },
+  { operation: "notifications.push.test", method: "POST", domain: "notifications", status: "agreed" },
   { operation: "notifications.list", method: "GET", domain: "notifications", status: "agreed" },
   { operation: "notifications.summary", method: "GET", domain: "notifications", status: "agreed", note: "GET /notifications/summary and GET /badges — unread_messages, unread_notifications, pending_agreements, pending_inspections" },
   { operation: "notifications.markRead", method: "POST", domain: "notifications", status: "agreed", note: "POST /notifications/{id}/read (404 for missing or foreign notification)" },

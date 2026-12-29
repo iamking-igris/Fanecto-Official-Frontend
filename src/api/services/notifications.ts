@@ -52,3 +52,32 @@ export function markNotificationRead(id: string): Promise<NotificationDto> {
 export function markAllNotificationsRead(): Promise<{ ok: boolean }> {
   return api.post<{ ok: boolean }>("/api/v1/notifications/read-all");
 }
+
+export interface PushPreferences {
+  messages: boolean;
+  activity: boolean;
+  announcements: boolean;
+}
+export interface PushDevice extends PushPreferences {
+  id: string;
+}
+export interface PushConfig {
+  available: boolean;
+  public_key: string | null;
+  device: PushDevice | null;
+}
+export function getPushConfig(deviceId?: string): Promise<PushConfig> {
+  return api.get<PushConfig>("/api/v1/notifications/push/config", { query: { device_id: deviceId } });
+}
+export function subscribePush(endpoint: string, keys: { p256dh: string; auth: string }, preferences: PushPreferences): Promise<PushDevice> {
+  return api.post<PushDevice>("/api/v1/notifications/push/subscribe", { endpoint, keys, ...preferences });
+}
+export function updatePushPreferences(id: string, preferences: PushPreferences): Promise<PushDevice> {
+  return api.patch<PushDevice>(`/api/v1/notifications/push/subscriptions/${encodeURIComponent(id)}`, preferences);
+}
+export function unsubscribePush(id: string): Promise<{ ok: boolean }> {
+  return api.delete<{ ok: boolean }>(`/api/v1/notifications/push/subscriptions/${encodeURIComponent(id)}`);
+}
+export function testPush(id: string): Promise<{ queued: boolean }> {
+  return api.post<{ queued: boolean }>(`/api/v1/notifications/push/subscriptions/${encodeURIComponent(id)}/test`);
+}

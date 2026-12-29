@@ -2,6 +2,7 @@ import { createRootRoute, HeadContent, Outlet, Scripts, useRouter } from "@tanst
 import { useEffect, useState } from "react";
 import { toast } from "sonner";
 import { PresenceProvider } from "@/lib/fanecto/presence";
+import { PushRuntime } from "@/components/fanecto/device-push";
 import { JourneyGuideGate } from "@/components/fanecto/journey-guide";
 import { PaymentMonitor } from "@/components/fanecto/payment-monitor";
 import { RealtimeBridge } from "@/lib/fanecto/realtime-bridge";
@@ -60,6 +61,7 @@ function Root() {
         <PlatformConfigBridge />
         <BackendStatusNotice />
         <SessionBootstrap setReady={setReady} />
+        <PushRuntime />
         <AuthProvider ready={ready}>
           <PaymentMonitor ready={ready} />
           <RealtimeBridge />
@@ -105,7 +107,7 @@ function SessionBootstrap({ setReady }: { setReady: (value: boolean) => void }) 
 
       if (!hasAccessToken()) {
         // Token is the only credential; a stale persisted id never authenticates.
-        useFanecto.getState().signOut();
+        useFanecto.getState().signOut({ preserveDevicePush: true });
         return;
       }
       try {
@@ -118,7 +120,7 @@ function SessionBootstrap({ setReady }: { setReady: (value: boolean) => void }) 
         // the status-notice banner, not by faking a sign-out.
         const status = (err as { status?: number | null })?.status;
         if (!cancelled && status === 401) {
-          useFanecto.getState().signOut();
+          useFanecto.getState().signOut({ preserveDevicePush: true });
         }
       }
     }
@@ -129,7 +131,7 @@ function SessionBootstrap({ setReady }: { setReady: (value: boolean) => void }) 
 
     const unsubscribe = onUnauthorized(() => {
       const hadSession = useFanecto.getState().sessionUserId !== null;
-      useFanecto.getState().signOut();
+      useFanecto.getState().signOut({ preserveDevicePush: true });
       if (hadSession) {
         toast.error("Your session has expired. Please sign in again.");
         void router.navigate({ to: "/login" });

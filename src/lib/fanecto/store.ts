@@ -17,6 +17,7 @@ import {
   uniqueById,
 } from "./listing-publish";
 import { isConversationUnread } from "./unread.ts";
+import { detachOtherAccountPush, revokePushOnSignOut } from "./device-push.ts";
 import { clearAccessToken } from "../../api/session.ts";
 import { isApiError } from "../../api/errors.ts";
 import * as svcProperties from "../../api/services/properties.ts";
@@ -315,7 +316,7 @@ interface FanectoActions {
   markWelcomeSeen: () => void;
   markTourCompleted: () => void;
   dismissOnboardingCard: () => void;
-  signOut: () => void;
+  signOut: (options?: { preserveDevicePush?: boolean }) => void;
   updateCurrentUser: (
     patch: Partial<User>,
   ) => Promise<{ ok: boolean; error?: string; unsupported?: string[] }>;
@@ -570,13 +571,15 @@ export const useFanecto = createWithEqualityFn<FanectoState & FanectoActions>()(
       ...seed(),
       currentUser: () => get().users.find((u) => u.id === get().sessionUserId) ?? null,
       signIn: (userId) => set({ sessionUserId: userId }),
-      setSessionUser: (user) =>
+      setSessionUser: (user) => {
+        detachOtherAccountPush(user.id);
         set((s) => ({
           users: s.users.some((u) => u.id === user.id)
             ? s.users.map((u) => (u.id === user.id ? { ...u, ...user } : u))
             : [...s.users, user],
           sessionUserId: user.id,
-        })),
+        }));
+      },
       // ── Server-backed collection loaders ────────────────────────────────
       // Each loader is API-first: rows come from the backend through the
       // service layer and are union-merged into the collection (server rows
@@ -741,7 +744,8 @@ export const useFanecto = createWithEqualityFn<FanectoState & FanectoActions>()(
             return { users: [...merged, ...leftovers] };
           });
         }),
-      signOut: () => {
+      signOut: (options) => {
+        if (!options?.preserveDevicePush) revokePushOnSignOut();
         // The JWT lives in the API layer; dropping the local session must drop
         // the token too, so no caller can sign out of the UI while still holding
         // usable credentials.

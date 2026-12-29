@@ -1,0 +1,71 @@
+import test from "node:test";
+import assert from "node:assert/strict";
+import { readFileSync } from "node:fs";
+import vm from "node:vm";
+import { renderWebManifest } from "./grok-pwa-shared.mjs";
+
+test("Fanecto manifest provides actual standard and maskable install icons", () => {
+  const config = JSON.parse(readFileSync("src/lib/og/site.json", "utf8"));
+  const manifest = JSON.parse(renderWebManifest("fanecto.com", config));
+  assert.equal(manifest.name, "Fanecto");
+  assert.equal(manifest.display, "standalone");
+  assert.equal(manifest.theme_color, "#A1112B");
+  for (const icon of manifest.icons) {
+    const png = readFileSync("public" + icon.src);
+    const size = Number(icon.sizes.split("x")[0]);
+    assert.equal(png.readUInt32BE(16), size);
+    assert.equal(png.readUInt32BE(20), size);
+  }
+  assert.ok(manifest.icons.some(i => i.sizes === "192x192"));
+  assert.ok(manifest.icons.some(i => i.sizes === "512x512" && i.purpose === "maskable"));
+  assert.equal(readFileSync("public/pwa/badge-128.png").readUInt32BE(16), 128);
+});
+
+test("worker only displays the bound device's notifications and opens same-origin paths", async () => {
+  const handlers = {}, cache = new Map(), shown = [], opened = [];
+  let closed = false;
+  const self = {
+    location: { origin: "https://fanecto.com" },
+    addEventListener: (name, handler) => handlers[name] = handler,
+    registration: {
+      showNotification: async (title, options) => shown.push({ title, ...options }),
+      getNotifications: async () => [{ close() { closed = true; } }],
+    },
+    clients: { matchAll: async () => [], openWindow: async url => opened.push(url) },
+  };
+  vm.runInNewContext(readFileSync("public/sw.js","utf8"), {
+    self, URL, Response, caches: { open: async () => ({
+      match: async key => cache.get(key)?.clone(),
+      put: async (key,value) => cache.set(key,value.clone()),
+      delete: async key => cache.delete(key),
+    }) },
+  });
+  const dispatch = async (name, data) => {
+    let result;
+    handlers[name]({ ...data, waitUntil: value => result = value });
+    await result;
+  };
+  const id = "12345678-1234-1234-1234-123456789abc";
+  const bind = async value => {
+    let ack = false;
+    await dispatch("message", { data: { type: "FANECTO_PUSH_BINDING", id: value }, ports: [{ postMessage: value => { ack = value.ok; } }] });
+    assert.equal(ack, true);
+  };
+  const send = (subscriptionId, path) => dispatch("push", { data: { json: () => ({ subscriptionId, path, title: "Fanecto", body: "Update" }) } });
+  await bind(id);
+  await send("foreign", "/messages");
+  assert.equal(shown.length, 0);
+  await send(id, "/messages?c=abc");
+  assert.equal(shown[0].icon, "/pwa/icon-192.png");
+  assert.equal(shown[0].badge, "/pwa/badge-128.png");
+  await dispatch("notificationclick", { notification: { data: shown[0].data, close() {} } });
+  assert.deepEqual(opened, ["https://fanecto.com/messages?c=abc"]);
+  await send(id, "//evil.test");
+  assert.equal(shown[1].data.path, "/");
+  await bind(null);
+  assert.equal(closed, true);
+  await send(id, "/payments");
+  assert.equal(shown.length, 2);
+  await dispatch("notificationclick", { notification: { data: shown[0].data, close() {} } });
+  assert.equal(opened.length, 1);
+});

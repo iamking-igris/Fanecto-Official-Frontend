@@ -1,3 +1,4 @@
+import { PushOffer } from "@/components/fanecto/device-push";
 import { DashboardTour, ReplayTour } from "./dashboard-tour";
 import { Link, useRouterState, useNavigate } from "@tanstack/react-router";
 import {
@@ -525,6 +526,7 @@ export function AppShell({
                 limited.
               </div>
             ) : null}
+            {user && pathname.replace(/\/$/, "") === ROLE_HOME[role] && <PushOffer key={user.id} userId={user.id} />}
             {children}
           </div>
         </div>
