@@ -9,7 +9,7 @@ function errorMessage(error: unknown): string {
   return FALLBACK_MESSAGE;
 }
 
-export function AppErrorComponent({ error }: ErrorComponentProps) {
+export function AppErrorComponent({ error, reset }: ErrorComponentProps) {
   return (
     <main
       className={
@@ -24,6 +24,10 @@ export function AppErrorComponent({ error }: ErrorComponentProps) {
       <p className="max-w-md text-sm break-words text-zinc-500 dark:text-zinc-400">
         {errorMessage(error)}
       </p>
+      <div className="mt-3 flex flex-wrap justify-center gap-2">
+        <button type="button" onClick={reset} className="rounded-lg bg-crimson px-4 py-2.5 text-sm font-semibold text-white focus-visible:ring-2 focus-visible:ring-ring">Try again</button>
+        <button type="button" onClick={() => window.location.reload()} className="rounded-lg border border-border px-4 py-2.5 text-sm font-medium focus-visible:ring-2 focus-visible:ring-ring">Reload page</button>
+      </div>
     </main>
   );
 }

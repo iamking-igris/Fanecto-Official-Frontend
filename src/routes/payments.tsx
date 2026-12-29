@@ -1,3 +1,4 @@
+import { compareTimestamps } from "@/lib/fanecto/safe-order";
 import { RentCard, RentSchedule, outstanding, useRentFeed } from "@/components/fanecto/rent-record";
 import { Loading } from "@/components/fanecto/loading";
 import { createFileRoute } from "@tanstack/react-router";
@@ -111,7 +112,7 @@ function PaymentsPage() {
         }
         return true;
       })
-      .sort((a, b) => b.createdAt.localeCompare(a.createdAt));
+      .sort((a, b) => compareTimestamps(a.createdAt, b.createdAt, 'desc'));
   }, [payments, kind, status, q, properties]);
 
   const detail = detailId ? payments.find((p) => p.id === detailId) : undefined;

@@ -1,3 +1,4 @@
+import { compareTimestamps } from "@/lib/fanecto/safe-order";
 import { Loading } from "@/components/fanecto/loading";
 import { createFileRoute, Link } from "@tanstack/react-router";
 import { SlidersHorizontal } from "lucide-react";
@@ -57,7 +58,7 @@ function PropertiesPage() {
     });
     if (sort === "price-asc") rows = [...rows].sort((a, b) => a.annualRent - b.annualRent);
     if (sort === "price-desc") rows = [...rows].sort((a, b) => b.annualRent - a.annualRent);
-    if (sort === "newest") rows = [...rows].sort((a, b) => b.createdAt.localeCompare(a.createdAt));
+    if (sort === "newest") rows = [...rows].sort((a, b) => compareTimestamps(a.createdAt, b.createdAt, 'desc'));
     return rows;
   }, [all, q, type, city, inspected, sort]);
 

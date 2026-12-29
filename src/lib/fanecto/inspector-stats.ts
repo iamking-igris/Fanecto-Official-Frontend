@@ -1,3 +1,4 @@
+import { compareText } from './safe-order.ts';
 /**
  * Derived inspector stats for discovery + profile.
  * Seed fields (completedInspections, rating, reviewCount) are treated as seedBaseline history.
@@ -125,7 +126,7 @@ export function sortInspectors(
 
   if (mode === "soonest") {
     // No real availability timestamps — stable by name, unknown last
-    return list.sort((a, b) => a.displayName.localeCompare(b.displayName));
+    return list.sort((a, b) => compareText(a.displayName, b.displayName));
   }
 
   // recommended: area match, then score, fairness for new in top 3

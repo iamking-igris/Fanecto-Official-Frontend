@@ -168,3 +168,16 @@ describe("reconnect and 4401 handling", () => {
     client.stop();
   });
 });
+
+import { messageRefreshConversationIds } from "./live-refresh.ts";
+it("refreshes all distinct conversation IDs in a message burst, never message/payment IDs", () => {
+  assert.deepEqual(messageRefreshConversationIds([
+    { type: "message.created", payload: { id: "m1", conversation_id: "chat-1" } },
+    { type: "message.created", payload: { id: "m2", conversation_id: "chat-2" } },
+    { type: "conversation.updated", payload: { id: "chat-1" } },
+    { type: "message.created", payload: { id: "m3" } },
+    { type: "message.created", payload: { message: { id: "m4", conversation_id: "chat-3" } } },
+    { type: "notification.created", payload: { id: "notification-id" } },
+  ], "active"), ["chat-1", "chat-2", "chat-3"]);
+  assert.deepEqual(messageRefreshConversationIds([{ type: "message.created", payload: { id: "m1" } }], "active"), ["active"]);
+});

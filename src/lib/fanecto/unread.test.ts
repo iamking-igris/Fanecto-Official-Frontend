@@ -46,3 +46,13 @@ describe("isConversationUnread", () => {
     );
   });
 });
+
+it("a damaged or legacy timestamp never crashes global unread badges", () => {
+  const unknown = message({ id: "bad", createdAt: undefined as unknown as string });
+  const old = message({ id: "old", createdAt: "2026-12-01T00:00:00Z" });
+  const lastReadAt = "2026-12-02T00:00:00Z";
+  assert.equal(isConversationUnread(conversation({ lastReadAt, unreadCount: 0 }), "me", [old, unknown]), false);
+  assert.equal(isConversationUnread(conversation({ lastReadAt, unreadCount: 2 }), "me", [old, unknown]), true);
+  assert.equal(isConversationUnread(conversation({ lastReadAt, unreadCount: 1 }), "me", [unknown]), true);
+  assert.equal(isConversationUnread(conversation({ lastReadAt, unreadCount: 0 }), "me", [unknown]), false);
+});

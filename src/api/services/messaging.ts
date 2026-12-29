@@ -13,6 +13,7 @@
  */
 
 import { api } from "../client.ts";
+import { timestampValue } from "../../lib/fanecto/safe-order.ts";
 import { resolveChatVerification } from "../../lib/fanecto/chat-verification.ts";
 import type { ChatCaseReference, ChatMessage, ChatProfile, Conversation, ConversationContext, MessagePreview, Role } from "@/lib/fanecto/types";
 
@@ -111,13 +112,13 @@ export type ChatVerificationFallback = {
 };
 
 function personId(person: ChatPersonDto | null | undefined, fallbackId?: string): string {
-  return (person?.id || person?.user_id || fallbackId || "").trim();
+  return [person?.id, person?.user_id, fallbackId].find((id): id is string => typeof id === "string" && !!id.trim())?.trim() ?? "";
 }
 
 function collectConversationPeople(dto: ConversationDto): Map<string, ChatPersonDto> {
   const people = new Map<string, ChatPersonDto>();
   const remember = (id: string, person: ChatPersonDto | undefined) => {
-    if (!id || !person) return;
+    if (!id || !asRecord(person)) return;
     people.set(id, { ...people.get(id), ...person, id });
   };
 
@@ -221,7 +222,7 @@ export function toConversation(
     roommateListingId: dto.roommate_listing_id ?? undefined,
     circumventionWarnings: 0, // not tracked server-side; never fabricated
     restricted: dto.restricted,
-    updatedAt: dto.updated_at ?? dto.created_at ?? "",
+    updatedAt: timestampValue(dto.updated_at) !== null ? dto.updated_at! : timestampValue(dto.created_at) !== null ? dto.created_at : "",
     lastReadAt: typeof dto.last_read_at === "string" && dto.last_read_at ? dto.last_read_at : null,
     peerReads: dto.peer_reads ?? {},
     participantNames: dto.participant_names ?? {},
@@ -265,8 +266,8 @@ export function toMessage(
     id: dto.id,
     conversationId: dto.conversation_id,
     senderId: dto.sender_id,
-    body: dto.body,
-    createdAt: dto.created_at,
+    body: typeof dto.body === "string" ? dto.body : "",
+    createdAt: timestampValue(dto.created_at) !== null ? dto.created_at : "",
     kind,
     status: "sent",
     quoteId: dto.quote_id ?? undefined,
@@ -291,116 +292,114 @@ function asRecord(value: unknown): Record<string, unknown> | null {
 
 function looksLikeConversation(payload: Record<string, unknown>): boolean {
   return (
-    typeof payload.id === "string" &&
-    Array.isArray(payload.participant_ids) &&
-    (payload.participant_profiles != null ||
-      payload.counterpart != null ||
-      payload.participants != null)
+    typeof payload.id === "string" && !!payload.id &&
+    typeof payload.context === "string" && CONTEXTS.includes(payload.context) &&
+    typeof payload.restricted === "boolean" &&
+    timestampValue(payload.created_at) !== null &&
+    Array.isArray(payload.participant_ids) && payload.participant_ids.every(id => typeof id === "string")
   );
 }
 
 function looksLikeMessage(payload: Record<string, unknown>): boolean {
+  const attachments = payload.attachments;
+  const validAttachments = Array.isArray(attachments) && attachments.every(value => {
+    const item = asRecord(value);
+    return item && typeof item.name === "string" && typeof item.mime_type === "string" && typeof item.size === "number";
+  });
   return (
-    typeof payload.id === "string" &&
-    typeof payload.conversation_id === "string" &&
+    typeof payload.id === "string" && !!payload.id &&
+    typeof payload.conversation_id === "string" && !!payload.conversation_id &&
     typeof payload.sender_id === "string" &&
-    (typeof payload.body === "string" || Array.isArray(payload.attachments) || payload.sender != null)
+    typeof payload.body === "string" &&
+    typeof payload.kind === "string" && ["text", "attachment", "system", "quote", "rent"].includes(payload.kind) &&
+    timestampValue(payload.created_at) !== null &&
+    (attachments == null ? payload.kind !== "attachment" : validAttachments) &&
+    (payload.kind !== "quote" && payload.kind !== "rent" || typeof payload.quote_id === "string")
   );
 }
 
-/**
- * Apply verification fields from a live `message.created` or
- * `conversation.updated` payload onto already-loaded inbox rows.
- * Unknown shapes are ignored so a thin `{ id }` event still relies on REST refresh.
- */
+function nonEmptyText(value: unknown): string | undefined {
+  return typeof value === "string" && value.trim() ? value : undefined;
+}
+
+/** Profile updates may ride on thin socket events, but never make these
+ * envelopes a replacement for the caller-specific REST conversation. */
+function updateLiveProfiles(
+  conversation: Conversation,
+  people: Map<string, ChatPersonDto>,
+  names: Record<string, unknown> | null,
+  fallbackUsers?: ChatVerificationFallback[],
+): Conversation {
+  const profiles = { ...conversation.participantProfiles };
+  const participantNames = { ...conversation.participantNames };
+  let touched = false;
+  for (const id of conversation.participantIds) {
+    const person = people.get(id);
+    const name = nonEmptyText(names?.[id]) || nonEmptyText(person?.display_name);
+    if (!person && !name) continue;
+    const fallback = { ...fallbackById(fallbackUsers, id), ...profiles[id], id };
+    const profile = toChatProfile(id, person, name || fallback.displayName || participantNames[id] || "", fallback);
+    profiles[id] = profile;
+    if (profile.displayName !== "Chat participant") participantNames[id] = profile.displayName;
+    touched = true;
+  }
+  return touched ? { ...conversation, participantProfiles: profiles, participantNames } : conversation;
+}
+
+/** WebSocket messages are invalidation envelopes unless they actually contain
+ * a complete message. REST responses supply bodies, dates, attachments and
+ * caller-specific metadata. A preview/sender card alone must never overwrite
+ * a complete row (including one just returned by sendMessage). */
 export function applyMessagingLiveEvent(
   conversations: Conversation[],
   messages: ChatMessage[],
   event: { type: string; payload: Record<string, unknown> },
   fallbackUsers?: ChatVerificationFallback[],
 ): { conversations: Conversation[]; messages: ChatMessage[] } {
-  const payload = event.payload ?? {};
-  if (event.type === "conversation.updated" && looksLikeConversation(payload)) {
-    const row = toConversation(payload as unknown as ConversationDto, fallbackUsers);
-    return {
-      conversations: conversations.some((c) => c.id === row.id)
-        ? conversations.map((c) =>
-            c.id === row.id
-              ? {
-                  ...c,
-                  ...row,
-                  participantProfiles: {
-                    ...c.participantProfiles,
-                    ...row.participantProfiles,
-                  },
-                  participantNames: {
-                    ...c.participantNames,
-                    ...row.participantNames,
-                  },
-                }
-              : c,
-          )
-        : [row, ...conversations],
-      messages,
-    };
+  const payload = asRecord(event.payload) ?? {};
+  if (event.type === "conversation.updated") {
+    if (typeof payload.id !== "string") return { conversations, messages };
+    const existing = conversations.find(c => c.id === payload.id);
+    if (existing) {
+      const people = collectConversationPeople(payload as unknown as ConversationDto);
+      const names = asRecord(payload.participant_names);
+      return { conversations: conversations.map(c => c.id === existing.id
+        ? updateLiveProfiles(c, people, names, fallbackUsers) : c), messages };
+    }
+    if (looksLikeConversation(payload)) {
+      return { conversations: [toConversation(payload as unknown as ConversationDto, fallbackUsers), ...conversations], messages };
+    }
+    return { conversations, messages };
   }
 
-  if (event.type === "message.created") {
-    const nested = asRecord(payload.message) ?? payload;
-    if (!looksLikeMessage(nested) && typeof payload.conversation_id !== "string") {
-      return { conversations, messages };
-    }
-    const conversationId =
-      (typeof nested.conversation_id === "string" && nested.conversation_id) ||
-      (typeof payload.conversation_id === "string" ? payload.conversation_id : "");
-    const senderId =
-      (typeof nested.sender_id === "string" && nested.sender_id) ||
-      (typeof payload.sender_id === "string" ? payload.sender_id : "");
-    const senderDto = (asRecord(nested.sender) ?? asRecord(payload.sender) ?? asRecord(payload.counterpart)) as ChatPersonDto | null;
-    let nextConversations = conversations;
-    if (conversationId && senderId && (senderDto || fallbackById(fallbackUsers, senderId))) {
-      const profile = toChatProfile(
-        senderId,
-        senderDto ?? undefined,
-        (typeof senderDto?.display_name === "string" && senderDto.display_name) || "",
-        fallbackById(fallbackUsers, senderId),
-      );
-      nextConversations = conversations.map((conversation) =>
-        conversation.id === conversationId
-          ? {
-              ...conversation,
-              participantProfiles: {
-                ...conversation.participantProfiles,
-                [senderId]: {
-                  ...conversation.participantProfiles?.[senderId],
-                  ...profile,
-                  displayName:
-                    profile.displayName !== "Chat participant"
-                      ? profile.displayName
-                      : conversation.participantProfiles?.[senderId]?.displayName ||
-                        conversation.participantNames?.[senderId] ||
-                        profile.displayName,
-                },
-              },
-              participantNames: profile.displayName && profile.displayName !== "Chat participant"
-                ? { ...conversation.participantNames, [senderId]: profile.displayName }
-                : conversation.participantNames,
-            }
-          : conversation,
-      );
-    }
-
-    let nextMessages = messages;
-    if (looksLikeMessage(nested)) {
-      const mapped = toMessage(nested as unknown as MessageDto, fallbackUsers);
-      nextMessages = messages.some((m) => m.id === mapped.id)
-        ? messages.map((m) => (m.id === mapped.id ? { ...m, ...mapped } : m))
-        : [...messages, mapped];
-    }
-    return { conversations: nextConversations, messages: nextMessages };
+  if (event.type !== "message.created") return { conversations, messages };
+  const nested = asRecord(payload.message) ?? payload;
+  const conversationId = nonEmptyText(nested.conversation_id) ?? nonEmptyText(payload.conversation_id);
+  const senderId = nonEmptyText(nested.sender_id) ?? nonEmptyText(payload.sender_id);
+  const messageId = nonEmptyText(nested.id) ?? nonEmptyText(payload.id);
+  if (!conversationId || !senderId) return { conversations, messages };
+  const sender = (asRecord(nested.sender) ?? asRecord(payload.sender)) as ChatPersonDto | null;
+  const senderFallback = fallbackById(fallbackUsers, senderId);
+  const people = new Map<string, ChatPersonDto>();
+  if (sender) people.set(senderId, sender);
+  const nextConversations = conversations.map(c => c.id === conversationId
+    ? updateLiveProfiles(c, people, !sender && senderFallback?.displayName ? { [senderId]: senderFallback.displayName } : null, fallbackUsers)
+    : c);
+  const existing = messages.find(m => m.id === messageId && m.conversationId === conversationId && m.senderId === senderId);
+  const complete = looksLikeMessage(nested);
+  if (existing && timestampValue(existing.createdAt) !== null && typeof existing.body === "string") {
+    // The persisted send/history response remains authoritative even if a
+    // socket copy arrives later. Only refresh explicitly supplied sender data.
+    if (!sender) return { conversations: nextConversations, messages };
+    const fallback = { ...senderFallback, ...existing.sender, id: senderId };
+    const profile = toChatProfile(senderId, sender, nonEmptyText(sender.display_name) || fallback.displayName || "", fallback);
+    return { conversations: nextConversations, messages: messages.map(m => m === existing ? { ...m, sender: profile } : m) };
   }
-
-  return { conversations, messages };
+  if (!complete) return { conversations: nextConversations, messages };
+  const mapped = toMessage(nested as unknown as MessageDto, fallbackUsers);
+  const nextMessages = existing ? messages.map(m => m === existing ? mapped : m) :
+    messages.some(m => m.id === mapped.id) ? messages : [...messages, mapped];
+  return { conversations: nextConversations, messages: nextMessages };
 }
 
 // --- Operations ------------------------------------------------------------
