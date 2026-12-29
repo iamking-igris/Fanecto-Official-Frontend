@@ -3,5 +3,6 @@
   "description": "Find student accommodation and apartments in Nigeria, arrange physical property inspections and review fees before payment.",
   "useDocumentMetadata": true,
   "card": "custom",
-  "color": "A1112B"
+  "color": "A1112B",
+  "appIcon": "/apple-touch-icon.png"
 }
