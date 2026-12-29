@@ -4,6 +4,8 @@ import { useEffect, useMemo, useState } from "react";
 import { toast } from "sonner";
 import { EmptyState } from "@/components/fanecto/empty-state";
 import { PageHeader } from "@/components/fanecto/page-header";
+import { RoommateLanding } from "@/components/fanecto/roommate-landing";
+import { useSessionReady } from "@/lib/auth/provider";
 import { RoleGate } from "@/components/layout/role-gate";
 import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
@@ -28,12 +30,17 @@ export const Route = createFileRoute("/roommates/")({
   validateSearch: (search: Record<string, unknown>): { tab?: "mine" | "requests" | "sent" } => ({
     tab: search.tab === "mine" || search.tab === "requests" || search.tab === "sent" ? search.tab : undefined,
   }),
-  component: () => (
-    <RoleGate allow={["student", "seeker"]}>
-      <View />
-    </RoleGate>
-  ),
+  component: RoommatesPage,
 });
+
+function RoommatesPage() {
+  const ready = useSessionReady();
+  const user = useCurrentFanectoUser();
+  // Render the public information page for anonymous visitors (including SSR).
+  // Never mount the private workspace until the authenticated session is ready.
+  if (!ready || !user) return <RoommateLanding />;
+  return <RoleGate allow={["student", "seeker"]}><View /></RoleGate>;
+}
 
 function Photo({ src, className }: { src?: string; className: string }) {
   if (!src) {
