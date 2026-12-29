@@ -4,5 +4,26 @@
   "useDocumentMetadata": true,
   "card": "custom",
   "color": "A1112B",
-  "appIcon": "/apple-touch-icon.png"
+  "appIcon": "/apple-touch-icon.png",
+  "pwaIcons": [
+    {
+      "src": "/pwa/icon-192.png",
+      "sizes": "192x192",
+      "type": "image/png",
+      "purpose": "any"
+    },
+    {
+      "src": "/pwa/icon-512.png",
+      "sizes": "512x512",
+      "type": "image/png",
+      "purpose": "any"
+    },
+    {
+      "src": "/pwa/icon-maskable-512.png",
+      "sizes": "512x512",
+      "type": "image/png",
+      "purpose": "maskable"
+    }
+  ],
+  "pwaBackgroundColor": "#FFFFFF"
 }

@@ -174,9 +174,9 @@ export function renderWebManifest(hostHeader, site = {}) {
       start_url: "/",
       scope: "/",
       display: "standalone",
-      background_color: "#000000",
-      theme_color: "#000000",
-      icons: [
+      background_color: /^#[0-9a-f]{6}$/i.test(site.pwaBackgroundColor ?? "") ? site.pwaBackgroundColor : "#000000",
+      theme_color: Array.isArray(site.pwaIcons) && /^[0-9a-f]{6}$/i.test(site.color ?? "") ? "#" + site.color : "#000000",
+      icons: Array.isArray(site.pwaIcons) && site.pwaIcons.length ? site.pwaIcons : [
         {
           src: icon,
           sizes: "180x180",
