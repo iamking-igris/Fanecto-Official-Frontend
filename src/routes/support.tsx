@@ -5,6 +5,7 @@ import { EmptyState } from "@/components/fanecto/empty-state";
 import { PageHeader } from "@/components/fanecto/page-header";
 import { RoleGate } from "@/components/layout/role-gate";
 import { JourneyGuideReference } from "@/components/fanecto/journey-guide";
+import { ReplayTour } from "@/components/layout/dashboard-tour";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
@@ -135,7 +136,10 @@ function SupportPage() {
         title="Help & Support"
         description="Answers for payments, inspections, roommates and your account. Submit a request below — tickets are sent to Fanecto support."
       />
-      <JourneyGuideReference role={user?.role} />
+      <div className="space-y-2">
+        <JourneyGuideReference role={user?.role} />
+        <ReplayTour />
+      </div>
       <p className="text-sm">
         <Link to="/disputes" className="text-primary hover:underline">
           My disputes & reports

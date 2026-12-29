@@ -3,6 +3,7 @@ import { useNavigate } from "@tanstack/react-router";
 import { Compass } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { ROLE_HOME, ROLE_LABEL } from "@/lib/fanecto/constants";
+import { shouldStartDashboardTour } from "@/lib/fanecto/journey-guide";
 import { useCurrentFanectoUser, useFanecto } from "@/lib/fanecto/store";
 import type { User } from "@/lib/fanecto/types";
 
@@ -108,12 +109,9 @@ export function DashboardTour({
       !useFanecto.getState().currentUser()?.tourCompleted
     )
       useFanecto.getState().markTourCompleted();
-    if (
-      !done ||
-      pendingReplay === user.id ||
-      new URLSearchParams(location.search).get("tour") === "1"
-    )
-      start();
+    const replayRequested =
+      pendingReplay === user.id || new URLSearchParams(location.search).get("tour") === "1";
+    if (shouldStartDashboardTour(user.role, done, replayRequested)) start();
     return () => window.removeEventListener(replay, start);
   }, [key, user.id, user.role]);
   useEffect(() => {
