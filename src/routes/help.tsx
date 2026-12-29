@@ -2,6 +2,7 @@ import { createFileRoute, Link } from "@tanstack/react-router";
 import { useState } from "react";
 import { toast } from "sonner";
 import { PublicShell } from "@/components/layout/public-shell";
+import { ReplayTour } from "@/components/layout/dashboard-tour";
 import { JourneyGuideReference } from "@/components/fanecto/journey-guide";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -44,7 +45,12 @@ function HelpPage() {
       <div className="mx-auto max-w-3xl px-4 py-12 sm:py-16">
         <p className="text-xs font-semibold uppercase tracking-[0.16em] text-primary">Help & support</p>
         <h1 className="mt-2 font-display text-4xl font-medium tracking-tight">How can we help?</h1>
-        {user && <div className="mt-6"><JourneyGuideReference role={user.role} /></div>}
+        {user && (
+          <div className="mt-6 space-y-2">
+            <JourneyGuideReference role={user.role} />
+            <ReplayTour />
+          </div>
+        )}
         <Input
           className="mt-6"
           value={q}

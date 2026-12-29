@@ -87,3 +87,13 @@ export function isMatchingGuideStatus(status: JourneyGuideStatus, role: string, 
 export function resumeGuideIndex(status: JourneyGuideStatus): number {
   return Math.max(0, Math.min(status.completed_steps, status.total_steps - 1));
 }
+
+/** Roles that complete the mandatory journey guide only open the old dashboard
+ * tour on explicit request. Inspector/admin first-login behavior is unchanged. */
+export function shouldStartDashboardTour(
+  role: string,
+  seen: boolean,
+  replayRequested: boolean,
+): boolean {
+  return replayRequested || (!seen && guideForRole(role) === null);
+}
