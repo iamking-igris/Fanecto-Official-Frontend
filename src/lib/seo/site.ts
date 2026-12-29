@@ -26,6 +26,10 @@ export const PUBLIC_PAGES = {
     title: "Find Student Accommodation & Apartments in Nigeria | Fanecto",
     description: "Browse student housing, self-contained rooms and apartments for rent in Nigeria. Search by area and compare property details, rent and inspection options.",
   },
+  "/roommates": {
+    title: "Find Roommates & Shared Student Accommodation | Fanecto",
+    description: "Find roommates in Nigeria, post a shared accommodation listing for free, send a connection request and chat after approval and confirmed payment.",
+  },
   "/about": {
     title: "About Fanecto | Nigerian Student Housing Marketplace",
     description: "Learn how Fanecto connects students and apartment seekers with landlords, agents and property inspectors across Nigeria.",

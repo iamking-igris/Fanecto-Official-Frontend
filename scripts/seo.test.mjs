@@ -15,10 +15,11 @@ test("all public marketing paths have unique titles and clean canonical URLs", (
     assert.equal(seoHead(page).links[0].href, "https://fanecto.com" + path);
   }
   assert.equal(publicPageSeo("/properties/").path, "/properties");
+  assert.equal(publicPageSeo("/roommates/").path, "/roommates");
 });
 
 test("account, private workspaces and unknown paths are never allowed in static SEO", () => {
-  for (const path of ["/login", "/register", "/forgot-password", "/admin/", "/dashboard", "/agent/payments", "/messages", "/roommates/", "/settings", "/properties/123", "__root__", "/unknown"]) {
+  for (const path of ["/login", "/register", "/forgot-password", "/admin/", "/dashboard", "/agent/payments", "/messages", "/roommates/new", "/roommates/private-listing", "/settings", "/properties/123", "__root__", "/unknown"]) {
     const page = publicPageSeo(path);
     assert.equal(page.index, false, path);
     assert.deepEqual(seoHead(page).links, []);
