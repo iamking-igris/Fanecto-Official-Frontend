@@ -36,6 +36,22 @@ export function targetsForLiveEvent(event: LiveEvent): LiveRefreshTarget[] {
   }
 }
 
+/** Refresh every conversation touched by a debounced burst, not just the
+ * first one. A message ID is never a conversation ID. */
+export function messageRefreshConversationIds(events: LiveEvent[], activeId?: string | null): string[] {
+  const ids = new Set<string>();
+  for (const event of events) {
+    if (event.type !== "message.created" && event.type !== "conversation.updated") continue;
+    const nested = event.payload.message;
+    const nestedId = nested && typeof nested === "object" && "conversation_id" in nested ? nested.conversation_id : undefined;
+    const id = event.payload.conversation_id ?? nestedId ??
+      (event.type === "conversation.updated" ? event.payload.id : undefined);
+    if (typeof id === "string" && id) ids.add(id);
+  }
+  if (!ids.size && activeId) ids.add(activeId);
+  return [...ids];
+}
+
 export function badgesFromLiveEvent(event: LiveEvent) {
   if (event.type !== "badges.updated") return null;
   // Older servers can send an empty invalidation event before the actual

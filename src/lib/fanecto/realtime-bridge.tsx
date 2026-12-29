@@ -11,7 +11,7 @@ import {
   setLiveUpdatesConnected,
   setSharedLiveUpdatesClient,
 } from "@/lib/fanecto/live-updates";
-import { badgesFromLiveEvent, createDebouncedLiveRefresh } from "@/lib/fanecto/live-refresh";
+import { badgesFromLiveEvent, createDebouncedLiveRefresh, messageRefreshConversationIds } from "@/lib/fanecto/live-refresh";
 import { useFanecto } from "@/lib/fanecto/store";
 
 /**
@@ -41,12 +41,12 @@ export function RealtimeBridge() {
       if (current.sessionUserId !== userId) return;
       if (targets.has("conversations")) void current.loadConversations({ force: true });
       if (targets.has("messages")) {
-        const conversationId =
-          events
-            .map((event) => event.payload.conversation_id ?? event.payload.id)
-            .find((value): value is string => typeof value === "string" && value.length > 0) ??
-          current.activeConversationId;
-        if (conversationId) void current.loadMessages(conversationId, { force: true });
+        for (const conversationId of messageRefreshConversationIds(events, current.activeConversationId)) {
+          void current.loadMessages(conversationId, { force: true }).catch(() => {
+            // A transient refresh failure must not erase cached messages or
+            // turn a successfully committed send into a page error.
+          });
+        }
       }
       if (targets.has("agreements")) current.bumpAgreementsRevision();
       if (targets.has("inspections")) void current.loadInspections({ force: true });
@@ -83,16 +83,23 @@ export function RealtimeBridge() {
         if (event.type === "message.created" || event.type === "conversation.updated") {
           const current = useFanecto.getState();
           if (current.sessionUserId === userId) {
-            const next = applyMessagingLiveEvent(
-              current.conversations,
-              current.messages,
-              event,
-              current.users,
-            );
-            useFanecto.setState({
-              conversations: next.conversations,
-              messages: next.messages,
-            });
+            try {
+              const next = applyMessagingLiveEvent(
+                current.conversations,
+                current.messages,
+                event,
+                current.users,
+              );
+              if (next.conversations !== current.conversations || next.messages !== current.messages) {
+                useFanecto.setState({
+                  conversations: next.conversations,
+                  messages: next.messages,
+                });
+              }
+            } catch {
+              // Ignore an unexpected live payload shape; the REST refresh
+              // below still runs. Do not expose message contents in logs.
+            }
           }
         }
         if (event.type === "message.created") {

@@ -1,3 +1,4 @@
+import { compareTimestamps } from './safe-order.ts';
 /**
  * Single source of truth for inspector earnings buckets.
  * Pure selectors — unit-tested; used by dashboard, earnings page, admin.
@@ -124,7 +125,7 @@ export function selectInspectorEarnings(state: EarningsState, inspectorId: strin
     });
   }
 
-  return rows.sort((a, b) => b.date.localeCompare(a.date));
+  return rows.sort((a, b) => compareTimestamps(a.date, b.date, 'desc'));
 }
 
 export function sumInspectorShare(

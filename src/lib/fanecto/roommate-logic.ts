@@ -1,3 +1,4 @@
+import { compareTimestamps } from './safe-order.ts';
 import type { RoommateConnection, RoommateListing } from "./types";
 
 export function getRoommateConnectionForUser(
@@ -7,7 +8,7 @@ export function getRoommateConnectionForUser(
 ): RoommateConnection | undefined {
   return [...connections]
     .filter((c) => c.listingId === listingId && c.seekerId === seekerId)
-    .sort((a, b) => b.createdAt.localeCompare(a.createdAt))[0];
+    .sort((a, b) => compareTimestamps(a.createdAt, b.createdAt, 'desc'))[0];
 }
 
 export function canAccessRoommateChat(connection?: RoommateConnection | null): boolean {

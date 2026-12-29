@@ -1,3 +1,4 @@
+import { compareTimestamps } from "@/lib/fanecto/safe-order";
 import { InspectionPreview } from "@/components/fanecto/inspection-preview";
 import {SafetyButton} from "./rental-safety";
 import { RequestRent } from "./rent-request";
@@ -382,7 +383,7 @@ export function Inbox({ initialId }: { initialId?: string }) {
         );
       });
     }
-    return [...list].sort((a, b) => b.updatedAt.localeCompare(a.updatedAt));
+    return [...list].sort((a, b) => compareTimestamps(a.updatedAt, b.updatedAt, 'desc'));
   }, [conversations, query, users, user, filter, messages]);
 
   const rentRequests = useFanecto((s) => s.paymentRequests);
@@ -391,7 +392,7 @@ export function Inbox({ initialId }: { initialId?: string }) {
     () =>
       messages
         .filter((m) => m.conversationId === active)
-        .sort((a, b) => a.createdAt.localeCompare(b.createdAt)),
+        .sort((a, b) => compareTimestamps(a.createdAt, b.createdAt)),
     [messages, active],
   );
 
@@ -777,7 +778,7 @@ export function Inbox({ initialId }: { initialId?: string }) {
                   : o?.displayName || c.participantNames?.[peerId] || "Chat participant";
                 const last = messages
                   .filter((m) => m.conversationId === c.id)
-                  .sort((a, b) => b.createdAt.localeCompare(a.createdAt))[0];
+                  .sort((a, b) => compareTimestamps(a.createdAt, b.createdAt, 'desc'))[0];
                 const isActive = (desktop || mobileChat) && c.id === active;
                 const unread = isConversationUnread(c, user.id, messages);
                 const peerPresence = c.restricted ? undefined : presence.peers[peerId];

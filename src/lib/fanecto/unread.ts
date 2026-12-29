@@ -1,4 +1,5 @@
 import type { ChatMessage, Conversation } from "./types";
+import { timestampValue } from "./safe-order.ts";
 
 /** Caller's read cursor. Older persisted rows stored a per-user map. */
 function callerLastRead(conv: Conversation, userId: string): string | null {
@@ -20,11 +21,17 @@ export function isConversationUnread(
   userId: string,
   messages: ChatMessage[],
 ): boolean {
-  const others = messages
-    .filter((m) => m.conversationId === conv.id && m.senderId !== userId)
-    .sort((a, b) => b.createdAt.localeCompare(a.createdAt));
-  if (!others.length) return (conv.unreadCount ?? 0) > 0;
-  const lastRead = callerLastRead(conv, userId);
-  if (!lastRead) return true;
-  return others[0].createdAt > lastRead;
+  let latest: number | null = null;
+  let hasUnknown = false;
+  for (const m of messages) {
+    if (m.conversationId !== conv.id || m.senderId === userId) continue;
+    const stamp = timestampValue(m.createdAt);
+    if (stamp === null) { hasUnknown = true; continue; }
+    if (latest === null || stamp > latest) latest = stamp;
+  }
+  const serverUnread = (conv.unreadCount ?? 0) > 0;
+  if (latest === null) return serverUnread;
+  const lastRead = timestampValue(callerLastRead(conv, userId));
+  if (lastRead === null) return true;
+  return latest > lastRead || (hasUnknown && serverUnread);
 }

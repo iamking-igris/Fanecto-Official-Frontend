@@ -17,6 +17,7 @@ import {
   uniqueById,
 } from "./listing-publish";
 import { isConversationUnread } from "./unread.ts";
+import { timestampValue } from "./safe-order.ts";
 import { detachOtherAccountPush, revokePushOnSignOut } from "./device-push.ts";
 import { clearAccessToken } from "../../api/session.ts";
 import { isApiError } from "../../api/errors.ts";
@@ -1368,14 +1369,22 @@ export const useFanecto = createWithEqualityFn<FanectoState & FanectoActions>()(
           }
           const dto = await svcMessaging.sendMessage(conversationId, body.trim(), attachments, extras?.replyToId, extras?.caseReference);
           const msg = svcMessaging.toMessage(dto, get().users);
-          set((st) => ({
-            messages: mergeServerRows(st.messages, [msg]),
-            conversations: st.conversations.map((c) =>
-              c.id === conversationId
-                ? { ...c, updatedAt: msg.createdAt }
-                : c,
-            ),
-          }));
+          if (get().sessionUserId !== user.id) return { blocked: false };
+          if (timestampValue(msg.createdAt) === null) {
+            // The send succeeded. Never invent a time or show a failed-send
+            // error that could prompt the user to create a duplicate.
+            void get().loadMessages(conversationId, { force: true }).catch(() => {});
+            void get().loadConversations({ force: true });
+          } else {
+            set((st) => ({
+              messages: mergeServerRows(st.messages, [msg]),
+              conversations: st.conversations.map((c) =>
+                c.id === conversationId && (timestampValue(c.updatedAt) ?? -Infinity) <= timestampValue(msg.createdAt)!
+                  ? { ...c, updatedAt: msg.createdAt }
+                  : c,
+              ),
+            }));
+          }
           void get().loadBadges({ force: true });
           return { blocked: false };
         } catch (err) {

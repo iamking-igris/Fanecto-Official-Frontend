@@ -1,3 +1,4 @@
+import { timestampValue } from "./safe-order.ts";
 import { getPlatformFeeRate } from "./platform-config";
 import type {
   AgreementStatus,
@@ -71,6 +72,7 @@ export function unitsAvailabilityLabel(property: {
 }
 
 export function formatDate(iso: string) {
+  if (timestampValue(iso) === null) return "—";
   return new Date(iso).toLocaleDateString("en-NG", {
     day: "numeric",
     month: "short",
@@ -79,6 +81,7 @@ export function formatDate(iso: string) {
 }
 
 export function formatDateTime(iso: string) {
+  if (timestampValue(iso) === null) return "—";
   return new Date(iso).toLocaleString("en-NG", {
     day: "numeric",
     month: "short",
@@ -88,7 +91,9 @@ export function formatDateTime(iso: string) {
 }
 
 export function relativeTime(iso: string) {
-  const diff = Date.now() - new Date(iso).getTime();
+  const stamp = timestampValue(iso);
+  if (stamp === null) return "—";
+  const diff = Date.now() - stamp;
   const mins = Math.round(diff / 60000);
   if (mins < 1) return "Just now";
   if (mins < 60) return `${mins}m ago`;

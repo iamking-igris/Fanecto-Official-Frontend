@@ -1,3 +1,4 @@
+import { compareText } from "@/lib/fanecto/safe-order";
 import { createFileRoute } from "@tanstack/react-router";
 import { useMemo, useRef, useState } from "react";
 import { toast } from "sonner";
@@ -134,7 +135,7 @@ function AvailabilityCenter() {
     } else {
       slots = [...existing, { id: nid(), start, end }];
     }
-    slots = [...slots].sort((a, b) => a.start.localeCompare(b.start));
+    slots = [...slots].sort((a, b) => compareText(a.start, b.start));
     if (await persistWeek(d, { mode: "available", slots })) setSlotEditor({ open: false, day: d });
   }
 

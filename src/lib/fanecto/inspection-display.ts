@@ -1,3 +1,4 @@
+import { compareTimestamps } from './safe-order.ts';
 import { needsAccessAttention } from "./inspection-reschedule.ts";
 import type { Inspection, InspectionPropertySummary, InspectionQuote, Property } from "./types.ts";
 
@@ -18,7 +19,7 @@ export function inspectionDisplay(job: Inspection, quotes: InspectionQuote[]) {
   const latest = job.latestQuoteId
     ? quotes.find((quote) => quote.id === job.latestQuoteId)
     : quotes.filter((quote) => quote.inspectionId === job.id)
-        .sort((a, b) => (b.version ?? 0) - (a.version ?? 0) || b.createdAt.localeCompare(a.createdAt))[0];
+        .sort((a, b) => (b.version ?? 0) - (a.version ?? 0) || compareTimestamps(a.createdAt, b.createdAt, 'desc'))[0];
   const quote = latest && ["awaiting_student", "accepted", "payment_pending", "paid"].includes(latest.status)
     ? latest : undefined;
   return {
@@ -41,6 +42,6 @@ export function retainInspectionReport(job: Inspection, previous?: Inspection): 
 
 /** Access requests still waiting on a landlord/agent decision, including a suggested time. */
 export function pendingInspectionAccess(jobs: Inspection[]): Inspection[] {
-  return jobs.filter(needsAccessAttention).sort((a, b) => (a.scheduledAt ?? "\uffff").localeCompare(b.scheduledAt ?? "\uffff") ||
-    b.createdAt.localeCompare(a.createdAt));
+  return jobs.filter(needsAccessAttention).sort((a, b) => compareTimestamps(a.scheduledAt, b.scheduledAt) ||
+    compareTimestamps(a.createdAt, b.createdAt, 'desc'));
 }

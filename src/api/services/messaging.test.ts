@@ -206,3 +206,51 @@ it("maps report, dispute and ticket references without confusing them with quote
     assert.equal(mapped.quoteId, undefined);
   }
 });
+
+it("does not manufacture a partial message from the backend's message.created envelope", () => {
+  const conversations = [toConversation(dto({ restricted: true, unread_count: 2 }))];
+  const event = {
+    type: "message.created",
+    payload: {
+      id: "m-send",
+      conversation_id: "c1",
+      sender_id: "them",
+      kind: "text",
+      sender: { id: "them", display_name: "Verified landlord", role: "landlord", fanecto_verified: true },
+      last_message: { id: "m-send", sender_id: "them", body: "Preview only", kind: "text" },
+    },
+  };
+  const beforeResponse = applyMessagingLiveEvent(conversations, [], event);
+  assert.equal(beforeResponse.messages.length, 0);
+  assert.equal(beforeResponse.conversations[0].participantProfiles?.them?.fanectoVerified, true);
+  const sent = toMessage({ id: "m-send", conversation_id: "c1", sender_id: "them", body: "Full message",
+    kind: "text", created_at: "2026-12-30T00:01:00Z", like_count: 2, liked_by_me: true,
+    reply_to: { id: "reply", sender_id: "me", body: "Question", kind: "text" } });
+  const afterResponse = applyMessagingLiveEvent(conversations, [sent], event);
+  assert.equal(afterResponse.messages[0].createdAt, sent.createdAt);
+  assert.equal(afterResponse.messages[0].body, "Full message");
+  assert.equal(afterResponse.messages[0].replyTo?.id, "reply");
+  assert.equal(afterResponse.messages[0].likedByMe, true);
+  assert.equal(afterResponse.messages[0].likeCount, 2);
+  assert.equal(afterResponse.conversations[0].restricted, true);
+  assert.equal(afterResponse.conversations[0].unreadCount, 2);
+});
+
+it("profile-only conversation updates do not replace permissions, pin or read state", () => {
+  const current = toConversation(dto({ restricted: true, unread_count: 3,
+    last_read_at: "2026-12-03T00:00:00Z", pinned_message: { id:"pin", sender_id:"me", kind:"text", body:"Pinned" } }));
+  const result = applyMessagingLiveEvent([current], [], {
+    type: "conversation.updated",
+    payload: { id:"c1", participant_ids:["me", "them"],
+      participants:[{ id:"them", role:"landlord", display_name:"Updated", fanecto_verified:true }],
+    },
+  });
+  const row = result.conversations[0];
+  assert.equal(row.restricted, true);
+  assert.equal(row.updatedAt, current.updatedAt);
+  assert.equal(row.lastReadAt, current.lastReadAt);
+  assert.equal(row.unreadCount, 3);
+  assert.equal(row.pinnedMessage?.id, "pin");
+  assert.equal(row.participantProfiles?.them?.displayName, "Updated");
+  assert.equal(applyMessagingLiveEvent([], [], {type:"conversation.updated",payload:{id:"c1",participants:[{id:"them"}]}}).conversations.length,0);
+});
