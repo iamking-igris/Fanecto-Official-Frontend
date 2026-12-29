@@ -42,6 +42,8 @@ import { cn } from "@/lib/utils";
 import { ReportDisputeDialog } from "@/components/fanecto/report-dispute";
 import { usePlatformConfig } from "@/lib/fanecto/use-platform-config";
 import { formatPlatformFeeLabel } from "@/lib/fanecto/platform-config";
+import { loadListingSeo, listingSeo } from "@/lib/seo/listings";
+import { seoHead } from "@/lib/seo/site";
 
 
 function propertyBackFallback(role?: string) {
@@ -125,6 +127,8 @@ const propertySearchSchema = z.object({
 export const Route = createFileRoute("/properties/$id")({
   component: PropertyDetailPage,
   validateSearch: propertySearchSchema,
+  loader: ({ params, abortController }) => loadListingSeo(params.id, abortController.signal),
+  head: ({ params, loaderData }) => seoHead(loaderData ?? listingSeo(params.id, null)),
 });
 
 function PropertyDetailPage() {

@@ -14,23 +14,24 @@ import { hasAccessToken, onUnauthorized } from "@/api";
 import { fetchMe } from "@/api/services/auth";
 import { useFanecto } from "@/lib/fanecto/store";
 import appCss from "../styles.css?url";
-
-const APP_NAME = "Fanecto";
+import { homeStructuredData, publicPageSeo, seoHead } from "@/lib/seo/site";
 
 export const Route = createRootRoute({
-  head: () => ({
+  head: ({ matches }) => {
+    const leaf = matches.at(-1);
+    const isError = !leaf || matches.some(match => match._notFound || match.status === "error" || match.status === "notFound");
+    const page = publicPageSeo(isError ? "" : leaf.routeId);
+    const seo = seoHead(page);
+    return {
     meta: [
       { charSet: "utf-8" },
       { name: "viewport", content: "width=device-width, initial-scale=1, viewport-fit=cover" },
-      { title: APP_NAME },
-      {
-        name: "description",
-        content:
-          "Fanecto is a Nigerian housing marketplace with identity checks, physical inspections, roommate connections and clear payments.",
-      },
+      ...seo.meta,
+      ...(page.path === "/" ? [{ "script:ld+json": homeStructuredData() }] : []),
       { name: "theme-color", content: "#A1112B" },
     ],
     links: [
+      ...seo.links,
       { rel: "icon", type: "image/svg+xml", href: "/favicon.svg" },
       { rel: "stylesheet", href: appCss },
       { rel: "manifest", href: "/__grok/manifest.webmanifest" },
@@ -40,7 +41,8 @@ export const Route = createRootRoute({
         href: "https://fonts.googleapis.com/css2?family=Newsreader:opsz,wght@6..72,400;6..72,500;6..72,600;6..72,700&family=Plus+Jakarta+Sans:ital,wght@0,400;0,500;0,600;0,700;0,800;1,400&display=swap",
       },
     ],
-  }),
+    };
+  },
   component: Root,
 });
 
