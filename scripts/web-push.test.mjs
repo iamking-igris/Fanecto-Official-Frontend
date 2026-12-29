@@ -2,14 +2,20 @@ import test from "node:test";
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import vm from "node:vm";
-import { renderWebManifest } from "./grok-pwa-shared.mjs";
+import { grokPwaHeadTags, renderWebManifest } from "./grok-pwa-shared.mjs";
 
 test("Fanecto manifest provides actual standard and maskable install icons", () => {
   const config = JSON.parse(readFileSync("src/lib/og/site.json", "utf8"));
   const manifest = JSON.parse(renderWebManifest("fanecto.com", config));
   assert.equal(manifest.name, "Fanecto");
   assert.equal(manifest.display, "standalone");
-  assert.equal(manifest.theme_color, "#A1112B");
+  assert.equal(manifest.theme_color, "#F4F0EA");
+  assert.equal(manifest.background_color, manifest.theme_color);
+  assert.equal(config.color, "A1112B", "brand colour is unchanged");
+  const tags = Object.fromEntries(grokPwaHeadTags("Fanecto", config));
+  assert.match(tags["theme-color"], /#F4F0EA/);
+  assert.match(tags["apple-mobile-web-app-status-bar-style"], /content="default"/);
+  assert.match(readFileSync("src/routes/__root.tsx", "utf8"), /viewport-fit=auto/);
   for (const icon of manifest.icons) {
     const png = readFileSync("public" + icon.src);
     const size = Number(icon.sizes.split("x")[0]);

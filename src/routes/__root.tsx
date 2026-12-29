@@ -16,6 +16,7 @@ import { hasAccessToken, onUnauthorized } from "@/api";
 import { fetchMe } from "@/api/services/auth";
 import { useFanecto } from "@/lib/fanecto/store";
 import appCss from "../styles.css?url";
+import siteIdentity from "@/lib/og/site.json";
 import { homeStructuredData, publicPageSeo, seoHead } from "@/lib/seo/site";
 
 export const Route = createRootRoute({
@@ -27,10 +28,11 @@ export const Route = createRootRoute({
     return {
     meta: [
       { charSet: "utf-8" },
-      { name: "viewport", content: "width=device-width, initial-scale=1, viewport-fit=cover" },
+      { name: "viewport", content: "width=device-width, initial-scale=1, viewport-fit=auto" },
       ...seo.meta,
       ...(page.path === "/" ? [{ "script:ld+json": homeStructuredData() }] : []),
-      { name: "theme-color", content: "#A1112B" },
+      { name: "theme-color", content: siteIdentity.pwaThemeColor },
+      { name: "apple-mobile-web-app-status-bar-style", content: "default" },
     ],
     links: [
       ...seo.links,

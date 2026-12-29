@@ -33,6 +33,7 @@ export type OgSite = {
   color?: string;
   appIcon?: string;
   pwaBackgroundColor?: string;
+  pwaThemeColor?: string;
   pwaIcons?: Array<{ src: string; sizes: string; type: string; purpose: string }>;
   useDocumentMetadata?: boolean;
 };
