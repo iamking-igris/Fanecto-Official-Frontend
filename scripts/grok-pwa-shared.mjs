@@ -163,6 +163,11 @@ function appIconPath(site = {}) {
   return /^\/[a-zA-Z0-9_-]+(?:\/[a-zA-Z0-9_-]+)*\.png$/.test(path) ? path : "/__grok/icon-180.png";
 }
 
+function pwaThemeColor(site = {}) {
+  if (/^#[0-9a-f]{6}$/i.test(site.pwaThemeColor ?? "")) return site.pwaThemeColor;
+  return Array.isArray(site.pwaIcons) && /^[0-9a-f]{6}$/i.test(site.color ?? "") ? "#" + site.color : "#000000";
+}
+
 export function renderWebManifest(hostHeader, site = {}) {
   const icon = appIconPath(site);
   const name = icon !== "/__grok/icon-180.png" && String(site.title ?? "").trim() || appNameFromHost(hostHeader);
@@ -175,7 +180,7 @@ export function renderWebManifest(hostHeader, site = {}) {
       scope: "/",
       display: "standalone",
       background_color: /^#[0-9a-f]{6}$/i.test(site.pwaBackgroundColor ?? "") ? site.pwaBackgroundColor : "#000000",
-      theme_color: Array.isArray(site.pwaIcons) && /^[0-9a-f]{6}$/i.test(site.color ?? "") ? "#" + site.color : "#000000",
+      theme_color: pwaThemeColor(site),
       icons: Array.isArray(site.pwaIcons) && site.pwaIcons.length ? site.pwaIcons : [
         {
           src: icon,
@@ -201,9 +206,9 @@ export function grokPwaHeadTags(appName = DEFAULT_APP_NAME, site = {}) {
     ],
     [
       "apple-mobile-web-app-status-bar-style",
-      '<meta name="apple-mobile-web-app-status-bar-style" content="black">',
+      `<meta name="apple-mobile-web-app-status-bar-style" content="${site.pwaThemeColor ? "default" : "black"}">`,
     ],
-    ["theme-color", '<meta name="theme-color" content="#000000">'],
+    ["theme-color", `<meta name="theme-color" content="${pwaThemeColor(site)}">`],
   ];
 }
 

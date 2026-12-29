@@ -27,7 +27,7 @@ export function PublicShell({ children }: { children: React.ReactNode }) {
       <MaintenanceBanner />
       <header className="sticky top-0 z-40 border-b border-border/80 bg-background/90 backdrop-blur-md">
         <div className="flex h-16 w-full items-center justify-between gap-2 px-3 sm:gap-3 sm:px-6 lg:grid lg:grid-cols-[1fr_auto_1fr] lg:px-10 xl:px-12">
-          <Logo className="shrink-0 lg:justify-self-start" />
+          <Logo className="min-w-0 shrink-0 max-[359px]:[&>span]:hidden lg:justify-self-start" />
           <nav aria-label="Main navigation" className="hidden items-center gap-6 lg:flex xl:gap-7">
             {links.map((l) => (
               <Link
@@ -50,17 +50,22 @@ export function PublicShell({ children }: { children: React.ReactNode }) {
           </nav>
           <div className="flex shrink-0 items-center gap-1 sm:gap-2 lg:justify-self-end">
             {user ? (
-              <Button asChild size="sm" className="hidden sm:inline-flex">
+              <Button asChild size="sm" className="h-10 px-3">
                 <Link to={ROLE_HOME[user.role]}>Dashboard</Link>
               </Button>
             ) : (
-              <Button asChild size="sm" variant="charcoal" className="px-2 sm:px-4">
-                <Link to="/login">Sign in / Sign up</Link>
-              </Button>
+              <div className="flex items-center gap-1 sm:gap-2" aria-label="Account actions">
+                <Button asChild size="sm" variant="ghost" className="h-10 px-2.5 text-sm sm:px-4">
+                  <Link to="/login">Sign in</Link>
+                </Button>
+                <Button asChild size="sm" className="h-10 px-2.5 text-sm sm:px-4">
+                  <Link to="/register">Sign up</Link>
+                </Button>
+              </div>
             )}
             <Sheet>
               <SheetTrigger asChild>
-                <Button size="icon" variant="ghost" className="size-9 lg:hidden" aria-label="Open menu">
+                <Button size="icon" variant="ghost" className="size-10 shrink-0 lg:hidden" aria-label="Open menu">
                   <Menu className="size-5" />
                 </Button>
               </SheetTrigger>
