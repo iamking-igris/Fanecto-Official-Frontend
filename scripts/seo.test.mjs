@@ -2,7 +2,7 @@ import assert from "node:assert/strict";
 import test from "node:test";
 import { PUBLIC_PAGES, publicPageSeo, robotsTxt, sitemapXml, resolveSiteOrigin, seoHead, homeStructuredData } from "../src/lib/seo/site.ts";
 import { listingSeo, publishedId, loadListingSeo, loadSitemapListings } from "../src/lib/seo/listings.ts";
-import { injectGrokPwaHead } from "./grok-pwa-shared.mjs";
+import { injectGrokPwaHead, renderWebManifest } from "./grok-pwa-shared.mjs";
 
 test("all public marketing paths have unique titles and clean canonical URLs", () => {
   const titles = new Set();
@@ -83,4 +83,17 @@ test("social preview uses the page-specific canonical, title and description; pl
   assert.match(result, /property="og:image" content="https:\/\/fanecto\.com\/og\.jpg"/);
   assert.match(result, /name="twitter:title"/);
   assert.match(result, /rel="manifest"/);
+});
+
+
+test("Fanecto uses its own icon without injecting the generic platform icon", () => {
+  const site = { title: "Fanecto", appIcon: "/apple-touch-icon.png" };
+  const html = '<html><head><link rel="apple-touch-icon" sizes="180x180" href="/apple-touch-icon.png"></head><body></body></html>';
+  const out = injectGrokPwaHead(html, { host: "fanecto.com", site });
+  assert.equal((out.match(/rel="apple-touch-icon"/g) || []).length, 1);
+  assert.doesNotMatch(out, /\/__grok\/icon-180\.png/);
+  const manifest = JSON.parse(renderWebManifest("fanecto.com", site));
+  assert.equal(manifest.name, "Fanecto");
+  assert.equal(manifest.icons[0].src, "/apple-touch-icon.png");
+  assert.equal(JSON.parse(renderWebManifest("demo.grok.me")).icons[0].src, "/__grok/icon-180.png");
 });
