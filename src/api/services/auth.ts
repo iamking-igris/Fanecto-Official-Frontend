@@ -14,6 +14,7 @@
 import { api } from "../client.ts";
 import { setAccessToken } from "../session.ts";
 import type { InspectorAvailabilityConfig, Role, User } from "@/lib/fanecto/types";
+import type { JourneyGuideStatus } from "@/lib/fanecto/journey-guide";
 
 // --- Backend DTOs (verified against app/schemas/auth.py) --------------------
 
@@ -325,4 +326,13 @@ export function getEmailPreferences() {
 }
 export function updateEmailPreferences(enabled: boolean) {
   return api.put<EmailPreferences>("/api/v1/auth/email/preferences", { enabled });
+}
+
+// Account-scoped, versioned onboarding. The server is the source of truth.
+export function fetchJourneyGuide(signal?: AbortSignal) {
+  return api.get<JourneyGuideStatus>("/api/v1/auth/me/journey-guide", { signal });
+}
+
+export function advanceJourneyGuide(version: number, step: number, acknowledge: boolean, signal?: AbortSignal) {
+  return api.post<JourneyGuideStatus>("/api/v1/auth/me/journey-guide", { version, step, acknowledge }, { signal });
 }
