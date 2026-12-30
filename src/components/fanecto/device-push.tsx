@@ -2,16 +2,17 @@ import { useEffect, useState } from "react";
 import { Bell, BellRing, Download, Smartphone } from "lucide-react";
 import { Link } from "@tanstack/react-router";
 import { toast } from "sonner";
+import { ApiError } from "@/api/errors";
 import { Button } from "@/components/ui/button";
 import { Switch } from "@/components/ui/switch";
 import { Label } from "@/components/ui/label";
 import { SettingsSection } from "@/components/fanecto/settings-ui";
 import {
-  getPushConfig, testPush, updatePushPreferences, type PushConfig, type PushDevice, type PushPreferences,
+  getPushConfig, getPushTestStatus, testPush, updatePushPreferences, type PushConfig, type PushDevice, type PushPreferences,
 } from "@/api/services/notifications";
 import {
   browserSubscriptionActive, deviceBinding, disableDevicePush, enableDevicePush,
-  isAppleMobile, isStandalone, pushSupported, registerPushWorker,
+  isAppleMobile, isStandalone, pushSupported, registerPushWorker, refreshPushBinding, testDeviceDisplay,
 } from "@/lib/fanecto/device-push";
 
 type InstallEvent = Event & {
@@ -120,7 +121,50 @@ export function DevicePushSettings({ userId }: { userId: string }) {
   const [needsInstall, setNeedsInstall] = useState(false);
   const [blocked, setBlocked] = useState(false);
   const [error, setError] = useState("");
+  const [testJob, setTestJob] = useState<{ deviceId: string; jobId: string } | null>(null);
+  const [testFeedback, setTestFeedback] = useState("");
   const [testQueued, setTestQueued] = useState(false);
+  useEffect(() => {
+    if (!testJob) return;
+    let live = true;
+    const started = Date.now();
+    let timer: ReturnType<typeof setTimeout>;
+    async function poll() {
+      if (!testJob || !live) return;
+      try {
+        const result = await getPushTestStatus(testJob.deviceId, testJob.jobId);
+        if (!live) return;
+        if (result.status === "sent") {
+          setTestFeedback("The browser push service accepted the test. If it did not appear, check device notification settings or use Test device display.");
+          return;
+        }
+        if (result.status === "failed" || result.status === "cancelled") {
+          setTestFeedback("The server could not deliver the test. Contact support or check server delivery logs.");
+          return;
+        }
+        setTestFeedback(result.attempts ? "Delivery failed temporarily; the server is retrying." : "Waiting for the server to deliver the test…");
+      } catch (err) {
+        if (!live) return;
+        if (err instanceof ApiError && err.status === 404) {
+          setTestFeedback("The test or device subscription is no longer registered. Turn notifications off and enable them again.");
+          return;
+        }
+        setTestFeedback("Could not check delivery status. The test may still be queued.");
+      }
+      if (Date.now() - started < 55_000) timer = setTimeout(poll, 3000);
+      else setTestFeedback("The test is still unconfirmed. Check the server delivery logs.");
+    }
+    void poll();
+    return () => { live = false; clearTimeout(timer); };
+  }, [testJob]);
+  useEffect(() => {
+    if (!testQueued) return;
+    const timer = setTimeout(() => setTestQueued(false), 60000);
+    return () => clearTimeout(timer);
+  }, [testQueued]);
+  useEffect(() => {
+    setTestJob(null); setTestFeedback(""); setTestQueued(false);
+  }, [userId]);
   useEffect(() => {
     const refresh = () => {
       setSupported(pushSupported());
@@ -176,18 +220,23 @@ export function DevicePushSettings({ userId }: { userId: string }) {
         <div className="space-y-2 border-t p-4">
           <div className="flex flex-wrap gap-2">
             <Button type="button" size="sm" variant="outline" disabled={busy || testQueued} onClick={() => void perform(async () => {
+              await refreshPushBinding(userId, device.id);
               const result = await testPush(device.id);
               if (result.queued) {
                 setTestQueued(true);
-                toast.success("Test notification queued for delivery.");
-                window.setTimeout(() => setTestQueued(false), 60_000);
+                setTestFeedback("Waiting for the server to deliver the test…");
+                setTestJob({ deviceId: device.id, jobId: result.job_id });
               }
             })}><BellRing className="size-4" /> Send test</Button>
+            <Button type="button" size="sm" variant="outline" disabled={busy} onClick={() => void perform(async () => {
+              await testDeviceDisplay();
+              toast.info("Local display test requested. This does not test server delivery.");
+            })}>Test device display</Button>
             <Button type="button" size="sm" variant="ghost" disabled={busy} onClick={() => void perform(async () => {
-              await disableDevicePush(device.id); setDevice(null);
+              await disableDevicePush(device.id); setDevice(null); setTestJob(null); setTestFeedback(""); setTestQueued(false);
             })}>Turn off on this device</Button>
           </div>
-          {testQueued && <p role="status" className="text-xs text-muted-foreground">Test queued. If nothing appears, check your device notification settings.</p>}
+          {testFeedback && <p role="status" className="text-xs text-muted-foreground">{testFeedback}</p>}
         </div>
       </>}
       {error && <p role="alert" className="border-t p-4 text-sm text-destructive">{error}</p>}

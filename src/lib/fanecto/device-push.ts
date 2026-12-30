@@ -152,3 +152,26 @@ export async function browserSubscriptionActive() {
   const registration = await navigator.serviceWorker.getRegistration("/");
   return !!(await registration?.pushManager.getSubscription());
 }
+
+// Confirm the active worker has the current account's verified device binding
+// before testing. Never bind a different account or an unregistered device.
+export async function refreshPushBinding(userId: string, deviceId: string) {
+  const token = getAccessToken();
+  const owner = deviceBinding();
+  if (!token || owner?.userId !== userId || owner.id !== deviceId) throw new Error("Enable notifications again.");
+  const reg = await registerPushWorker();
+  if (!await reg.pushManager.getSubscription() || Notification.permission !== "granted") throw new Error("Enable notifications again.");
+  if (getAccessToken() !== token || deviceBinding()?.id !== deviceId) throw new Error("Your session changed. Try again.");
+  await workerBinding(reg, deviceId);
+  if (getAccessToken() !== token || deviceBinding()?.id !== deviceId) throw new Error("Your session changed. Try again.");
+}
+
+export async function testDeviceDisplay() {
+  const reg = await registerPushWorker();
+  await reg.showNotification("Fanecto device test", {
+    body: "This checks notification display on this device only.",
+    icon: "/pwa/icon-192.png",
+    badge: "/pwa/badge-128.png",
+    tag: "fanecto-local-test",
+  });
+}
