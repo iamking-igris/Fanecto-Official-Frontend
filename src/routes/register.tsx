@@ -3,6 +3,7 @@ import { useState } from "react";
 import { z } from "zod";
 import { toast } from "sonner";
 import { AuthLayout } from "@/components/fanecto/auth-layout";
+import { GoogleAuthButton, AuthDivider } from "@/components/fanecto/google-auth-button";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
@@ -132,7 +133,7 @@ function RegisterPage() {
                   className="mt-1 accent-primary"
                   checked={role === r.value}
                   onChange={() => setRole(r.value)}
-                  disabled={!registrationReady || submitting}
+                  disabled={!registrationReady || submitting || !signupsOpen}
                 />
                 <span>
                   <span className="font-medium">{r.label}</span>
@@ -143,6 +144,10 @@ function RegisterPage() {
               </label>
             ))}
           </div>
+        </div>
+        <div className="space-y-3">
+          <GoogleAuthButton intent="register" role={role} disabled={submitting || !signupsOpen} />
+          <AuthDivider label="or sign up with email" />
         </div>
         <div className="grid gap-3 sm:grid-cols-2">
           <div>

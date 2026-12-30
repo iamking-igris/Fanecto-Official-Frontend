@@ -65,18 +65,19 @@ export const ENDPOINTS: readonly ApiEndpoint[] = [
   { operation: "auth.email.verify", method: "POST", domain: "auth", status: "not_agreed" },
   {
     operation: "auth.google.start",
-    method: "GET",
+    method: "POST",
     domain: "auth",
     status: "agreed",
-    note: "start contract confirmed (returns configured flag + PKCE authorization_url); full sign-in blocked on auth.google.callback + GOOGLE_* env",
+    note: "POST /auth/google/start — browser-bound PKCE authorization URL",
   },
   {
     operation: "auth.google.callback",
     method: "GET",
     domain: "auth",
-    status: "not_agreed",
-    note: "callback currently returns ok:false always — exchange unwired",
+    status: "agreed",
+    note: "GET /auth/google/callback — verified Google identity, single-use handoff",
   },
+  { operation: "auth.google.complete", method: "POST", domain: "auth", status: "agreed", note: "POST /auth/google/complete — consume handoff with browser proof, create or link account" },
   { operation: "me.get", method: "GET", domain: "auth", status: "agreed", note: "GET /auth/me" },
   {
     operation: "me.update",
