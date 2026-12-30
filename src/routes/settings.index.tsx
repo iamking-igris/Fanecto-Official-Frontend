@@ -2,6 +2,7 @@ import { PayoutSettings } from "@/components/fanecto/payout-settings";
 import { ReplayTour } from "@/components/layout/dashboard-tour";
 import { createFileRoute } from "@tanstack/react-router";
 import { PageHeader } from "@/components/fanecto/page-header";
+import { verificationPath } from "@/api/services/trust";
 import { SettingsLink } from "@/components/fanecto/settings-ui";
 
 import { ROLE_LABEL } from "@/lib/fanecto/constants";
@@ -51,7 +52,7 @@ function SettingsHome() {
       <h2 className="text-sm font-semibold">Resources and tools</h2>
       <nav className="overflow-hidden rounded-2xl border border-border bg-card">
         {user.role !== "admin" && <SettingsLink
-          to="/settings/verification"
+          to={verificationPath(user.role)}
           title="Trust & verification"
           hint="Identity review and property authority"
         />}
