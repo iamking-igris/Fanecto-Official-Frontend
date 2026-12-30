@@ -2,11 +2,12 @@ import { createFileRoute, Link, useNavigate } from "@tanstack/react-router";
 import { useState } from "react";
 import { toast } from "sonner";
 import { AuthLayout } from "@/components/fanecto/auth-layout";
+import { GoogleAuthButton, AuthDivider } from "@/components/fanecto/google-auth-button";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { endpointStatus, isApiError } from "@/api";
-import { login, startGoogle } from "@/api/services/auth";
+import { login } from "@/api/services/auth";
 import { ROLE_HOME } from "@/lib/fanecto/constants";
 import { useFanecto } from "@/lib/fanecto/store";
 
@@ -29,10 +30,6 @@ function LoginPage() {
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
   const [submitting, setSubmitting] = useState(false);
-  const [googleState, setGoogleState] = useState<
-    "idle" | "checking" | "redirecting"
-  >("idle");
-  const [googleNotice, setGoogleNotice] = useState<string | null>(null);
   const [formError, setFormError] = useState<string | null>(null);
 
   async function onSubmit(e: React.FormEvent) {
@@ -68,41 +65,14 @@ function LoginPage() {
     }
   }
 
-  async function onGoogle() {
-    if (googleState !== "idle") return;
-    setGoogleNotice(null);
-    setGoogleState("checking");
-    try {
-      const res = await startGoogle();
-      if (res.configured && res.authorization_url) {
-        setGoogleState("redirecting");
-        // Follow the backend's PKCE authorization redirect; the callback
-        // returns to the app's /auth/callback with the session.
-        window.location.assign(res.authorization_url);
-        return;
-      }
-      setGoogleState("idle");
-      setGoogleNotice(
-        res.message ??
-          "Google sign-in isn’t configured on this server yet. Sign in with email and password instead.",
-      );
-    } catch (err) {
-      setGoogleState("idle");
-      setGoogleNotice(
-        isApiError(err) && err.kind === "not_configured"
-          ? "Sign-in isn’t connected to the backend yet."
-          : "Couldn’t reach the server to start Google sign-in. Try again.",
-      );
-    }
-  }
-
   return (
     <AuthLayout>
       <h1 className="mt-8 font-display text-3xl">Sign in</h1>
       <p className="mt-2 text-sm text-muted-foreground">
-        Use the email and password from your Fanecto account.
+        Welcome back to Fanecto.
       </p>
-      <form className="mt-6 space-y-4" onSubmit={onSubmit}>
+      <div className="mt-6 space-y-4"><GoogleAuthButton intent="login" disabled={submitting} /><AuthDivider /></div>
+      <form className="mt-4 space-y-4" onSubmit={onSubmit}>
         <div>
           <Label htmlFor="email">Email</Label>
           <Input
@@ -167,30 +137,6 @@ function LoginPage() {
           </p>
         )}
       </form>
-
-      <div className="mt-4">
-        <Button
-          type="button"
-          variant="outline"
-          className="w-full"
-          onClick={onGoogle}
-          disabled={googleState === "checking" || googleState === "redirecting"}
-        >
-          {googleState === "redirecting"
-            ? "Redirecting to Google…"
-            : googleState === "checking"
-              ? "Checking…"
-              : "Continue with Google"}
-        </Button>
-        {googleNotice ? (
-          <p
-            className="mt-2 rounded-lg border border-dashed border-border bg-card/60 px-4 py-3 text-xs text-muted-foreground"
-            role="status"
-          >
-            {googleNotice}
-          </p>
-        ) : null}
-      </div>
 
       <p className="mt-6 text-center text-sm text-muted-foreground">
         New here?{" "}
