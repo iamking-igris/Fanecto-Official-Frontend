@@ -18,6 +18,7 @@ export interface TrustReview {
 }
 export interface TrustState {
   role: string;
+  identity_required: boolean;
   identity_approved: boolean;
   reviews: TrustReview[];
   properties: { id: string; title: string; status: string }[];
@@ -53,6 +54,15 @@ export function verificationMime(file: Pick<File, "name" | "size" | "type">): st
   if (!resolved || !Object.values(mimeByExtension).includes(resolved)) throw new Error("Choose a PDF, JPEG, PNG or WebP document.");
   if (file.size <= 0 || file.size > verificationLimit) throw new Error("Choose a nonempty document of up to 20 MB.");
   return resolved;
+}
+
+/** Manual document review is a provider/inspector requirement, not a badge. */
+export function requiresManualVerification(role: string) {
+  return role === "landlord" || role === "agent" || role === "inspector";
+}
+
+export function isHistoricalStudentReview(role: string) {
+  return role === "student" || role === "seeker";
 }
 
 export function verificationPath(role: string) {
