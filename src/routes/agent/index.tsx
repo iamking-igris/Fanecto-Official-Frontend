@@ -9,7 +9,6 @@ import { RoleGate } from "@/components/layout/role-gate";
 import { Button } from "@/components/ui/button";
 import { formatNaira, relativeTime } from "@/lib/fanecto/format";
 import { useCurrentFanectoUser, useFanecto } from "@/lib/fanecto/store";
-import { canPublishAgent } from "@/lib/fanecto/agent-listing-policy";
 import { isAgentInventoryListing } from "@/lib/fanecto/property-management";
 import { agentLeadMessagesSearch, openAgentLeads } from "@/lib/fanecto/agent-leads";
 import { pendingInspectionAccess } from "@/lib/fanecto/inspection-display";
@@ -38,7 +37,6 @@ function View() {
   }, [loadMyProperties, loadConversations]);
   const leads = useFanecto((s) => openAgentLeads(s.conversations, user?.id ?? ""));
   const { rows: agreements } = useManagementAgreements();
-  const canPublish = canPublishAgent(user);
   const pendingAccess = pendingInspectionAccess(inspections);
 
   return (
@@ -46,20 +44,8 @@ function View() {
       <PageHeader
         kicker="Agent workspace"
         title={<span className="inline-flex min-w-0 max-w-full items-center gap-1.5"><span className="min-w-0 break-words">{user?.displayName ?? "Agent"}</span><FanectoVerifiedBadge user={user} /></span>}
-        description={user?.agentListingTestMode && user.verificationStatus !== "verified"
-          ? "Testing mode: agent verification is temporarily optional. You can publish your own listings."
-          : "Publish your own listings once verified. No subscription plans. Commission is negotiated on Fanecto."}
-        actions={
-          canPublish ? (
-            <Button asChild>
-              <Link to="/agent/properties/new">New listing</Link>
-            </Button>
-          ) : (
-            <Button asChild variant="outline">
-              <Link to="/agent/verification">Verification required</Link>
-            </Button>
-          )
-        }
+        description="Create listing drafts and publish after identity and property authority approval. Commission is negotiated on Fanecto."
+        actions={<Button asChild><Link to="/agent/properties/new">New listing draft</Link></Button>}
       />
 
       <div className="flex flex-wrap items-center gap-2">

@@ -377,21 +377,8 @@ export function EditUserDialog({
             </select>
           </div>
           <div>
-            <Label htmlFor="edit-verification">Verification</Label>
-            <select
-              id="edit-verification"
-              className="mt-1 w-full rounded-md border bg-background p-2"
-              value={verification}
-              onChange={(e) => setVerification(e.target.value)}
-            >
-              {["unverified", "pending", "verified", "rejected", "suspended", "expired"].map(
-                (item) => (
-                  <option key={item} value={item}>
-                    {item}
-                  </option>
-                ),
-              )}
-            </select>
+            <Label>Identity verification</Label>
+            <p className="mt-1 text-sm text-muted-foreground">{verification} — review evidence and change status in Identity & property verification.</p>
           </div>
           <label className="flex items-center gap-2 text-sm">
             <input
@@ -414,7 +401,6 @@ export function EditUserDialog({
                 await patchUser(target.id, {
                   display_name: name.trim(),
                   role,
-                  verification_status: verification,
                   fanecto_verified: verified,
                 });
                 toast.success("Profile updated");

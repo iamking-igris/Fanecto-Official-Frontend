@@ -12,19 +12,19 @@ function TermsPage() {
       <article className="mx-auto max-w-3xl px-4 py-12 sm:py-16 prose-sm">
         <p className="text-xs font-semibold uppercase tracking-[0.16em] text-primary">Legal</p>
         <h1 className="mt-2 font-display text-4xl font-medium tracking-tight">Terms of use</h1>
-        <p className="mt-3 text-sm text-muted-foreground">Last updated: December 2026. This is product copy for the Fanecto frontend and has not been legally reviewed.</p>
+        <p className="mt-3 text-sm text-muted-foreground">Last updated: 30 December 2026.</p>
         <div className="mt-10 space-y-8 text-sm leading-relaxed text-foreground/90">
           <Section title="1. Introduction">
             Fanecto is a housing marketplace that helps people discover homes, request physical inspections, connect with roommates and complete certain payments. By using Fanecto you agree to these terms.
           </Section>
           <Section title="2. Accounts">
-            You must provide accurate information and keep your login secure. Account types include student, apartment seeker, landlord, agent and inspector. Admin accounts are provisioned internally and are not available via public registration.
+            You must provide accurate information and keep your login secure. Account types include student, apartment seeker, landlord, agent and inspector. Admin accounts are provisioned internally and are not available via public registration. If you are under 18, involve your parent or legal guardian in any arrangement requiring their authorisation.
           </Section>
           <Section title="3. Listings">
-            Landlords and verified agents are responsible for the accuracy of property information, photos and availability. Fanecto may review, reject, suspend or remove listings that violate these terms or appear fraudulent.
+            Landlords and agents must obtain identity approval and submit proof of ownership or property-specific authority before a listing can be published. You may prepare drafts while verification is pending. You are responsible for accurate property information, photos, availability and your continuing authority to list. Fanecto may pause or remove listings when approval is withdrawn or management changes.
           </Section>
           <Section title="4. Verification and trust signals">
-            Identity checks, business document review and Fanecto Verified status are trust signals. They do not constitute legal verification of property ownership or title. Users must perform their own legal due diligence.
+            Fanecto reviews identity and property evidence manually. Landlords must submit NIMC identity evidence and property ownership or authority evidence. Agents must submit NIMC identity evidence, property-specific authorisation, and CAC registration evidence only if operating as a registered business. Students and seekers must complete basic identity review before new inspections, rental checkout or roommate connections; no NIN is required. Under-18 applicants must contact Help & Support for guardian-assisted review before sending documents. Inspectors must complete identity checks, onboarding and training and remain subject to monitoring. Pending, rejected or revoked providers cannot publish, initiate new rental negotiations or payment requests, or accept new management work. Existing paid transactions, tenancy records, support, disputes and appropriate communications remain available. Fanecto may request further information, reject or revoke approval; users can request review through Help & Support. Identity approval, property-authority review and the Fanecto Verified badge are separate trust signals, not official authentication of identity or legal title. Users must perform their own legal due diligence.
           </Section>
           <Section title="5. Inspections">
             Inspections are physical visits that produce condition reports. They are not legal due diligence, ownership guarantees or safety certifications. {/* LEGAL REVIEW: inspection chat now opens before payment; sentence about unlock-after-payment needs lawyer update */}

@@ -526,6 +526,14 @@ export function AppShell({
                 limited.
               </div>
             ) : null}
+            {user && user.verificationStatus !== "verified" && ["landlord", "agent", "inspector", "student", "seeker"].includes(role) &&
+              pathname.replace(/\/$/, "") === ROLE_HOME[role] && (
+                <div className="mb-4 flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-primary/20 bg-primary/5 px-4 py-3">
+                  <div className="min-w-0"><p className="font-semibold text-sm">{user.verificationStatus === "pending" ? "Verification under review" : "Complete your verification"}</p>
+                    <p className="text-xs text-muted-foreground">{role === "landlord" || role === "agent" ? "Required before publishing or starting new rental business." : role === "inspector" ? "Identity and training approval are required for new inspections." : "Basic identity is needed before new bookings and roommate connections."}</p></div>
+                  <Button asChild size="sm" variant="outline"><Link to="/settings/verification">View verification</Link></Button>
+                </div>
+              )}
             {user && pathname.replace(/\/$/, "") === ROLE_HOME[role] && <PushOffer key={user.id} userId={user.id} />}
             {children}
           </div>

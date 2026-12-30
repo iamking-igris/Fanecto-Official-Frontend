@@ -176,6 +176,14 @@ describe("listing publish lock", () => {
 });
 
 describe("listing publish", () => {
+  it("saves a server draft with photos without attempting publication", async () => {
+    const fake = fakeApi();
+    const result = await publishListingOnce({...input(), status: "draft"}, fake.api);
+    assert.equal(result.ok, true);
+    assert.equal(fake.rows[0]?.status, "draft");
+    assert.equal(result.attachedImages, 4);
+  });
+
   it("creates one property when publish is called twice at once", async () => {
     const fake = fakeApi({ createDelayMs: 30 });
     const payload = input();
