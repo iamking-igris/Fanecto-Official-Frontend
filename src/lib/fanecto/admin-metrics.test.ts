@@ -243,8 +243,10 @@ describe("person chip and attention links", () => {
   it("builds profile and inbox hrefs", () => {
     assert.equal(adminUserHref("u1"), "/admin/users/u1");
     assert.equal(adminUserHref(""), null);
-    assert.equal(adminMessagesHref("c1"), "/admin/messages?c=c1");
-    assert.equal(adminMessagesHref(), "/admin/messages");
+    assert.equal(adminMessagesHref("c1"), "/admin/communications?id=c1");
+    assert.equal(adminMessagesHref(), "/admin/communications");
+    assert.equal(resolveAdminHref("/admin/messages?c=c1"), "/admin/communications?id=c1");
+    assert.equal(resolveAdminHref("/admin/inbox"), "/admin/communications");
   });
 
   it("keeps known admin routes and remaps attention keys", () => {

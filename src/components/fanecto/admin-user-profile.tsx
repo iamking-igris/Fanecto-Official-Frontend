@@ -276,8 +276,8 @@ export function AdminUserProfilePage({ userId }: { userId: string }) {
             onOpenChange={(open) => !open && setDialog(null)}
             onSent={(conversationId) => {
               void navigate({
-                to: "/admin/messages",
-                search: { c: conversationId } as never,
+                to: "/admin/communications",
+                search: { id: conversationId } as never,
               });
             }}
           />

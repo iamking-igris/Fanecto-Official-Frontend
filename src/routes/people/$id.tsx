@@ -53,9 +53,11 @@ function PersonProfile() {
       </div>
     );
   const inbox =
-    viewer && ["landlord", "agent", "inspector"].includes(viewer.role)
-      ? "/" + viewer.role + "/messages"
-      : "/messages";
+    viewer?.role === "admin"
+      ? "/admin/communications"
+      : viewer && ["landlord", "agent", "inspector"].includes(viewer.role)
+        ? "/" + viewer.role + "/messages"
+        : "/messages";
   const back =
     from && /^\/(?!\/)/.test(from) && !/[\\\s]/.test(from)
       ? from

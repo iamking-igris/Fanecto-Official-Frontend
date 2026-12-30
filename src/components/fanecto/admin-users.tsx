@@ -221,8 +221,8 @@ export function AdminUsersPage() {
           onSent={(conversationId) => {
             if (conversationId) {
               void navigate({
-                to: "/admin/messages",
-                search: { c: conversationId } as never,
+                to: "/admin/communications",
+                search: { id: conversationId } as never,
               });
             }
           }}

@@ -13,6 +13,7 @@ import { Card } from "@/components/ui/card";
 import { Textarea } from "@/components/ui/textarea";
 import { ListingPhoto } from "@/components/fanecto/listing-photo";
 import { listingCoverPhoto } from "@/lib/fanecto/listing-image";
+import { rewriteAdminInboxHref } from "@/lib/fanecto/admin-links";
 import { formatDateTime, formatNaira } from "@/lib/fanecto/format";
 import { useCurrentFanectoUser, useFanecto } from "@/lib/fanecto/store";
 import { useEffect, useMemo, useState } from "react";
@@ -314,7 +315,7 @@ function StudentDashboard() {
               <li key={n.id}>
                 {n.href ? (
                   <Link
-                    to={n.href}
+                    to={rewriteAdminInboxHref(n.href)}
                     className="block rounded-xl bg-card px-4 py-3 text-sm shadow-[var(--shadow-border)] transition-colors hover:bg-secondary/40"
                   >
                     <p className="font-medium">{n.title}</p>

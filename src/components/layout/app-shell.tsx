@@ -115,7 +115,7 @@ const ADMIN_GROUPS: { label: string; items: NavItem[] }[] = [
         label: "Communication Oversight",
         icon: MessageSquare,
       },
-      { to: "/admin/messages", label: "Messages", icon: MessageSquare },
+      { to: "/admin/communications", label: "Messages", icon: MessageSquare },
       { to: "/admin/support", label: "Help & Support", icon: LifeBuoy },
       { to: "/admin/announcements", label: "Announcements", icon: Megaphone },
     ],

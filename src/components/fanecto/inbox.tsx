@@ -241,7 +241,7 @@ export function Inbox({ initialId }: { initialId?: string }) {
     if (user.role === "landlord") return "/landlord/messages";
     if (user.role === "agent") return "/agent/messages";
     if (user.role === "inspector") return "/inspector/messages";
-    if (user.role === "admin") return "/admin/messages";
+    if (user.role === "admin") return "/admin/communications";
     return "/messages";
   }, [user]);
 
@@ -277,6 +277,7 @@ export function Inbox({ initialId }: { initialId?: string }) {
   useEffect(() => {
     if (!urlId) {
       setInvalidId(false);
+      setMobileChat(false);
       if (!localActive && conversations[0]) {
         setLocalActive(conversations[0].id);
       }
@@ -705,12 +706,28 @@ export function Inbox({ initialId }: { initialId?: string }) {
     !sending && !recording &&
     (Boolean(draft.trim()) || pendingFiles.length > 0 || Boolean(voicePreview));
 
+  useEffect(() => {
+    const viewport = window.visualViewport;
+    if (!viewport) return;
+    const sync = () => {
+      document.documentElement.style.setProperty("--inbox-vvh", `${Math.round(viewport.height)}px`);
+    };
+    sync();
+    viewport.addEventListener("resize", sync);
+    viewport.addEventListener("scroll", sync);
+    return () => {
+      viewport.removeEventListener("resize", sync);
+      viewport.removeEventListener("scroll", sync);
+      document.documentElement.style.removeProperty("--inbox-vvh");
+    };
+  }, []);
+
   return (
     <div
       className={cn(
         "flex overflow-hidden rounded-2xl border border-border bg-card",
-        /* Fill page under app header + mobile bottom nav */
-        "h-[calc(100dvh-9rem-env(safe-area-inset-bottom))] min-h-0",
+        /* Fill page under app header + mobile bottom nav, and shrink with the keyboard */
+        "h-[calc(var(--inbox-vvh,100dvh)-9rem-env(safe-area-inset-bottom))] min-h-0",
         "lg:h-[calc(100dvh-5rem)]",
       )}
     >
@@ -736,33 +753,45 @@ export function Inbox({ initialId }: { initialId?: string }) {
               className="h-8 border-0 bg-secondary/70 pl-8 text-sm shadow-none focus-visible:ring-1"
             />
           </div>
-          <div className="flex flex-wrap gap-1">
-            {(user?.role === "admin"
-              ? (["all", "unread", "support"] as const)
-              : (["all", "unread", "rental", "inspection", "roommate"] as const)
-            ).map((f) => (
-              <button
-                key={f}
-                type="button"
-                onClick={() => setFilter(f)}
-                className={cn(
-                  "inline-flex min-h-11 items-center rounded-md px-3 py-2 text-xs font-medium uppercase tracking-wide",
-                  filter === f
-                    ? "bg-foreground text-background"
-                    : "bg-secondary text-muted-foreground hover:text-foreground",
-                )}
-              >
-                {f === "rental"
-                  ? "Rentals"
-                  : f === "inspection"
-                    ? "Inspections"
-                    : f === "roommate"
-                      ? "Roommates"
-                      : f === "support"
-                        ? "Support"
-                        : f}
-              </button>
-            ))}
+          <div className="relative">
+            <div
+              className="flex snap-x snap-mandatory gap-1.5 overflow-x-auto pb-0.5 [-ms-overflow-style:none] [scrollbar-width:none] [&::-webkit-scrollbar]:hidden"
+              role="tablist"
+              aria-label="Inbox filters"
+            >
+              {(user?.role === "admin"
+                ? (["all", "unread", "support"] as const)
+                : (["all", "unread", "rental", "inspection", "roommate"] as const)
+              ).map((f) => (
+                <button
+                  key={f}
+                  type="button"
+                  role="tab"
+                  aria-selected={filter === f}
+                  onClick={() => setFilter(f)}
+                  className={cn(
+                    "inline-flex min-h-11 shrink-0 snap-start items-center rounded-full px-3.5 text-sm font-medium",
+                    filter === f
+                      ? "bg-foreground text-background"
+                      : "bg-secondary text-muted-foreground hover:text-foreground",
+                  )}
+                >
+                  {f === "all"
+                    ? "All"
+                    : f === "unread"
+                      ? "Unread"
+                      : f === "rental"
+                        ? "Rentals"
+                        : f === "inspection"
+                          ? "Inspections"
+                          : f === "roommate"
+                            ? "Roommates"
+                            : "Support"}
+                </button>
+              ))}
+            </div>
+            <div className="pointer-events-none absolute inset-y-0 left-0 w-5 bg-gradient-to-r from-card to-transparent" />
+            <div className="pointer-events-none absolute inset-y-0 right-0 w-5 bg-gradient-to-l from-card to-transparent" />
           </div>
         </div>
 
@@ -874,11 +903,11 @@ export function Inbox({ initialId }: { initialId?: string }) {
             <header className="flex shrink-0 items-center gap-2 border-b border-border px-3 py-2.5">
               <button
                 type="button"
-                className="flex size-8 items-center justify-center rounded-lg hover:bg-secondary md:hidden"
+                className="flex size-11 items-center justify-center rounded-lg hover:bg-secondary md:hidden"
                 onClick={() => {
                   setRecording(false);
                   setMobileChat(false);
-                  void navigate({ to: pathname.split("?")[0] || messagesBase, search: {} as Record<string, never> });
+                  void navigate({ to: messagesBase, search: {} as Record<string, never> });
                 }}
                 disabled={sending}
                 aria-label="Back to inbox"
@@ -901,8 +930,8 @@ export function Inbox({ initialId }: { initialId?: string }) {
                     person={other}
                     nameClassName="text-sm font-semibold"
                   />
-                  <p className="flex min-w-0 items-center gap-1.5 truncate text-xs text-muted-foreground">
-                    <span className="truncate">
+                  <p className="flex min-w-0 items-center gap-1.5 text-xs text-muted-foreground">
+                    <span className="min-w-0 truncate">
                       {contextLabel(conv.context)}
                       {other?.role ? ` · ${peerRoleLabel(other.role, conv.context)}` : ""}
                     </span>
@@ -915,7 +944,7 @@ export function Inbox({ initialId }: { initialId?: string }) {
               </Link>
               <button
                 type="button"
-                className="flex size-9 shrink-0 items-center justify-center rounded-lg hover:bg-secondary lg:hidden"
+                className="flex size-11 shrink-0 items-center justify-center rounded-lg hover:bg-secondary lg:hidden"
                 onClick={() => setDetailsOpen(true)}
                 aria-label="Conversation details"
               >
@@ -1164,7 +1193,7 @@ export function Inbox({ initialId }: { initialId?: string }) {
               nearBottomRef.current = true; setNearBottom(true);
             }}>Jump to latest</button>}
             {/* Composer */}
-            <div className="shrink-0 border-t border-border bg-card px-3 py-2 pb-[max(0.5rem,env(safe-area-inset-bottom))]">
+            <div className="shrink-0 border-t border-border bg-card px-3 py-2 pb-[max(0.75rem,env(safe-area-inset-bottom))]">
               {caseDraft && canCompose && (
                 <div className="mb-2 flex items-center gap-2 rounded-lg border-l-2 border-primary bg-secondary/60 p-2">
                   <FileText className="size-4 shrink-0 text-primary" />
@@ -1303,7 +1332,7 @@ export function Inbox({ initialId }: { initialId?: string }) {
                     type="button"
                     size="icon"
                     variant="ghost"
-                    className="size-10 shrink-0"
+                    className="size-11 shrink-0"
                     disabled={!canCompose || sending || recording}
                     onClick={() => fileInputRef.current?.click()}
                     aria-label="Attach file"
@@ -1311,7 +1340,7 @@ export function Inbox({ initialId }: { initialId?: string }) {
                     <Paperclip className="size-4" />
                   </Button>
                   {user.role === "admin" && conv.context === "support" && (
-                    <Button type="button" variant="ghost" size="icon" className="size-10 shrink-0" disabled={!canCompose || sending || recording} onClick={() => void openCasePicker()} aria-label="Tag report or dispute" title="Tag a case"><FileText className="size-4" /></Button>
+                    <Button type="button" variant="ghost" size="icon" className="size-11 shrink-0" disabled={!canCompose || sending || recording} onClick={() => void openCasePicker()} aria-label="Tag report or dispute" title="Tag a case"><FileText className="size-4" /></Button>
                   )}
                   <textarea
                     ref={composerRef}
@@ -1331,15 +1360,15 @@ export function Inbox({ initialId }: { initialId?: string }) {
                     placeholder={canCompose ? "Write a message…" : "Messaging unavailable"}
                     disabled={!canCompose} readOnly={sending}
                     aria-label="Write a message"
-                    className="[field-sizing:content] max-h-28 min-h-10 min-w-0 flex-1 resize-none rounded-xl border-0 bg-secondary/60 px-3 py-2.5 text-sm shadow-none outline-none focus-visible:ring-1 focus-visible:ring-ring"
+                    className="[field-sizing:content] max-h-28 min-h-11 min-w-0 flex-1 resize-none rounded-xl border-0 bg-secondary/60 px-3 py-2.5 text-base shadow-none outline-none focus-visible:ring-1 focus-visible:ring-ring"
                   />
                   {draft.trim() || pendingFiles.length ? (
-                    <Button type="submit" size="icon" className="size-10 shrink-0 rounded-full"
+                    <Button type="submit" size="icon" className="size-11 shrink-0 rounded-full"
                       onMouseDown={e=>e.preventDefault()} disabled={!canSend} aria-label="Send">
                       {sending ? <LoaderCircle className="size-4 animate-spin" /> : <Send className="chat-send size-4" />}
                     </Button>
                   ) : (
-                    <Button type="button" size="icon" className="size-10 shrink-0 rounded-full"
+                    <Button type="button" size="icon" className="size-11 shrink-0 rounded-full"
                       disabled={!canCompose || sending}
                       onClick={() => { setVoiceError(null); setRecording(true); }}
                       aria-label="Record voice note">

@@ -17,6 +17,7 @@ import { Route as FaqRouteImport } from './routes/faq'
 import { Route as ForgotPasswordRouteImport } from './routes/forgot-password'
 import { Route as HelpRouteImport } from './routes/help'
 import { Route as HowItWorksRouteImport } from './routes/how-it-works'
+import { Route as InboxRouteImport } from './routes/inbox'
 import { Route as InspectionsRouteImport } from './routes/inspections'
 import { Route as LoginRouteImport } from './routes/login'
 import { Route as MessagesRouteImport } from './routes/messages'
@@ -40,6 +41,7 @@ import { Route as AdminApiCentreRouteImport } from './routes/admin/api-centre'
 import { Route as AdminAuditLogsRouteImport } from './routes/admin/audit-logs'
 import { Route as AdminCommunicationsRouteImport } from './routes/admin/communications'
 import { Route as AdminHealthRouteImport } from './routes/admin/health'
+import { Route as AdminInboxRouteImport } from './routes/admin/inbox'
 import { Route as AdminInspectionsRouteImport } from './routes/admin/inspections'
 import { Route as AdminMessagesRouteImport } from './routes/admin/messages'
 import { Route as AdminPaymentsRouteImport } from './routes/admin/payments'
@@ -58,6 +60,7 @@ import { Route as AdminVerificationRouteImport } from './routes/admin/verificati
 import { Route as AdminVerifiedRouteImport } from './routes/admin/verified'
 import { Route as AgentIndexRouteImport } from './routes/agent/index'
 import { Route as AgentAvailabilityRouteImport } from './routes/agent/availability'
+import { Route as AgentInboxRouteImport } from './routes/agent/inbox'
 import { Route as AgentInspectionsRouteImport } from './routes/agent/inspections'
 import { Route as AgentLeadsRouteImport } from './routes/agent/leads'
 import { Route as AgentMessagesRouteImport } from './routes/agent/messages'
@@ -70,12 +73,14 @@ import { Route as DisputesDisputeIdRouteImport } from './routes/disputes/$disput
 import { Route as InspectorAvailabilityRouteImport } from './routes/inspector/availability'
 import { Route as InspectorDashboardRouteImport } from './routes/inspector/dashboard'
 import { Route as InspectorEarningsRouteImport } from './routes/inspector/earnings'
+import { Route as InspectorInboxRouteImport } from './routes/inspector/inbox'
 import { Route as InspectorMessagesRouteImport } from './routes/inspector/messages'
 import { Route as InspectorPayoutsRouteImport } from './routes/inspector/payouts'
 import { Route as InspectorProfileRouteImport } from './routes/inspector/profile'
 import { Route as InspectorReportsRouteImport } from './routes/inspector/reports'
 import { Route as LandlordIndexRouteImport } from './routes/landlord/index'
 import { Route as LandlordAgentsRouteImport } from './routes/landlord/agents'
+import { Route as LandlordInboxRouteImport } from './routes/landlord/inbox'
 import { Route as LandlordInspectionsRouteImport } from './routes/landlord/inspections'
 import { Route as LandlordMessagesRouteImport } from './routes/landlord/messages'
 import { Route as LandlordPaymentsRouteImport } from './routes/landlord/payments'
@@ -149,6 +154,11 @@ const HelpRoute = HelpRouteImport.update({
 const HowItWorksRoute = HowItWorksRouteImport.update({
   id: '/how-it-works',
   path: '/how-it-works',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const InboxRoute = InboxRouteImport.update({
+  id: '/inbox',
+  path: '/inbox',
   getParentRoute: () => rootRouteImport,
 } as any)
 const InspectionsRoute = InspectionsRouteImport.update({
@@ -266,6 +276,11 @@ const AdminHealthRoute = AdminHealthRouteImport.update({
   path: '/admin/health',
   getParentRoute: () => rootRouteImport,
 } as any)
+const AdminInboxRoute = AdminInboxRouteImport.update({
+  id: '/admin/inbox',
+  path: '/admin/inbox',
+  getParentRoute: () => rootRouteImport,
+} as any)
 const AdminInspectionsRoute = AdminInspectionsRouteImport.update({
   id: '/admin/inspections',
   path: '/admin/inspections',
@@ -356,6 +371,11 @@ const AgentAvailabilityRoute = AgentAvailabilityRouteImport.update({
   path: '/agent/availability',
   getParentRoute: () => rootRouteImport,
 } as any)
+const AgentInboxRoute = AgentInboxRouteImport.update({
+  id: '/agent/inbox',
+  path: '/agent/inbox',
+  getParentRoute: () => rootRouteImport,
+} as any)
 const AgentInspectionsRoute = AgentInspectionsRouteImport.update({
   id: '/agent/inspections',
   path: '/agent/inspections',
@@ -416,6 +436,11 @@ const InspectorEarningsRoute = InspectorEarningsRouteImport.update({
   path: '/inspector/earnings',
   getParentRoute: () => rootRouteImport,
 } as any)
+const InspectorInboxRoute = InspectorInboxRouteImport.update({
+  id: '/inspector/inbox',
+  path: '/inspector/inbox',
+  getParentRoute: () => rootRouteImport,
+} as any)
 const InspectorMessagesRoute = InspectorMessagesRouteImport.update({
   id: '/inspector/messages',
   path: '/inspector/messages',
@@ -444,6 +469,11 @@ const LandlordIndexRoute = LandlordIndexRouteImport.update({
 const LandlordAgentsRoute = LandlordAgentsRouteImport.update({
   id: '/landlord/agents',
   path: '/landlord/agents',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const LandlordInboxRoute = LandlordInboxRouteImport.update({
+  id: '/landlord/inbox',
+  path: '/landlord/inbox',
   getParentRoute: () => rootRouteImport,
 } as any)
 const LandlordInspectionsRoute = LandlordInspectionsRouteImport.update({
@@ -627,6 +657,7 @@ export interface FileRoutesByFullPath {
   '/forgot-password': typeof ForgotPasswordRoute
   '/help': typeof HelpRoute
   '/how-it-works': typeof HowItWorksRoute
+  '/inbox': typeof InboxRoute
   '/inspections': typeof InspectionsRoute
   '/login': typeof LoginRoute
   '/messages': typeof MessagesRoute
@@ -649,6 +680,7 @@ export interface FileRoutesByFullPath {
   '/admin/audit-logs': typeof AdminAuditLogsRoute
   '/admin/communications': typeof AdminCommunicationsRoute
   '/admin/health': typeof AdminHealthRoute
+  '/admin/inbox': typeof AdminInboxRoute
   '/admin/inspections': typeof AdminInspectionsRoute
   '/admin/messages': typeof AdminMessagesRoute
   '/admin/payments': typeof AdminPaymentsRoute
@@ -666,6 +698,7 @@ export interface FileRoutesByFullPath {
   '/admin/verification': typeof AdminVerificationRoute
   '/admin/verified': typeof AdminVerifiedRoute
   '/agent/availability': typeof AgentAvailabilityRoute
+  '/agent/inbox': typeof AgentInboxRoute
   '/agent/inspections': typeof AgentInspectionsRoute
   '/agent/leads': typeof AgentLeadsRoute
   '/agent/messages': typeof AgentMessagesRoute
@@ -677,11 +710,13 @@ export interface FileRoutesByFullPath {
   '/inspector/availability': typeof InspectorAvailabilityRoute
   '/inspector/dashboard': typeof InspectorDashboardRoute
   '/inspector/earnings': typeof InspectorEarningsRoute
+  '/inspector/inbox': typeof InspectorInboxRoute
   '/inspector/messages': typeof InspectorMessagesRoute
   '/inspector/payouts': typeof InspectorPayoutsRoute
   '/inspector/profile': typeof InspectorProfileRoute
   '/inspector/reports': typeof InspectorReportsRoute
   '/landlord/agents': typeof LandlordAgentsRoute
+  '/landlord/inbox': typeof LandlordInboxRoute
   '/landlord/inspections': typeof LandlordInspectionsRoute
   '/landlord/messages': typeof LandlordMessagesRoute
   '/landlord/payments': typeof LandlordPaymentsRoute
@@ -730,6 +765,7 @@ export interface FileRoutesByTo {
   '/forgot-password': typeof ForgotPasswordRoute
   '/help': typeof HelpRoute
   '/how-it-works': typeof HowItWorksRoute
+  '/inbox': typeof InboxRoute
   '/inspections': typeof InspectionsRoute
   '/login': typeof LoginRoute
   '/messages': typeof MessagesRoute
@@ -751,6 +787,7 @@ export interface FileRoutesByTo {
   '/admin/audit-logs': typeof AdminAuditLogsRoute
   '/admin/communications': typeof AdminCommunicationsRoute
   '/admin/health': typeof AdminHealthRoute
+  '/admin/inbox': typeof AdminInboxRoute
   '/admin/inspections': typeof AdminInspectionsRoute
   '/admin/messages': typeof AdminMessagesRoute
   '/admin/payments': typeof AdminPaymentsRoute
@@ -768,6 +805,7 @@ export interface FileRoutesByTo {
   '/admin/verification': typeof AdminVerificationRoute
   '/admin/verified': typeof AdminVerifiedRoute
   '/agent/availability': typeof AgentAvailabilityRoute
+  '/agent/inbox': typeof AgentInboxRoute
   '/agent/inspections': typeof AgentInspectionsRoute
   '/agent/leads': typeof AgentLeadsRoute
   '/agent/messages': typeof AgentMessagesRoute
@@ -779,11 +817,13 @@ export interface FileRoutesByTo {
   '/inspector/availability': typeof InspectorAvailabilityRoute
   '/inspector/dashboard': typeof InspectorDashboardRoute
   '/inspector/earnings': typeof InspectorEarningsRoute
+  '/inspector/inbox': typeof InspectorInboxRoute
   '/inspector/messages': typeof InspectorMessagesRoute
   '/inspector/payouts': typeof InspectorPayoutsRoute
   '/inspector/profile': typeof InspectorProfileRoute
   '/inspector/reports': typeof InspectorReportsRoute
   '/landlord/agents': typeof LandlordAgentsRoute
+  '/landlord/inbox': typeof LandlordInboxRoute
   '/landlord/inspections': typeof LandlordInspectionsRoute
   '/landlord/messages': typeof LandlordMessagesRoute
   '/landlord/payments': typeof LandlordPaymentsRoute
@@ -833,6 +873,7 @@ export interface FileRoutesById {
   '/forgot-password': typeof ForgotPasswordRoute
   '/help': typeof HelpRoute
   '/how-it-works': typeof HowItWorksRoute
+  '/inbox': typeof InboxRoute
   '/inspections': typeof InspectionsRoute
   '/login': typeof LoginRoute
   '/messages': typeof MessagesRoute
@@ -855,6 +896,7 @@ export interface FileRoutesById {
   '/admin/audit-logs': typeof AdminAuditLogsRoute
   '/admin/communications': typeof AdminCommunicationsRoute
   '/admin/health': typeof AdminHealthRoute
+  '/admin/inbox': typeof AdminInboxRoute
   '/admin/inspections': typeof AdminInspectionsRoute
   '/admin/messages': typeof AdminMessagesRoute
   '/admin/payments': typeof AdminPaymentsRoute
@@ -872,6 +914,7 @@ export interface FileRoutesById {
   '/admin/verification': typeof AdminVerificationRoute
   '/admin/verified': typeof AdminVerifiedRoute
   '/agent/availability': typeof AgentAvailabilityRoute
+  '/agent/inbox': typeof AgentInboxRoute
   '/agent/inspections': typeof AgentInspectionsRoute
   '/agent/leads': typeof AgentLeadsRoute
   '/agent/messages': typeof AgentMessagesRoute
@@ -883,11 +926,13 @@ export interface FileRoutesById {
   '/inspector/availability': typeof InspectorAvailabilityRoute
   '/inspector/dashboard': typeof InspectorDashboardRoute
   '/inspector/earnings': typeof InspectorEarningsRoute
+  '/inspector/inbox': typeof InspectorInboxRoute
   '/inspector/messages': typeof InspectorMessagesRoute
   '/inspector/payouts': typeof InspectorPayoutsRoute
   '/inspector/profile': typeof InspectorProfileRoute
   '/inspector/reports': typeof InspectorReportsRoute
   '/landlord/agents': typeof LandlordAgentsRoute
+  '/landlord/inbox': typeof LandlordInboxRoute
   '/landlord/inspections': typeof LandlordInspectionsRoute
   '/landlord/messages': typeof LandlordMessagesRoute
   '/landlord/payments': typeof LandlordPaymentsRoute
@@ -938,6 +983,7 @@ export interface FileRouteTypes {
     | '/forgot-password'
     | '/help'
     | '/how-it-works'
+    | '/inbox'
     | '/inspections'
     | '/login'
     | '/messages'
@@ -960,6 +1006,7 @@ export interface FileRouteTypes {
     | '/admin/audit-logs'
     | '/admin/communications'
     | '/admin/health'
+    | '/admin/inbox'
     | '/admin/inspections'
     | '/admin/messages'
     | '/admin/payments'
@@ -977,6 +1024,7 @@ export interface FileRouteTypes {
     | '/admin/verification'
     | '/admin/verified'
     | '/agent/availability'
+    | '/agent/inbox'
     | '/agent/inspections'
     | '/agent/leads'
     | '/agent/messages'
@@ -988,11 +1036,13 @@ export interface FileRouteTypes {
     | '/inspector/availability'
     | '/inspector/dashboard'
     | '/inspector/earnings'
+    | '/inspector/inbox'
     | '/inspector/messages'
     | '/inspector/payouts'
     | '/inspector/profile'
     | '/inspector/reports'
     | '/landlord/agents'
+    | '/landlord/inbox'
     | '/landlord/inspections'
     | '/landlord/messages'
     | '/landlord/payments'
@@ -1041,6 +1091,7 @@ export interface FileRouteTypes {
     | '/forgot-password'
     | '/help'
     | '/how-it-works'
+    | '/inbox'
     | '/inspections'
     | '/login'
     | '/messages'
@@ -1062,6 +1113,7 @@ export interface FileRouteTypes {
     | '/admin/audit-logs'
     | '/admin/communications'
     | '/admin/health'
+    | '/admin/inbox'
     | '/admin/inspections'
     | '/admin/messages'
     | '/admin/payments'
@@ -1079,6 +1131,7 @@ export interface FileRouteTypes {
     | '/admin/verification'
     | '/admin/verified'
     | '/agent/availability'
+    | '/agent/inbox'
     | '/agent/inspections'
     | '/agent/leads'
     | '/agent/messages'
@@ -1090,11 +1143,13 @@ export interface FileRouteTypes {
     | '/inspector/availability'
     | '/inspector/dashboard'
     | '/inspector/earnings'
+    | '/inspector/inbox'
     | '/inspector/messages'
     | '/inspector/payouts'
     | '/inspector/profile'
     | '/inspector/reports'
     | '/landlord/agents'
+    | '/landlord/inbox'
     | '/landlord/inspections'
     | '/landlord/messages'
     | '/landlord/payments'
@@ -1143,6 +1198,7 @@ export interface FileRouteTypes {
     | '/forgot-password'
     | '/help'
     | '/how-it-works'
+    | '/inbox'
     | '/inspections'
     | '/login'
     | '/messages'
@@ -1165,6 +1221,7 @@ export interface FileRouteTypes {
     | '/admin/audit-logs'
     | '/admin/communications'
     | '/admin/health'
+    | '/admin/inbox'
     | '/admin/inspections'
     | '/admin/messages'
     | '/admin/payments'
@@ -1182,6 +1239,7 @@ export interface FileRouteTypes {
     | '/admin/verification'
     | '/admin/verified'
     | '/agent/availability'
+    | '/agent/inbox'
     | '/agent/inspections'
     | '/agent/leads'
     | '/agent/messages'
@@ -1193,11 +1251,13 @@ export interface FileRouteTypes {
     | '/inspector/availability'
     | '/inspector/dashboard'
     | '/inspector/earnings'
+    | '/inspector/inbox'
     | '/inspector/messages'
     | '/inspector/payouts'
     | '/inspector/profile'
     | '/inspector/reports'
     | '/landlord/agents'
+    | '/landlord/inbox'
     | '/landlord/inspections'
     | '/landlord/messages'
     | '/landlord/payments'
@@ -1247,6 +1307,7 @@ export interface RootRouteChildren {
   ForgotPasswordRoute: typeof ForgotPasswordRoute
   HelpRoute: typeof HelpRoute
   HowItWorksRoute: typeof HowItWorksRoute
+  InboxRoute: typeof InboxRoute
   InspectionsRoute: typeof InspectionsRoute
   LoginRoute: typeof LoginRoute
   MessagesRoute: typeof MessagesRoute
@@ -1269,6 +1330,7 @@ export interface RootRouteChildren {
   AdminAuditLogsRoute: typeof AdminAuditLogsRoute
   AdminCommunicationsRoute: typeof AdminCommunicationsRoute
   AdminHealthRoute: typeof AdminHealthRoute
+  AdminInboxRoute: typeof AdminInboxRoute
   AdminInspectionsRoute: typeof AdminInspectionsRoute
   AdminMessagesRoute: typeof AdminMessagesRoute
   AdminPaymentsRoute: typeof AdminPaymentsRoute
@@ -1286,6 +1348,7 @@ export interface RootRouteChildren {
   AdminVerificationRoute: typeof AdminVerificationRoute
   AdminVerifiedRoute: typeof AdminVerifiedRoute
   AgentAvailabilityRoute: typeof AgentAvailabilityRoute
+  AgentInboxRoute: typeof AgentInboxRoute
   AgentInspectionsRoute: typeof AgentInspectionsRoute
   AgentLeadsRoute: typeof AgentLeadsRoute
   AgentMessagesRoute: typeof AgentMessagesRoute
@@ -1297,11 +1360,13 @@ export interface RootRouteChildren {
   InspectorAvailabilityRoute: typeof InspectorAvailabilityRoute
   InspectorDashboardRoute: typeof InspectorDashboardRoute
   InspectorEarningsRoute: typeof InspectorEarningsRoute
+  InspectorInboxRoute: typeof InspectorInboxRoute
   InspectorMessagesRoute: typeof InspectorMessagesRoute
   InspectorPayoutsRoute: typeof InspectorPayoutsRoute
   InspectorProfileRoute: typeof InspectorProfileRoute
   InspectorReportsRoute: typeof InspectorReportsRoute
   LandlordAgentsRoute: typeof LandlordAgentsRoute
+  LandlordInboxRoute: typeof LandlordInboxRoute
   LandlordInspectionsRoute: typeof LandlordInspectionsRoute
   LandlordMessagesRoute: typeof LandlordMessagesRoute
   LandlordPaymentsRoute: typeof LandlordPaymentsRoute
@@ -1392,6 +1457,13 @@ declare module '@tanstack/react-router' {
       path: '/how-it-works'
       fullPath: '/how-it-works'
       preLoaderRoute: typeof HowItWorksRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/inbox': {
+      id: '/inbox'
+      path: '/inbox'
+      fullPath: '/inbox'
+      preLoaderRoute: typeof InboxRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/inspections': {
@@ -1555,6 +1627,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof AdminHealthRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/admin/inbox': {
+      id: '/admin/inbox'
+      path: '/admin/inbox'
+      fullPath: '/admin/inbox'
+      preLoaderRoute: typeof AdminInboxRouteImport
+      parentRoute: typeof rootRouteImport
+    }
     '/admin/inspections': {
       id: '/admin/inspections'
       path: '/admin/inspections'
@@ -1681,6 +1760,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof AgentAvailabilityRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/agent/inbox': {
+      id: '/agent/inbox'
+      path: '/agent/inbox'
+      fullPath: '/agent/inbox'
+      preLoaderRoute: typeof AgentInboxRouteImport
+      parentRoute: typeof rootRouteImport
+    }
     '/agent/inspections': {
       id: '/agent/inspections'
       path: '/agent/inspections'
@@ -1765,6 +1851,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof InspectorEarningsRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/inspector/inbox': {
+      id: '/inspector/inbox'
+      path: '/inspector/inbox'
+      fullPath: '/inspector/inbox'
+      preLoaderRoute: typeof InspectorInboxRouteImport
+      parentRoute: typeof rootRouteImport
+    }
     '/inspector/messages': {
       id: '/inspector/messages'
       path: '/inspector/messages'
@@ -1805,6 +1898,13 @@ declare module '@tanstack/react-router' {
       path: '/landlord/agents'
       fullPath: '/landlord/agents'
       preLoaderRoute: typeof LandlordAgentsRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/landlord/inbox': {
+      id: '/landlord/inbox'
+      path: '/landlord/inbox'
+      fullPath: '/landlord/inbox'
+      preLoaderRoute: typeof LandlordInboxRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/landlord/inspections': {
@@ -2079,6 +2179,7 @@ const rootRouteChildren: RootRouteChildren = {
   ForgotPasswordRoute: ForgotPasswordRoute,
   HelpRoute: HelpRoute,
   HowItWorksRoute: HowItWorksRoute,
+  InboxRoute: InboxRoute,
   InspectionsRoute: InspectionsRoute,
   LoginRoute: LoginRoute,
   MessagesRoute: MessagesRoute,
@@ -2101,6 +2202,7 @@ const rootRouteChildren: RootRouteChildren = {
   AdminAuditLogsRoute: AdminAuditLogsRoute,
   AdminCommunicationsRoute: AdminCommunicationsRoute,
   AdminHealthRoute: AdminHealthRoute,
+  AdminInboxRoute: AdminInboxRoute,
   AdminInspectionsRoute: AdminInspectionsRoute,
   AdminMessagesRoute: AdminMessagesRoute,
   AdminPaymentsRoute: AdminPaymentsRoute,
@@ -2118,6 +2220,7 @@ const rootRouteChildren: RootRouteChildren = {
   AdminVerificationRoute: AdminVerificationRoute,
   AdminVerifiedRoute: AdminVerifiedRoute,
   AgentAvailabilityRoute: AgentAvailabilityRoute,
+  AgentInboxRoute: AgentInboxRoute,
   AgentInspectionsRoute: AgentInspectionsRoute,
   AgentLeadsRoute: AgentLeadsRoute,
   AgentMessagesRoute: AgentMessagesRoute,
@@ -2129,11 +2232,13 @@ const rootRouteChildren: RootRouteChildren = {
   InspectorAvailabilityRoute: InspectorAvailabilityRoute,
   InspectorDashboardRoute: InspectorDashboardRoute,
   InspectorEarningsRoute: InspectorEarningsRoute,
+  InspectorInboxRoute: InspectorInboxRoute,
   InspectorMessagesRoute: InspectorMessagesRoute,
   InspectorPayoutsRoute: InspectorPayoutsRoute,
   InspectorProfileRoute: InspectorProfileRoute,
   InspectorReportsRoute: InspectorReportsRoute,
   LandlordAgentsRoute: LandlordAgentsRoute,
+  LandlordInboxRoute: LandlordInboxRoute,
   LandlordInspectionsRoute: LandlordInspectionsRoute,
   LandlordMessagesRoute: LandlordMessagesRoute,
   LandlordPaymentsRoute: LandlordPaymentsRoute,

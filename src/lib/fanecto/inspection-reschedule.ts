@@ -189,10 +189,11 @@ export function suggestedScheduledAtFromForm(date: string, time: string): string
 
 export function inboxPathForRole(
   role: Role | undefined,
-): "/messages" | "/landlord/messages" | "/agent/messages" | "/inspector/messages" {
+): "/messages" | "/landlord/messages" | "/agent/messages" | "/inspector/messages" | "/admin/communications" {
   if (role === "landlord") return "/landlord/messages";
   if (role === "agent") return "/agent/messages";
   if (role === "inspector") return "/inspector/messages";
+  if (role === "admin") return "/admin/communications";
   return "/messages";
 }
 
