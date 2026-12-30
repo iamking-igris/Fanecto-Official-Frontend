@@ -101,7 +101,7 @@ describe("profileUpdateBody", () => {
 describe("agent listing test capability", () => {
   it("allows only active agents and preserves real verification", () => {
     const testAgent = toFanectoUser(dto({ role: "agent", verification_status: "unverified", agent_listing_test_mode: true }));
-    assert.equal(canPublishAgent(testAgent), true);
+    assert.equal(canPublishAgent(testAgent), false);
     assert.equal(testAgent.verificationStatus, "unverified");
     assert.equal(testAgent.fanectoVerified, false);
     assert.equal(canPublishAgent({ ...testAgent, accountStatus: "suspended" }), false);

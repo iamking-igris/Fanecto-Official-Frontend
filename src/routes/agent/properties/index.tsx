@@ -15,7 +15,6 @@ import { formatNaira, formatPlace, listingCoverUrl } from "@/lib/fanecto/format"
 import { canProposeOnListing, isAgentInventoryListing, listingKindLabel } from "@/lib/fanecto/property-management";
 import { ProposeAgreementButton } from "@/components/fanecto/propose-agreement-dialog";
 import { useCurrentFanectoUser, useFanecto } from "@/lib/fanecto/store";
-import { canPublishAgent } from "@/lib/fanecto/agent-listing-policy";
 import type { Property } from "@/lib/fanecto/types";
 import { cn } from "@/lib/utils";
 
@@ -41,7 +40,6 @@ function View() {
   const rows = useFanecto((s) =>
     s.properties.filter((p) => user?.id && isAgentInventoryListing(p, user.id) && p.status !== "deleted"),
   );
-  const canPublish = canPublishAgent(user);
   const { edit } = Route.useSearch();
   const [filter, setFilter] = useState<(typeof FILTERS)[number]["id"]>("all");
 
@@ -62,22 +60,8 @@ function View() {
       <PageHeader
         kicker="Inventory"
         title="Listings you manage"
-        description={
-          user?.agentListingTestMode && user.verificationStatus !== "verified"
-            ? "Testing mode: agent verification is temporarily optional. You can publish your own listings."
-            : "Your own listings and homes handed over under an active agreement."
-        }
-        actions={
-          canPublish ? (
-            <Button asChild>
-              <Link to="/agent/properties/new">New listing</Link>
-            </Button>
-          ) : (
-            <Button asChild variant="outline">
-              <Link to="/agent/verification">Verification required</Link>
-            </Button>
-          )
-        }
+        description="Manage your drafts and assigned properties. Identity and property authority approval are required to publish."
+        actions={<Button asChild><Link to="/agent/properties/new">New listing draft</Link></Button>}
       />
 
       <div className="-mx-1 flex gap-2 overflow-x-auto px-1 pb-1">

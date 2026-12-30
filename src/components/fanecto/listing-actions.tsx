@@ -117,9 +117,12 @@ export function ListingActions({
           </Button>
         ) : null}
         {property.status === "draft" || property.status === "unpublished" ? (
-          <Button className="h-11" disabled={busy} onClick={() => void runPublish(false)}>
-            {pending === "publish" ? "Publishing…" : "Publish"}
-          </Button>
+          <>
+            <Button asChild variant="outline" className="h-11"><Link to="/settings/verification">Verify property</Link></Button>
+            {(user?.verificationStatus === "verified" || user?.role === "admin") && <Button className="h-11" disabled={busy} onClick={() => void runPublish(false)}>
+              {pending === "publish" ? "Publishing…" : "Publish"}
+            </Button>}
+          </>
         ) : null}
         {property.status === "published" ? (
           <Button variant="outline" className="h-11" disabled={busy} onClick={() => void runUnpublish()}>

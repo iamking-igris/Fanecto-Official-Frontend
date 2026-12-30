@@ -9,7 +9,7 @@ function PrivacyPage() {
       <article className="mx-auto max-w-3xl px-4 py-12 sm:py-16">
         <p className="text-xs font-semibold uppercase tracking-[0.16em] text-primary">Legal</p>
         <h1 className="mt-2 font-display text-4xl font-medium tracking-tight">Privacy policy</h1>
-        <p className="mt-3 text-sm text-muted-foreground">Last updated: December 2026. Product-facing privacy summary for the Fanecto frontend; not a certified compliance statement.</p>
+        <p className="mt-3 text-sm text-muted-foreground">Last updated: 30 December 2026. This policy explains how Fanecto handles personal information.</p>
         <div className="mt-10 space-y-8 text-sm leading-relaxed">
           <Section title="Information we collect">
             Account details (name, email, phone, role), listing and property information, verification documents (reviewed privately), transaction records, messages on the platform, and support requests.
@@ -17,8 +17,11 @@ function PrivacyPage() {
           <Section title="How we use information">
             To operate the marketplace, process verification and inspections, facilitate payments, prevent fraud, improve the product, and respond to support requests.
           </Section>
+          <Section title="Why we process personal information">
+            We process information needed to provide requested marketplace services, meet applicable obligations and protect users against fraud, with consideration for individual privacy rights. Where consent is required, we request it separately; accepting a privacy notice alone does not grant consent.
+          </Section>
           <Section title="Verification documents">
-            Government ID and related evidence are used for review only. They are not shown on public profiles and are not exposed to other users.
+            Fanecto manually reviews evidence to assess identity and authority and reduce fraud. Landlords, agents and inspectors submit NIMC-issued identity evidence; landlords also submit ownership or authority evidence for each property, and agents submit property-specific authorisation and CAC registration evidence only when operating as a registered business. Students and apartment seekers may use a student ID, admission document or equivalent basic identification; a NIN is not required. Inspectors must also complete onboarding and training. Submit only necessary details, redact unrelated personal information, and never enter a raw NIN in the verification form. Documents are stored privately, not displayed on public profiles, and accessible to authorised reviewers through time-limited links. Fanecto records decisions and document access for accountability. Manual document review is not official NIMC authentication or legal title verification.
           </Section>
           <Section title="Rental chat screening">
             We automatically check student–landlord rental text, agreement notes, attachment captions and filenames
@@ -29,13 +32,13 @@ function PrivacyPage() {
             transcripts. Checks can miss details or make mistakes. Appeal in Messages or contact Support.
           </Section>
           <Section title="Sharing">
-            We share information with payment processors as needed to complete transactions, with inspectors for booked visits, and when required by law. We do not sell personal information.
+            We share information with payment processors as needed to complete transactions, with inspectors for booked visits, and when required by law. Private verification evidence is processed using our hosting and storage providers for review and security. It is not shared with other marketplace users or sent in notification messages. If an external identity verification provider is introduced, we will explain its use and required permissions before processing. We do not sell personal information.
           </Section>
           <Section title="Security and retention">
-            We apply reasonable safeguards appropriate to a housing marketplace. Retention follows operational and legal needs; you may request account deletion through Settings.
+            Verification documents and decisions are retained only as necessary for trust review, fraud prevention, dispute resolution and applicable legal obligations. We limit access to authorised reviewers. You may request deletion or correction through Settings or Help & Support; some records may need to be retained for legitimate legal or dispute purposes. No storage or review system is risk-free.
           </Section>
           <Section title="Your choices">
-            Update profile information, manage notification preferences, and request account deletion. Some records may be retained where required for disputes or compliance.
+            You may request access to your personal information, correction of inaccurate data, deletion, restriction or objection where applicable, and review of a verification decision through Help & Support. If you are under 18, contact Help & Support before submitting identity evidence so any required parent or legal guardian authorisation can be arranged. Do not upload identity evidence through the adult self-service form. You may also contact the Nigeria Data Protection Commission about a privacy concern.
           </Section>
           <Section title="Contact">
             Privacy questions can be sent via the Contact page or Help & Support when signed in.

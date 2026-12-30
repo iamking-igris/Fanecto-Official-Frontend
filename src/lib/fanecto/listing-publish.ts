@@ -219,7 +219,7 @@ async function runPublish(
     // published, then each presigned photo is linked by object_key.
     // A retry reuses the draft from this visit instead of inserting another.
     const created = await ensureDraft(api, input);
-    const published = await api.publishProperty(created.id);
+    const published = input.status === "draft" ? created : await api.publishProperty(created.id);
 
     const keys = input.imageKeys ?? [];
     const { attached, imageErrors } = await attachImages(api, published.id, keys);

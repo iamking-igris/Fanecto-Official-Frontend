@@ -5,7 +5,6 @@ import { PageHeader } from "@/components/fanecto/page-header";
 import { SettingsLink } from "@/components/fanecto/settings-ui";
 
 import { ROLE_LABEL } from "@/lib/fanecto/constants";
-import { identityStatus } from "@/lib/fanecto/inspector-onboarding";
 import { useCurrentFanectoUser } from "@/lib/fanecto/store";
 
 export const Route = createFileRoute("/settings/")({
@@ -17,8 +16,6 @@ function SettingsHome() {
   if (!user) return null;
 
   const isStudent = user.role === "student" || user.role === "seeker";
-  const identity =
-    user.role === "inspector" ? identityStatus(user).replace(/_/g, " ") : null;
 
   return (
     <div className="space-y-6">
@@ -53,23 +50,16 @@ function SettingsHome() {
       )}
       <h2 className="text-sm font-semibold">Resources and tools</h2>
       <nav className="overflow-hidden rounded-2xl border border-border bg-card">
-        {user.role === "inspector" ? (
-          <>
-            <SettingsLink
-              to="/settings/verification"
-              title="Identity verification"
-              hint={
-                identity ? `Status: ${identity}` : "Submit documents for review"
-              }
-            />
-            <SettingsLink
-              to="/inspector/availability"
-              title="Availability"
-              hint="Working hours and service areas"
-            />
-
-          </>
-        ) : null}
+        {user.role !== "admin" && <SettingsLink
+          to="/settings/verification"
+          title="Trust & verification"
+          hint="Identity review and property authority"
+        />}
+        {user.role === "inspector" && <SettingsLink
+          to="/inspector/availability"
+          title="Availability"
+          hint="Working hours and service areas"
+        />}
         {isStudent ? (
           <SettingsLink
             to="/support"

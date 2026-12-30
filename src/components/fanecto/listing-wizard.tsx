@@ -14,9 +14,8 @@ import { Textarea } from "@/components/ui/textarea";
 import { AMENITIES, PROPERTY_TYPES } from "@/lib/fanecto/constants";
 import { formatPlace } from "@/lib/fanecto/format";
 import { hasValidCoordinates, locationValidationMessage, type PinUpdate } from "@/lib/fanecto/location";
-import { createSyncLock } from "@/lib/fanecto/listing-publish";
-import { abandonListingPublish, useCurrentFanectoUser, useFanecto } from "@/lib/fanecto/store";
-import { canPublishAgent } from "@/lib/fanecto/agent-listing-policy";
+import { createSyncLock, publishListingOnce } from "@/lib/fanecto/listing-publish";
+import { abandonListingPublish, rememberProperty, useCurrentFanectoUser, useFanecto } from "@/lib/fanecto/store";
 import type { Property, PropertyType } from "@/lib/fanecto/types";
 import { formatPlatformFeeLabel } from "@/lib/fanecto/platform-config";
 import { usePlatformConfig } from "@/lib/fanecto/use-platform-config";
@@ -32,7 +31,6 @@ interface WizardImage {
 export function ListingWizard({ mode }: { mode: "landlord" | "agent" }) {
   const fee = formatPlatformFeeLabel(usePlatformConfig().platformFeePct);
   const user = useCurrentFanectoUser();
-  const publishListing = useFanecto((s) => s.publishListing);
   const uploadPropertyImage = useFanecto((s) => s.uploadPropertyImage);
   const saveListingDraft = useFanecto((s) => s.saveListingDraft);
   const navigate = useNavigate();
@@ -84,16 +82,6 @@ export function ListingWizard({ mode }: { mode: "landlord" | "agent" }) {
   useEffect(() => {
     if (locationError && locationReady) setLocationError(null);
   }, [locationError, locationReady]);
-
-  if (mode === "agent" && !canPublishAgent(user)) {
-    return (
-      <PageHeader
-        kicker="Gated"
-        title="Verification required"
-        description="Only verified agents can publish eligible listings. Complete verification first."
-      />
-    );
-  }
 
   const total = Math.max(1, Number(totalUnits) || 1);
   const available = Math.min(total, Math.max(0, Number(availableUnits) || 0));
@@ -410,7 +398,7 @@ export function ListingWizard({ mode }: { mode: "landlord" | "agent" }) {
             <p>{images.length} photos{videoUrl.trim() ? " · 1 video" : ""}</p>
             {videoUrl.trim() ? <PropertyTourVideo url={videoUrl} /> : null}
             <p className="text-muted-foreground">
-              Publishing does not mean Fanecto verified legal ownership. Inspection is a separate flow. The tenant pays the {fee} fee on top of rent.
+              Your listing stays private until identity and property-specific authority are approved. Approval is not legal ownership verification. Inspection is separate. The tenant pays the {fee} fee on top of rent.
             </p>
           </div>
         )}
@@ -459,22 +447,23 @@ export function ListingWizard({ mode }: { mode: "landlord" | "agent" }) {
                 return;
               }
               setPublishing(true);
-              const res = await publishListing(payload as Omit<Property, "id" | "createdAt" | "savedCount" | "status" | "inspected">);
+              const res = await publishListingOnce({ ...payload, status: "draft" } as Omit<Property, "id" | "createdAt" | "savedCount" | "inspected">);
+              if (res.row) rememberProperty(res.row);
               if (!res.ok) {
                 toast.error(res.error);
                 setPublishing(false);
                 publishLock.current.leave();
               } else {
                 if (res.imageErrors?.length) {
-                  toast.error(`Listing published, but ${res.imageErrors.length} photo(s) failed to attach: ${res.imageErrors[0]}`);
+                  toast.error(`Draft saved, but ${res.imageErrors.length} photo(s) failed to attach: ${res.imageErrors[0]}`);
                 } else {
-                  toast.success(`Listing published to the marketplace${res.attachedImages ? ` with ${res.attachedImages} photo(s)` : ""}.`);
+                  toast.success(`Listing draft saved${res.attachedImages ? ` with ${res.attachedImages} photo(s)` : ""}.`);
                 }
-                void navigate({ to: mode === "agent" ? "/agent/properties" : "/landlord/properties" });
+                void navigate({ to: "/settings/verification" });
               }
             }}
           >
-            {publishing ? "Publishing…" : "Publish"}
+            {publishing ? "Saving…" : "Save & verify property"}
           </Button>
         )}
         <Button type="button" variant="ghost" disabled={videoBusy || publishing} onClick={() => { saveListingDraft(payload); toast.message("Draft saved on this device."); }}>
