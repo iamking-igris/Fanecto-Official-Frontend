@@ -72,3 +72,27 @@ test("admin filters are carried to the queue endpoint", async () => {
   };
   assert.deepEqual(await trustApi.queue("pending", 100, "agent", "property"), []);
 });
+
+test("private viewer requests a particular revision and page with authentication, returning only a JPEG blob", async () => {
+  globalThis.fetch = async (url, init) => {
+    const parsed = new URL(String(url));
+    assert.equal(parsed.pathname, "/api/v1/trust/admin/synthetic-review/document/nin_evidence/preview");
+    assert.deepEqual(Object.fromEntries(parsed.searchParams), { revision: "4", page: "2" });
+    assert.equal(new Headers(init?.headers).get("Authorization"), "Bearer synthetic-token");
+    return json({ page: 2, pages: 3, mime: "image/jpeg", image_base64: "/9j/2Q==" });
+  };
+  const preview = await trustApi.preview("synthetic-review", "nin_evidence", 4, 2);
+  assert.equal(preview.page, 2);
+  assert.equal(preview.pages, 3);
+  assert.equal(preview.image.type, "image/jpeg");
+  assert.deepEqual(new Uint8Array(await preview.image.arrayBuffer()), new Uint8Array([255, 216, 255, 217]));
+});
+
+test("viewer rejects non-raster, wrong-page and invalid preview responses", async () => {
+  const valid = { page: 1, pages: 2, mime: "image/jpeg", image_base64: "/9j/2Q==" };
+  for (const body of [{ ...valid, mime: "application/pdf" }, { ...valid, page: 2 },
+    { ...valid, pages: 201 }, { ...valid, image_base64: "AAAA" }, { url: "https://example.test/document" }]) {
+    globalThis.fetch = async () => json(body);
+    await assert.rejects(trustApi.preview("synthetic", "nin_evidence", 1, 1), /invalid document preview/);
+  }
+});

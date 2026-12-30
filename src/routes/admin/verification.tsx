@@ -1,9 +1,10 @@
 import { createFileRoute } from "@tanstack/react-router";
 import { useEffect, useRef, useState } from "react";
-import { AlertCircle, ArrowLeft, ArrowRight, CheckCircle2, ChevronRight, Clock3, ExternalLink, FileLock2, RefreshCw, ShieldCheck } from "lucide-react";
+import { AlertCircle, ArrowLeft, ArrowRight, CheckCircle2, ChevronRight, Clock3, Eye, FileLock2, RefreshCw, ShieldCheck } from "lucide-react";
 import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
 import { PageHeader } from "@/components/fanecto/page-header";
+import { VerificationDocumentViewer } from "@/components/fanecto/verification-document-viewer";
 import { RoleGate } from "@/components/layout/role-gate";
 import { trustApi, documentLabels, trustStatusLabels, trustError, type QueueEntry, type TrustReview } from "@/api/services/trust";
 import { cn } from "@/lib/utils";
@@ -94,7 +95,7 @@ function ReviewCard({ entry, refresh }: { entry: QueueEntry; refresh: () => void
   const [training, setTraining] = useState(false);
   const [confirmed, setConfirmed] = useState(false);
   const [busy, setBusy] = useState(false);
-  const [opening, setOpening] = useState<string | null>(null);
+  const [previewKind, setPreviewKind] = useState<string | null>(null);
   const isInspector = r.role === "inspector" && r.scope === "identity";
   const decide = async (action: string) => {
     if (action !== "approve" && !reason.trim()) return;
@@ -113,14 +114,8 @@ function ReviewCard({ entry, refresh }: { entry: QueueEntry; refresh: () => void
       {typeof r.business_registered === "boolean" && <p className="text-xs text-muted-foreground">Registered business: {r.business_registered ? "Yes" : "No"}</p>}
     </div>
     <div className="space-y-4 p-4 sm:p-5">
-      <div className="space-y-2"><h3 className="text-sm font-semibold">Submitted evidence</h3>{r.documents.map((kind) => <Button disabled={opening !== null} key={kind} variant="outline" className="h-auto min-h-12 w-full justify-between gap-3 whitespace-normal text-left" onClick={async () => {
-        const tab = window.open("about:blank", "_blank");
-        if (!tab) { toast.error("Allow pop-ups to open the private document."); return; }
-        tab.opener = null; setOpening(kind);
-        try { const { url } = await trustApi.document(r.id, kind); tab.location.replace(url); }
-        catch (e) { tab.close(); toast.error(trustError(e, "review")); }
-        finally { setOpening(null); }
-      }}><FileLock2 className="size-4 shrink-0 text-primary" /><span className="min-w-0 flex-1 break-words">{documentLabels[kind] ?? kind}</span>{opening === kind ? <RefreshCw className="size-4 shrink-0 animate-spin" /> : <ExternalLink className="size-4 shrink-0" />}</Button>)}</div>
+      <div className="space-y-2"><h3 className="text-sm font-semibold">Submitted evidence</h3>{r.documents.map((kind) => <Button key={kind} variant="outline" aria-pressed={previewKind === kind} className={cn("h-auto min-h-12 w-full justify-between gap-3 whitespace-normal text-left", previewKind === kind && "border-primary bg-primary/5")} onClick={() => setPreviewKind((current) => current === kind ? null : kind)}><FileLock2 className="size-4 shrink-0 text-primary" /><span className="min-w-0 flex-1 break-words">{documentLabels[kind] ?? kind}</span><span className="flex shrink-0 items-center gap-1 text-xs"><Eye className="size-4" />{previewKind === kind ? "Viewing" : "Preview"}</span></Button>)}</div>
+      {previewKind && <VerificationDocumentViewer key={r.id + ":" + r.revision + ":" + previewKind} review={r} kind={previewKind} onClose={() => setPreviewKind(null)} />}
       {r.reason && <div className="rounded-lg bg-secondary/60 p-3 text-sm"><p className="font-medium">Previous decision note</p><p className="mt-1 whitespace-pre-wrap break-words text-muted-foreground">{r.reason}</p></div>}
       {["pending", "approved"].includes(r.status) && <fieldset disabled={busy} className="space-y-3 border-t pt-4">
         <h3 className="font-semibold">Record a decision</h3>

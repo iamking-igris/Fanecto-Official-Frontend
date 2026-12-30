@@ -77,6 +77,22 @@ interface SubmitOptions {
   staged?: Map<File, string>;
 }
 
+/** Decode only bounded raster previews, never a source PDF or public link. */
+function decodePreview(data: { page: number; pages: number; mime: string; image_base64: string }, page: number) {
+  if (!data || data.mime !== "image/jpeg" || data.page !== page || !Number.isInteger(data.pages) ||
+      data.pages < page || data.pages > 200 || typeof data.image_base64 !== "string" ||
+      !data.image_base64 || data.image_base64.length > Math.ceil(4 * 1024 * 1024 / 3) * 4) {
+    throw new Error("The server returned an invalid document preview.");
+  }
+  const raw = atob(data.image_base64);
+  if (raw.length < 3 || raw.length > 4 * 1024 * 1024 || raw.charCodeAt(0) !== 255 || raw.charCodeAt(1) !== 216 || raw.charCodeAt(2) !== 255) {
+    throw new Error("The server returned an invalid document preview.");
+  }
+  const bytes = new Uint8Array(raw.length);
+  for (let i = 0; i < raw.length; i++) bytes[i] = raw.charCodeAt(i);
+  return { page: data.page, pages: data.pages, image: new Blob([bytes], { type: "image/jpeg" }) };
+}
+
 export const trustApi = {
   mine: () => api.get<TrustState>("/api/v1/trust/me"),
   async submit(scope: string, businessRegistered: boolean | null, files: Record<string, File>, options: SubmitOptions) {
@@ -117,7 +133,13 @@ export const trustApi = {
     }
   },
   queue: (status: string, offset: number, role = "all", scope = "all", signal?: AbortSignal) => api.get<QueueEntry[]>("/api/v1/trust/admin/queue", { query: { status, offset, role, scope }, signal }),
-  document: (reviewId: string, kind: string) => api.get<{ url: string }>(`/api/v1/trust/admin/${reviewId}/document/${kind}`),
+  async preview(reviewId: string, kind: string, revision: number, page: number, signal?: AbortSignal) {
+    const data = await api.get<{ page: number; pages: number; mime: string; image_base64: string }>(
+      `/api/v1/trust/admin/${encodeURIComponent(reviewId)}/document/${encodeURIComponent(kind)}/preview`,
+      { query: { revision, page }, signal, timeoutMs: 45_000 },
+    );
+    return decodePreview(data, page);
+  },
   decide: (review: TrustReview, action: string, reason: string, trainingConfirmed: boolean) =>
     api.post<TrustReview>(`/api/v1/trust/admin/${review.id}/decision`, {
       action, revision: review.revision, reason, training_confirmed: trainingConfirmed, evidence_confirmed: action === "approve",
