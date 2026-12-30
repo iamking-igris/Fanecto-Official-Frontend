@@ -2,7 +2,9 @@ import assert from "node:assert/strict";
 import { describe, it } from "node:test";
 import { canPublishAgent } from "../../lib/fanecto/agent-listing-policy.ts";
 
-import { profileUpdateBody, toFanectoUser, type UserPublicDto } from "./auth.ts";
+import { profileUpdateBody, toFanectoUser, startGoogle, completeGoogle, readGoogleVerifier, clearGoogleVerifier, type UserPublicDto } from "./auth.ts";
+import { getAccessToken, clearAccessToken } from "../session.ts";
+import { createHash } from "node:crypto";
 
 function dto(over: Partial<UserPublicDto> = {}): UserPublicDto {
   return {
@@ -109,5 +111,64 @@ describe("agent listing test capability", () => {
     assert.equal(canPublishAgent({ ...testAgent, agentListingTestMode: false, verificationStatus: "verified" }), true);
     assert.equal(canPublishAgent(toFanectoUser(dto({ role: "landlord", agent_listing_test_mode: true }))), false);
     assert.equal(canPublishAgent(toFanectoUser(dto({ role: "agent" }))), false);
+  });
+});
+
+describe("browser-bound Google OAuth", () => {
+  it("binds start to the tab, only accepts Google's authorization origin, and exchanges the handoff over POST", async () => {
+    const originalFetch = globalThis.fetch;
+    const originalBase = process.env.VITE_API_BASE_URL;
+    const originalStorage = Object.getOwnPropertyDescriptor(globalThis, "sessionStorage");
+    const storage = new Map<string, string>();
+    Object.defineProperty(globalThis, "sessionStorage", { configurable: true, value: {
+      getItem: (key: string) => storage.get(key) ?? null,
+      setItem: (key: string, value: string) => storage.set(key, value),
+      removeItem: (key: string) => storage.delete(key),
+    } });
+    process.env.VITE_API_BASE_URL = "https://api.example.test";
+    let calls = 0;
+    try {
+      globalThis.fetch = async (url, init) => {
+        calls++;
+        const path = new URL(String(url)).pathname;
+        const body = JSON.parse(String(init?.body));
+        assert.equal(init?.method, "POST");
+        assert.equal(new Headers(init?.headers).get("Authorization"), null);
+        if (calls === 1) {
+          assert.equal(path, "/api/v1/auth/google/start");
+          assert.equal(body.intent, "register");
+          assert.equal(body.role, "student");
+          const verifier = readGoogleVerifier()!;
+          assert.match(verifier, /^[a-f0-9]{64}$/);
+          assert.equal(body.browser_challenge, createHash("sha256").update(verifier).digest("hex"));
+          assert.ok(!JSON.stringify(body).includes(verifier));
+          return new Response(JSON.stringify({ configured: true, authorization_url: "https://accounts.google.com/o/oauth2/v2/auth?state=synthetic" }), { status: 200 });
+        }
+        assert.equal(path, "/api/v1/auth/google/complete");
+        assert.equal(body.handoff, "synthetic-handoff");
+        assert.equal(body.browser_verifier, readGoogleVerifier());
+        if (calls === 2) return new Response(JSON.stringify({ status: "profile_required" }));
+        assert.equal(body.phone, "+2348000000000");
+        return new Response(JSON.stringify({ status: "authenticated", access_token: "synthetic-jwt", token_type: "bearer", user: dto({ role: "student" }) }));
+      };
+      assert.equal((await startGoogle("register", "student")).configured, true);
+      const verifier = readGoogleVerifier()!;
+      assert.equal((await completeGoogle("synthetic-handoff", verifier)).status, "profile_required");
+      assert.equal(readGoogleVerifier(), verifier);
+      const session = await completeGoogle("synthetic-handoff", verifier, { phone: "+2348000000000" });
+      assert.equal(session.status, "authenticated");
+      assert.equal(getAccessToken(), "synthetic-jwt");
+      assert.equal(readGoogleVerifier(), null);
+      globalThis.fetch = async () => new Response(JSON.stringify({ configured: true, authorization_url: "https://accounts.google.com.example.test/o/oauth2/v2/auth" }));
+      await assert.rejects(startGoogle("login"), /Unexpected Google sign-in URL/);
+      assert.equal(readGoogleVerifier(), null);
+    } finally {
+      clearGoogleVerifier();
+      clearAccessToken();
+      globalThis.fetch = originalFetch;
+      if (originalBase === undefined) delete process.env.VITE_API_BASE_URL; else process.env.VITE_API_BASE_URL = originalBase;
+      if (originalStorage) Object.defineProperty(globalThis, "sessionStorage", originalStorage);
+      else Reflect.deleteProperty(globalThis, "sessionStorage");
+    }
   });
 });
