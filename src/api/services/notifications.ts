@@ -78,6 +78,14 @@ export function updatePushPreferences(id: string, preferences: PushPreferences):
 export function unsubscribePush(id: string): Promise<{ ok: boolean }> {
   return api.delete<{ ok: boolean }>(`/api/v1/notifications/push/subscriptions/${encodeURIComponent(id)}`);
 }
-export function testPush(id: string): Promise<{ queued: boolean }> {
-  return api.post<{ queued: boolean }>(`/api/v1/notifications/push/subscriptions/${encodeURIComponent(id)}/test`);
+export function testPush(id: string): Promise<{ queued: boolean; job_id: string }> {
+  return api.post<{ queued: boolean; job_id: string }>(`/api/v1/notifications/push/subscriptions/${encodeURIComponent(id)}/test`);
+}
+
+export interface PushTestStatus {
+  status: "pending" | "sent" | "failed" | "cancelled";
+  attempts: number;
+}
+export function getPushTestStatus(deviceId: string, jobId: string): Promise<PushTestStatus> {
+  return api.get<PushTestStatus>(`/api/v1/notifications/push/subscriptions/${encodeURIComponent(deviceId)}/test/${encodeURIComponent(jobId)}`);
 }
