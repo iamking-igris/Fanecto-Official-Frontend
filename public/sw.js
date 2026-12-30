@@ -39,6 +39,7 @@ self.addEventListener("push", (event) => {
     let data;
     try { data = event.data?.json(); } catch { return; }
     if (!data || typeof data.subscriptionId !== "string" || await binding() !== data.subscriptionId) return;
+    const chat = data.category === "messages" || (typeof data.tag === "string" && data.tag.startsWith("chat-"));
     await self.registration.showNotification(
       typeof data.title === "string" ? data.title.slice(0,120) : "Fanecto",
       {
@@ -46,6 +47,13 @@ self.addEventListener("push", (event) => {
         icon: "/pwa/icon-192.png",
         badge: "/pwa/badge-128.png",
         tag: typeof data.tag === "string" ? data.tag.slice(0,100) : "fanecto-update",
+        ...(chat ? {
+          // A chat tag groups the conversation, but every new message re-alerts.
+          renotify: true,
+          silent: false,
+          vibrate: [120, 60, 120],
+          actions: [{ action: "reply", title: "Reply" }],
+        } : {}),
         data: { path: destination(data.path), subscriptionId: data.subscriptionId },
       },
     );
