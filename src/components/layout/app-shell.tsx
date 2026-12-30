@@ -340,7 +340,7 @@ export function AppShell({
                   {groupChanged && group ? (
                     <button
                       type="button"
-                      className="mt-4 mb-1 flex w-full items-center justify-between px-3 text-[10px] font-semibold uppercase tracking-wider text-ops-muted hover:text-ops-foreground"
+                      className="mt-4 mb-1 flex min-h-11 w-full items-center justify-between px-3 text-xs font-semibold uppercase tracking-wider text-ops-muted hover:text-ops-foreground"
                       aria-expanded={!collapsed}
                       onClick={() =>
                         setCollapsedGroups((prev) => ({
@@ -551,7 +551,7 @@ export function AppShell({
               data-tour={item.to}
               to={item.to}
               className={cn(
-                "flex min-h-14 flex-col items-center justify-center gap-1 text-[10px] font-medium transition-colors duration-150",
+                "flex min-h-14 flex-col items-center justify-center gap-1 text-xs font-medium transition-colors duration-150",
                 active
                   ? "text-primary"
                   : dark
@@ -583,7 +583,7 @@ export function AppShell({
           data-tour="more"
           onClick={() => setMoreOpen(true)}
           className={cn(
-            "flex min-h-14 flex-col items-center justify-center gap-1 text-[10px] font-medium transition-colors duration-150",
+            "flex min-h-14 flex-col items-center justify-center gap-1 text-xs font-medium transition-colors duration-150",
             moreActive || moreOpen
               ? "text-primary"
               : dark

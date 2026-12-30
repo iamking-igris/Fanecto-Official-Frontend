@@ -34,6 +34,8 @@ import { VoiceRecorder, type VoiceDraft } from "./voice-recorder";
 import { PersonAvatar } from "./person-avatar";
 import { ChatPersonName } from "./chat-person-name";
 import { IdentityVerifiedBadge } from "./badges";
+import { ListingPhoto } from "./listing-photo";
+import { listingCoverPhoto } from "@/lib/fanecto/listing-image";
 import { ReportMessageMenu } from "./report-dispute";
 import { mergeChatPerson, shouldShowIdentityVerifiedBadge, shouldShowMessageSenderName } from "@/lib/fanecto/chat-verification";
 import { usePresence } from "@/lib/fanecto/presence";
@@ -723,7 +725,7 @@ export function Inbox({ initialId }: { initialId?: string }) {
           <div className="flex items-center justify-between">
             <h1 className="text-sm font-semibold tracking-tight">Inbox</h1>
             {user.role==="landlord" && <SafetyButton/>}
-            <span className="text-[11px] text-muted-foreground">{conversations.length}</span>
+            <span className="text-xs text-muted-foreground">{conversations.length}</span>
           </div>
           <div className="relative">
             <Search className="pointer-events-none absolute left-2.5 top-1/2 size-3.5 -translate-y-1/2 text-muted-foreground" />
@@ -744,7 +746,7 @@ export function Inbox({ initialId }: { initialId?: string }) {
                 type="button"
                 onClick={() => setFilter(f)}
                 className={cn(
-                  "rounded-md px-2 py-0.5 text-[10px] font-medium uppercase tracking-wide",
+                  "inline-flex min-h-11 items-center rounded-md px-3 py-2 text-xs font-medium uppercase tracking-wide",
                   filter === f
                     ? "bg-foreground text-background"
                     : "bg-secondary text-muted-foreground hover:text-foreground",
@@ -832,11 +834,11 @@ export function Inbox({ initialId }: { initialId?: string }) {
                               )}
                             />
                           )}
-                          <span className="shrink-0 text-[10px] text-muted-foreground">
+                          <span className="shrink-0 text-xs text-muted-foreground">
                             {relativeTime(c.updatedAt)}
                           </span>
                         </div>
-                        <p className="truncate text-[10px] text-muted-foreground">
+                        <p className="truncate text-xs text-muted-foreground">
                           {contextLabel(c.context)}
                         </p>
                         <p
@@ -899,7 +901,7 @@ export function Inbox({ initialId }: { initialId?: string }) {
                     person={other}
                     nameClassName="text-sm font-semibold"
                   />
-                  <p className="flex min-w-0 items-center gap-1.5 truncate text-[11px] text-muted-foreground">
+                  <p className="flex min-w-0 items-center gap-1.5 truncate text-xs text-muted-foreground">
                     <span className="truncate">
                       {contextLabel(conv.context)}
                       {other?.role ? ` · ${peerRoleLabel(other.role, conv.context)}` : ""}
@@ -907,7 +909,7 @@ export function Inbox({ initialId }: { initialId?: string }) {
                     {shouldShowIdentityVerifiedBadge(other) ? <IdentityVerifiedBadge compact /> : null}
                   </p>
                   {(activeActivity || activePresence?.online || activePresence?.last_seen) && (
-                    <div className="truncate text-[11px] text-muted-foreground"><PresenceLabel peer={activePresence} activity={activeActivity} /></div>
+                    <div className="truncate text-xs text-muted-foreground"><PresenceLabel peer={activePresence} activity={activeActivity} /></div>
                   )}
                 </div>
               </Link>
@@ -978,7 +980,7 @@ export function Inbox({ initialId }: { initialId?: string }) {
             ) : null}
 
             {conv.context === "inspection" && inspection && !inspection.paidAt ? (
-              <p className="shrink-0 border-b border-border bg-secondary/40 px-3 py-1.5 text-[11px] text-muted-foreground">
+              <p className="shrink-0 border-b border-border bg-secondary/40 px-3 py-1.5 text-xs text-muted-foreground">
                 Keep negotiating and paying through Fanecto so your inspection and payment stay protected.
               </p>
             ) : null}
@@ -994,12 +996,12 @@ export function Inbox({ initialId }: { initialId?: string }) {
               <div className="flex shrink-0 items-center gap-2 border-b border-border bg-secondary/50 px-3 py-2">
                 <Pin className="size-4 shrink-0 text-primary" />
                 <button type="button" onClick={() => jumpTo(conv.pinnedMessage!.id)} className="min-w-0 flex-1 text-left">
-                  <span className="flex min-w-0 items-center gap-1 truncate text-[10px] font-semibold text-muted-foreground">
+                  <span className="flex min-w-0 items-center gap-1 truncate text-xs font-semibold text-muted-foreground">
                     Pinned message ·
                     <ChatPersonName
                       name={participantName(conv.pinnedMessage.senderId)}
                       person={mergeChatPerson(conv.pinnedMessage.senderId, conv.participantProfiles?.[conv.pinnedMessage.senderId], users.find(u => u.id === conv.pinnedMessage!.senderId), conv.participantNames?.[conv.pinnedMessage.senderId])}
-                      nameClassName="text-[10px] font-semibold"
+                      nameClassName="text-xs font-semibold"
                     />
                   </span>
                   <span className="block truncate text-xs">{conv.pinnedMessage.body}</span>
@@ -1042,7 +1044,7 @@ export function Inbox({ initialId }: { initialId?: string }) {
                     if (m.kind === "system") {
                       return (
                         <div key={m.id} className="flex justify-center py-1">
-                          <span className="rounded-full bg-secondary/80 px-3 py-1 text-[11px] text-muted-foreground">
+                          <span className="rounded-full bg-secondary/80 px-3 py-1 text-xs text-muted-foreground">
                             {m.body}
                           </span>
                         </div>
@@ -1055,7 +1057,7 @@ export function Inbox({ initialId }: { initialId?: string }) {
                           className={cn("flex w-full min-w-0 flex-col", mine ? "items-end" : "items-start")}
                         >
                           {showTime ? (
-                            <span className="mb-1 mt-2 text-[10px] text-muted-foreground">
+                            <span className="mb-1 mt-2 text-xs text-muted-foreground">
                               {formatDateTime(m.createdAt)}
                             </span>
                           ) : null}
@@ -1069,7 +1071,7 @@ export function Inbox({ initialId }: { initialId?: string }) {
                         onReply={canCompose && !sending && !recording ? () => startReply(m) : undefined}
                       >
                         {showTime ? (
-                          <span className="mb-1 mt-2 text-[10px] text-muted-foreground">
+                          <span className="mb-1 mt-2 text-xs text-muted-foreground">
                             {formatDateTime(m.createdAt)}
                           </span>
                         ) : null}
@@ -1078,7 +1080,7 @@ export function Inbox({ initialId }: { initialId?: string }) {
                             name={senderPerson?.displayName || participantName(m.senderId)}
                             person={senderPerson}
                             className="mb-0.5 px-1"
-                            nameClassName="text-[11px] font-semibold text-muted-foreground"
+                            nameClassName="text-xs font-semibold text-muted-foreground"
                           />
                         ) : null}
                         <div
@@ -1127,7 +1129,7 @@ export function Inbox({ initialId }: { initialId?: string }) {
                         <div className="flex max-w-full items-center gap-1 text-muted-foreground">
                           {canCompose ? <>
                             <button type="button" aria-label={m.likedByMe ? "Remove like" : "Like message"} aria-pressed={Boolean(m.likedByMe)} title={m.likedByMe ? "Remove like" : "Like message"} disabled={interactionBusy} onClick={() => void toggleLike(m)} className={cn("flex h-8 min-w-8 items-center justify-center gap-1 rounded-md px-1 hover:bg-secondary", m.likedByMe && "text-primary")}>
-                              <Heart className={cn("size-3.5", m.likedByMe && "fill-current")} />{Boolean(m.likeCount) && <span className="text-[11px]">{m.likeCount}</span>}
+                              <Heart className={cn("size-3.5", m.likedByMe && "fill-current")} />{Boolean(m.likeCount) && <span className="text-xs">{m.likeCount}</span>}
                             </button>
                             <button type="button" aria-label="Reply to message" title="Reply" onClick={() => startReply(m)} className="grid size-8 place-items-center rounded-md hover:bg-secondary"><Reply className="size-3.5" /></button>
                             <button type="button" aria-label={conv.pinnedMessage?.id === m.id ? "Unpin message" : "Pin message"} title={conv.pinnedMessage?.id === m.id ? "Unpin" : "Pin"} disabled={interactionBusy} onClick={() => void togglePin(m.id, conv.pinnedMessage?.id !== m.id)} className={cn("grid size-8 place-items-center rounded-md hover:bg-secondary", conv.pinnedMessage?.id === m.id && "text-primary")}><Pin className="size-3.5" /></button>
@@ -1136,7 +1138,7 @@ export function Inbox({ initialId }: { initialId?: string }) {
                           {!mine ? <ReportMessageMenu messageId={m.id} againstUserId={m.senderId} /> : null}
                         </div>
                         {m.warning ? (
-                          <p className="mt-0.5 max-w-[min(85%,24rem)] text-[10px] text-destructive">
+                          <p className="mt-0.5 max-w-[min(85%,24rem)] text-xs text-destructive">
                             {m.warning}
                           </p>
                         ) : null}
@@ -1361,7 +1363,7 @@ export function Inbox({ initialId }: { initialId?: string }) {
         className="hidden min-h-0 w-64 shrink-0 flex-col border-l border-border bg-secondary/20 lg:flex xl:w-72"
       >
         <div className="border-b border-border px-3 py-2.5">
-          <p className="text-[11px] font-semibold uppercase tracking-wider text-muted-foreground">
+          <p className="text-xs font-semibold uppercase tracking-wider text-muted-foreground">
             Details
           </p>
         </div>
@@ -1525,7 +1527,7 @@ function InspectionTimeline({ inspectionId }: { inspectionId: string }) {
         ))}
       </ol>
       {latest ? (
-        <p className="text-[11px] text-muted-foreground">
+        <p className="text-xs text-muted-foreground">
           Latest payment request is in the chat thread.
         </p>
       ) : null}
@@ -1767,7 +1769,7 @@ function DetailsBody({
               <span>{other.role}</span>
               {shouldShowIdentityVerifiedBadge(other) ? <IdentityVerifiedBadge compact /> : null}
             </p>
-            <p className="text-[11px] text-primary">View profile</p>
+            <p className="text-xs text-primary">View profile</p>
           </div>
         </Link>
       ) : null}
@@ -1791,7 +1793,7 @@ function DetailsBody({
                     <PersonAvatar name={name} src={person?.avatar} />
                     <div className="min-w-0">
                       <ChatPersonName name={name} person={person} nameClassName="text-sm font-medium" />
-                      <p className="text-[11px] capitalize text-muted-foreground">{person?.role}</p>
+                      <p className="text-xs capitalize text-muted-foreground">{person?.role}</p>
                     </div>
                   </Link>
                 </li>
@@ -1804,7 +1806,15 @@ function DetailsBody({
       {conv.context === "rental" && property ? (
         <div className="overflow-hidden rounded-xl border border-border bg-card">
           {property.images[0] ? (
-            <img src={property.images[0]} alt="" className="aspect-[16/10] w-full object-cover" />
+            <ListingPhoto
+              photo={listingCoverPhoto(property) ?? { url: property.images[0] }}
+              alt=""
+              size="thumb"
+              sizes="280px"
+              width={480}
+              height={300}
+              className="aspect-[16/10] w-full object-cover"
+            />
           ) : null}
           <div className="space-y-1 p-3">
             <p className="text-sm font-medium leading-snug">{property.title}</p>
@@ -1854,9 +1864,13 @@ function DetailsBody({
           {roommateListing ? (
             <>
               {roommateListing.images?.[0] ? (
-                <img
+                <ListingPhoto
                   src={roommateListing.images[0]}
                   alt=""
+                  size="thumb"
+                  sizes="280px"
+                  width={480}
+                  height={300}
                   className="aspect-[16/10] w-full rounded-lg object-cover"
                 />
               ) : null}

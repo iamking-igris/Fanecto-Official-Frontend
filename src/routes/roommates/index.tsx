@@ -50,7 +50,7 @@ function Photo({ src, className }: { src?: string; className: string }) {
       </div>
     );
   }
-  return <img src={src} alt="" className={className} />;
+  return <img src={src} alt="" loading="lazy" decoding="async" className={className} />;
 }
 
 function View() {
@@ -232,7 +232,7 @@ function View() {
                           src={cover}
                           className="size-full object-cover transition-transform duration-300 group-hover:scale-[1.02]"
                         />
-                        <span className="absolute left-3 top-3 rounded-full bg-background/90 px-2.5 py-1 text-[11px] font-medium backdrop-blur">
+                        <span className="absolute left-3 top-3 rounded-full bg-background/90 px-2.5 py-1 text-xs font-medium backdrop-blur">
                           {l.housingType ?? "Housing"}
                         </span>
                       </div>
@@ -246,7 +246,7 @@ function View() {
                           {l.roommatesWanted} space{l.roommatesWanted > 1 ? "s" : ""}
                         </p>
                         <p className="text-xs text-muted-foreground">Move-in {formatDate(l.moveIn)}</p>
-                        <p className="text-[11px] font-medium uppercase tracking-[0.08em] text-muted-foreground">
+                        <p className="text-xs font-medium uppercase tracking-[0.08em] text-muted-foreground">
                           {available ? "Available" : "Unavailable"}
                         </p>
 
@@ -255,13 +255,13 @@ function View() {
                             {l.amenities.slice(0, 3).map((a) => (
                               <span
                                 key={a}
-                                className="rounded-full bg-secondary px-2 py-0.5 text-[11px] font-medium"
+                                className="rounded-full bg-secondary px-2 py-0.5 text-xs font-medium"
                               >
                                 {a}
                               </span>
                             ))}
                             {l.amenities.length > 3 ? (
-                              <span className="text-[11px] text-muted-foreground">
+                              <span className="text-xs text-muted-foreground">
                                 +{l.amenities.length - 3} more
                               </span>
                             ) : null}

@@ -11,6 +11,8 @@ import { RoleGate } from "@/components/layout/role-gate";
 import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
 import { Textarea } from "@/components/ui/textarea";
+import { ListingPhoto } from "@/components/fanecto/listing-photo";
+import { listingCoverPhoto } from "@/lib/fanecto/listing-image";
 import { formatDateTime, formatNaira } from "@/lib/fanecto/format";
 import { useCurrentFanectoUser, useFanecto } from "@/lib/fanecto/store";
 import { useEffect, useMemo, useState } from "react";
@@ -182,9 +184,13 @@ function StudentDashboard() {
                   className="flex items-center gap-3 rounded-xl bg-card px-3 py-3 shadow-[var(--shadow-border)] transition-colors hover:bg-secondary/40"
                 >
                   {prop?.images[0] ? (
-                    <img
-                      src={prop.images[0]}
+                    <ListingPhoto
+                      photo={listingCoverPhoto(prop) ?? { url: prop.images[0] }}
                       alt=""
+                      size="thumb"
+                      sizes="48px"
+                      width={48}
+                      height={48}
                       className="size-12 shrink-0 rounded-lg object-cover"
                     />
                   ) : (

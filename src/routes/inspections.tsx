@@ -22,6 +22,8 @@ import { RoleGate } from "@/components/layout/role-gate";
 import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
 import { Textarea } from "@/components/ui/textarea";
+import { ListingPhoto } from "@/components/fanecto/listing-photo";
+import { listingCoverPhoto } from "@/lib/fanecto/listing-image";
 import { formatDateTime, formatNaira, formatPlace } from "@/lib/fanecto/format";
 import { useCurrentFanectoUser, useFanecto } from "@/lib/fanecto/store";
 import { INSPECTION_DISCLAIMER } from "@/lib/fanecto/types";
@@ -205,7 +207,7 @@ function InspectionsPage() {
                     <div className="flex shrink-0 flex-col items-end gap-1">
                       <InspectionPill status={i.status} />
                       {done ? (
-                        <span className="text-[10px] font-medium text-primary">View report</span>
+                        <span className="text-xs font-medium text-primary">View report</span>
                       ) : null}
                     </div>
                   </div>
@@ -270,9 +272,13 @@ function InspectionDetail({
       </div>
 
       {property.images[0] ? (
-        <img
-          src={property.images[0]}
+        <ListingPhoto
+          photo={listingCoverPhoto(property) ?? { url: property.images[0] }}
           alt=""
+          size="medium"
+          sizes="(max-width: 768px) 100vw, 640px"
+          width={1280}
+          height={720}
           className="aspect-[16/9] w-full rounded-xl object-cover"
         />
       ) : null}

@@ -38,6 +38,8 @@ import {
   type SortMode,
 } from "@/lib/fanecto/inspector-stats";
 import { INSPECTION_DISCLAIMER, type Property } from "@/lib/fanecto/types";
+import { ListingPhoto } from "@/components/fanecto/listing-photo";
+import { listingGalleryPhotos, listingImageUrl } from "@/lib/fanecto/listing-image";
 import { cn } from "@/lib/utils";
 import { ReportDisputeDialog } from "@/components/fanecto/report-dispute";
 import { usePlatformConfig } from "@/lib/fanecto/use-platform-config";
@@ -111,7 +113,7 @@ function PropertyBackLink() {
         // 3) Role-safe fallback for direct URL entry
         void navigate({ to: fallback });
       }}
-      className="text-sm text-muted-foreground transition-colors hover:text-foreground"
+      className="inline-flex min-h-11 items-center text-sm text-muted-foreground transition-colors hover:text-foreground"
     >
       {label}
     </button>
@@ -282,7 +284,7 @@ function PropertyDetailPage() {
 
   const listing = property;
   const available = listing.status === "published";
-  const gallery = listing.images.filter(Boolean);
+  const gallery = listingGalleryPhotos(listing);
   const selectedInspector = list.find((i) => i.id === inspectorId);
   const unitsLabel = unitsAvailabilityLabel(listing);
   const inquiryLabel = inquiryMessageLabel(listing);
@@ -342,10 +344,15 @@ function PropertyDetailPage() {
         <div className="mt-4 lg:hidden">
           <button type="button" onClick={() => setLightbox(true)} className="block w-full overflow-hidden rounded-3xl">
             {gallery[active] ?? gallery[0] ? (
-              <img
-                src={gallery[active] ?? gallery[0]}
-                alt=""
-                className="media h-64 w-full object-cover sm:h-80"
+              <ListingPhoto
+                photo={gallery[active] ?? gallery[0]}
+                alt={property.title}
+                size="medium"
+                priority
+                sizes="100vw"
+                width={1280}
+                height={800}
+                className="media aspect-[4/3] h-64 w-full object-cover sm:h-80"
               />
             ) : (
               <div className="flex h-64 w-full items-center justify-center bg-secondary text-sm text-muted-foreground sm:h-80">
@@ -355,11 +362,22 @@ function PropertyDetailPage() {
           </button>
           {gallery.length > 1 ? (
             <div className="mt-3 flex gap-2 overflow-x-auto pb-1">
-              {gallery.map((src, i) => (
-                <button key={src} type="button" onClick={() => setActive(i)} className="shrink-0">
-                  <img
-                    src={src}
+              {gallery.map((photo, i) => (
+                <button
+                  key={photo.id}
+                  type="button"
+                  onClick={() => setActive(i)}
+                  className="flex min-h-11 min-w-11 shrink-0 items-center justify-center"
+                  aria-label={`Show photo ${i + 1}`}
+                  aria-pressed={i === active}
+                >
+                  <ListingPhoto
+                    photo={photo}
                     alt=""
+                    size="thumb"
+                    sizes="64px"
+                    width={64}
+                    height={64}
                     className={cn(
                       "media size-16 rounded-lg object-cover transition-opacity duration-150",
                       i === active ? "ring-2 ring-primary" : "opacity-70",
@@ -371,9 +389,9 @@ function PropertyDetailPage() {
           ) : null}
         </div>
         <div className="mt-4 hidden grid-cols-4 grid-rows-2 gap-2 overflow-hidden rounded-3xl lg:grid">
-          {gallery.map((src, i) => (
+          {gallery.map((photo, i) => (
             <button
-              key={src}
+              key={photo.id}
               type="button"
               onClick={() => {
                 setActive(i);
@@ -381,9 +399,14 @@ function PropertyDetailPage() {
               }}
               className={cn("relative min-h-28 overflow-hidden", i === 0 ? "col-span-2 row-span-2 min-h-80" : "")}
             >
-              <img
-                src={src}
-                alt=""
+              <ListingPhoto
+                photo={photo}
+                alt={i === 0 ? property.title : ""}
+                size="medium"
+                priority={i === 0}
+                sizes={i === 0 ? "(max-width: 1024px) 100vw, 50vw" : "25vw"}
+                width={i === 0 ? 1280 : 640}
+                height={i === 0 ? 800 : 400}
                 className="media h-full w-full object-cover transition-transform duration-500 ease-out hover:scale-[1.03]"
               />
             </button>
@@ -395,12 +418,12 @@ function PropertyDetailPage() {
             <div className="flex flex-wrap gap-2">
               <InspectedBadge inspected={property.inspected} />
               {property.agentManaged ? (
-                <span className="rounded-full bg-secondary px-2.5 py-0.5 text-[11px] font-medium">
+                <span className="rounded-full bg-secondary px-2.5 py-1 text-xs font-medium">
                   Agent-Managed
                 </span>
               ) : null}
               {!available ? (
-                <span className="rounded-full bg-secondary px-2.5 py-0.5 text-[11px] font-medium">
+                <span className="rounded-full bg-secondary px-2.5 py-1 text-xs font-medium">
                   {property.status === "rented" ? "Rented" : "Unavailable"}
                 </span>
               ) : null}
@@ -462,7 +485,7 @@ function PropertyDetailPage() {
             {property.agentManaged && property.managingAgent ? (
               <div className="mt-3 flex items-center gap-3 rounded-2xl border bg-card p-4">
                 {property.managingAgent.avatarUrl ? (
-                  <img src={property.managingAgent.avatarUrl} alt="" className="size-12 rounded-full object-cover" />
+                  <img src={property.managingAgent.avatarUrl} alt="" width={48} height={48} loading="lazy" decoding="async" className="size-12 rounded-full object-cover" />
                 ) : null}
                 <div className="min-w-0">
                   <p className="flex min-w-0 items-center gap-1.5 font-medium"><span className="min-w-0 break-words">{property.managingAgent.displayName}</span><FanectoVerifiedBadge user={{ role: "agent", fanectoVerified: property.managingAgent.fanectoVerified }} compact /></p>
@@ -606,7 +629,7 @@ function PropertyDetailPage() {
                     )}
                   >
                     {inspectorId === ins.id ? (
-                      <span className="mb-1 text-[10px] font-semibold uppercase tracking-wide text-primary">
+                      <span className="mb-1 text-xs font-semibold uppercase tracking-wide text-primary">
                         Selected
                       </span>
                     ) : null}
@@ -704,7 +727,7 @@ function PropertyDetailPage() {
           </DialogHeader>
           {gallery[active] ? (
             <img
-              src={gallery[active]}
+              src={listingImageUrl(gallery[active], "medium")}
               alt=""
               className="max-h-[80vh] w-full rounded-xl object-contain"
             />

@@ -14,6 +14,7 @@ import {
   type PropertyUpdateInput,
 } from "@/api/services/properties";
 import { ListingActions } from "@/components/fanecto/listing-actions";
+import { ListingPhoto } from "@/components/fanecto/listing-photo";
 import { ReportDisputeButton } from "@/components/fanecto/report-dispute";
 import { ProposeAgreementButton } from "@/components/fanecto/propose-agreement-dialog";
 import { canEditListing, canProposeOnListing } from "@/lib/fanecto/property-management";
@@ -820,9 +821,17 @@ export function ListingEditor({ propertyId }: { propertyId: string }) {
             {photos.map((photo, index) => (
               <li key={photo.id} className="flex gap-3 rounded-2xl bg-card p-3 shadow-[var(--shadow-border)]">
                 {photo.url ? (
-                  <img src={photo.url} alt="" className="size-20 shrink-0 rounded-lg object-cover" />
+                  <ListingPhoto
+                    photo={photo}
+                    alt=""
+                    size="thumb"
+                    sizes="80px"
+                    width={80}
+                    height={80}
+                    className="size-20 shrink-0 rounded-lg object-cover"
+                  />
                 ) : (
-                  <div className="flex size-20 shrink-0 items-center justify-center rounded-lg bg-secondary text-[10px] text-muted-foreground">
+                  <div className="flex size-20 shrink-0 items-center justify-center rounded-lg bg-secondary text-xs text-muted-foreground">
                     No preview
                   </div>
                 )}
@@ -865,7 +874,7 @@ export function ListingEditor({ propertyId }: { propertyId: string }) {
                     )}
                     <Button
                       type="button"
-                      variant="destructive"
+                      variant="destructiveQuiet"
                       className="h-11"
                       disabled={imageBusy !== null}
                       onClick={() => setDeletePhotoId(photo.id)}

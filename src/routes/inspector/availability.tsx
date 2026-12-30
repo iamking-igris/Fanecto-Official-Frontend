@@ -378,7 +378,7 @@ function AvailabilityCenter() {
                   )}
                   aria-hidden
                 />
-                <span className="mt-0.5 text-[10px] text-muted-foreground">
+                <span className="mt-0.5 text-xs text-muted-foreground">
                   {hasHours ? `${d.slots.length} slot${d.slots.length === 1 ? "" : "s"}` : unavailable ? "Off" : "—"}
                 </span>
               </button>

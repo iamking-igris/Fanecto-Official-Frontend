@@ -4,7 +4,7 @@ import { cn } from "@/lib/utils";
 import type { GoogleMapHandle, GoogleMapType } from "@/lib/fanecto/google-maps";
 
 const buttonClass =
-  "inline-flex min-h-9 items-center justify-center gap-1.5 rounded-full px-2.5 text-xs font-medium transition-colors duration-200 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary focus-visible:ring-offset-2 sm:px-3 sm:text-sm motion-reduce:transition-none";
+  "inline-flex min-h-11 items-center justify-center gap-1.5 rounded-full px-3 text-xs font-medium transition-colors duration-200 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary focus-visible:ring-offset-2 sm:px-3 sm:text-sm motion-reduce:transition-none";
 
 /** Shared controls for Google-backed maps only. The original pin and zoom stay put. */
 export function MapViewToggle({ map }: { map: GoogleMapHandle }) {
@@ -49,7 +49,7 @@ export function MapViewToggle({ map }: { map: GoogleMapHandle }) {
           aria-label="Show road labels"
           aria-pressed={labels}
           className={cn(
-            "min-h-8 rounded-full border border-border bg-card/95 px-3 text-xs font-medium shadow-sm transition-colors focus-visible:ring-2 focus-visible:ring-primary motion-reduce:transition-none",
+            "min-h-11 rounded-full border border-border bg-card/95 px-3 text-xs font-medium shadow-sm transition-colors focus-visible:ring-2 focus-visible:ring-primary motion-reduce:transition-none",
             labels ? "text-primary" : "text-muted-foreground",
           )}
           onClick={() => setLabels((value) => !value)}

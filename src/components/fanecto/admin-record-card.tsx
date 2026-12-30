@@ -129,8 +129,8 @@ export function PersonChip({
         <AvatarFallback
           className={
             ops
-              ? "bg-ops-foreground/10 text-[10px] text-ops-foreground"
-              : "text-[10px]"
+              ? "bg-ops-foreground/10 text-xs text-ops-foreground"
+              : "text-xs"
           }
         >
           {personInitials(name)}
@@ -141,8 +141,8 @@ export function PersonChip({
           <p
             className={
               ops
-                ? "text-[10px] uppercase tracking-wide text-ops-muted"
-                : "text-[10px] uppercase tracking-wide text-muted-foreground"
+                ? "text-xs uppercase tracking-wide text-ops-muted"
+                : "text-xs uppercase tracking-wide text-muted-foreground"
             }
           >
             {label}

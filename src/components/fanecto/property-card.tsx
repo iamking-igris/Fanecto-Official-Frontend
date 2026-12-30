@@ -3,6 +3,8 @@ import { Heart, MapPin } from "lucide-react";
 import { FanectoVerifiedBadge, IdentityVerifiedBadge, InspectedBadge } from "@/components/fanecto/badges";
 import { listingContact } from "@/lib/fanecto/property-management";
 import { Button } from "@/components/ui/button";
+import { ListingPhoto } from "@/components/fanecto/listing-photo";
+import { listingCoverPhoto } from "@/lib/fanecto/listing-image";
 import { bedsLabel, formatNaira, formatPlace, listingCoverUrl, propertyTypeLabel, rentPeriodLabel, unitsAvailabilityLabel } from "@/lib/fanecto/format";
 import { useFanecto } from "@/lib/fanecto/store";
 import type { Property } from "@/lib/fanecto/types";
@@ -18,6 +20,7 @@ export function PropertyCard({ property, featured }: { property: Property; featu
   const contactName = contact?.displayName ?? provider?.displayName;
   const unavailable = property.status !== "published";
   const cover = listingCoverUrl(property);
+  const coverPhoto = listingCoverPhoto(property);
   const unitsLabel = unitsAvailabilityLabel(property);
 
   return (
@@ -28,11 +31,15 @@ export function PropertyCard({ property, featured }: { property: Property; featu
         className="relative block overflow-hidden rounded-t-2xl bg-secondary"
       >
         {cover ? (
-          <img
-            src={cover}
+          <ListingPhoto
+            photo={coverPhoto && "url" in coverPhoto ? coverPhoto : { url: cover }}
             alt={property.title}
+            size="thumb"
+            sizes="(max-width: 640px) 100vw, (max-width: 1024px) 50vw, 33vw"
+            width={480}
+            height={320}
             className={cn(
-              "media h-52 w-full object-cover transition-transform duration-500 ease-[cubic-bezier(0.22,1,0.36,1)] group-hover:scale-[1.03] sm:h-64",
+              "media aspect-[4/3] h-52 w-full object-cover transition-transform duration-500 ease-[cubic-bezier(0.22,1,0.36,1)] group-hover:scale-[1.03] sm:h-64",
               featured && "md:h-80",
               unavailable && "opacity-70",
             )}
@@ -48,15 +55,15 @@ export function PropertyCard({ property, featured }: { property: Property; featu
           </div>
         )}
         <div className="pointer-events-none absolute inset-x-0 bottom-0 h-24 bg-gradient-to-t from-charcoal/55 to-transparent" />
-        <div className="absolute left-3 top-3 flex flex-wrap gap-1.5">
+        <div className="absolute left-3 top-3 right-14 flex flex-wrap gap-1.5">
           <InspectedBadge inspected={property.inspected} />
           {property.agentManaged ? (
-            <span className="rounded-full bg-card/90 px-2.5 py-0.5 text-[11px] font-medium">
+            <span className="rounded-full bg-card/95 px-2.5 py-1 text-xs font-medium text-foreground">
               Agent-Managed
             </span>
           ) : null}
           {unavailable ? (
-            <span className="rounded-full bg-card/90 px-2.5 py-0.5 text-[11px] font-medium">
+            <span className="rounded-full bg-card/95 px-2.5 py-1 text-xs font-medium text-foreground">
               {property.status === "rented" ? "Rented" : "Unavailable"}
             </span>
           ) : null}
@@ -108,7 +115,7 @@ export function PropertyCard({ property, featured }: { property: Property; featu
           <div className="mt-auto flex min-w-0 items-center gap-1.5 pt-2">
             <span className="flex min-w-0 items-center gap-2">
               {contact?.avatarUrl ? (
-                <img src={contact.avatarUrl} alt="" className="size-6 rounded-full object-cover" />
+                <img src={contact.avatarUrl} alt="" width={24} height={24} loading="lazy" decoding="async" className="size-6 rounded-full object-cover" />
               ) : null}
               <span className="truncate text-xs text-muted-foreground">{contactName}</span>
             </span>

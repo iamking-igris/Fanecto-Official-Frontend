@@ -8,6 +8,7 @@ import type {
   PropertyType,
   VerificationStatus,
 } from "./types";
+import { listingCoverPhoto, listingImageUrl, type ListingImageSize } from "./listing-image";
 
 export function formatNaira(amount: number) {
   return new Intl.NumberFormat("en-NG", {
@@ -184,13 +185,14 @@ export function rentPeriodLabel(frequency?: string | null) {
 }
 
 /** Cover photo when the server flagged one, otherwise the first gallery URL. */
-export function listingCoverUrl(property: {
-  images?: string[];
-  photos?: { url: string; isCover: boolean }[];
-}) {
-  const cover = property.photos?.find((photo) => photo.isCover && photo.url);
-  if (cover) return cover.url;
-  return property.images?.find((src) => Boolean(src));
+export function listingCoverUrl(
+  property: {
+    images?: string[];
+    photos?: { url: string; isCover: boolean; thumbUrl?: string | null; mediumUrl?: string | null }[];
+  },
+  size: ListingImageSize = "thumb",
+) {
+  return listingImageUrl(listingCoverPhoto(property), size);
 }
 
 export function agreementStatusLabel(status: AgreementStatus) {

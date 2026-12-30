@@ -938,7 +938,7 @@ export function LocationPicker({
               />
             </Label>
           </div>
-          <p className="mt-2 text-[11px] text-muted-foreground">
+          <p className="mt-2 text-xs text-muted-foreground">
             Read-only — the pin you confirmed sets these values.
           </p>
         </details>

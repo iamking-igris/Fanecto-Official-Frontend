@@ -349,7 +349,7 @@ export function ListingWizard({ mode }: { mode: "landlord" | "agent" }) {
                 {images.map((img, i) => (
                   <div key={img.key} className="relative">
                     {img.url ? (
-                      <img src={img.url} alt="" className="media h-28 w-full rounded-lg object-cover" />
+                      <img src={img.url} alt="" loading="lazy" decoding="async" className="media h-28 w-full rounded-lg object-cover" />
                     ) : (
                       <div className="flex h-28 w-full items-center justify-center rounded-lg bg-secondary text-xs text-muted-foreground">
                         Uploaded

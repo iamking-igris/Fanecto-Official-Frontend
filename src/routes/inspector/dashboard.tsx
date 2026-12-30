@@ -14,10 +14,11 @@ import {
 } from "lucide-react";
 import { ReplayTour } from "@/components/layout/dashboard-tour";
 import { InspectionPill } from "@/components/fanecto/status-pill";
+import { ListingPhoto } from "@/components/fanecto/listing-photo";
 import { RoleGate } from "@/components/layout/role-gate";
 import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
-import { formatDateTime, formatNaira, formatPlace } from "@/lib/fanecto/format";
+import { formatDateTime, formatNaira, formatPlace, listingCoverUrl } from "@/lib/fanecto/format";
 import {
   selectInspectorEarnings,
   sumInspectorShare,
@@ -282,7 +283,7 @@ function View() {
                 >
                   <div className="min-w-0">
                     <p className="text-sm font-medium">{s.label}</p>
-                    <p className="text-[11px] capitalize text-muted-foreground">
+                    <p className="text-xs capitalize text-muted-foreground">
                       {s.status.replace(/_/g, " ")}
                       {!s.required ? " · optional" : ""}
                     </p>
@@ -379,7 +380,7 @@ function View() {
                   meta={`${formatPlace(p?.area, p?.city) ? `${formatPlace(p?.area, p?.city)} · ` : ""}${client?.displayName ?? "Client"}`}
                   status={<InspectionPill status={i.status} />}
                   href={`/inspector/inspections/${i.id}`}
-                  image={p?.images?.[0]}
+                  image={p ? listingCoverUrl(p) : undefined}
                 />
               );
             })}
@@ -402,7 +403,7 @@ function View() {
                   }
                   status={<InspectionPill status={i.status} />}
                   href={`/inspector/inspections/${i.id}`}
-                  image={p?.images?.[0]}
+                  image={p ? listingCoverUrl(p) : undefined}
                 />
               );
             })}
@@ -421,7 +422,7 @@ function View() {
                   meta="Access approved · report required"
                   status={<InspectionPill status={i.status} />}
                   href={`/inspector/inspections/${i.id}`}
-                  image={p?.images?.[0]}
+                  image={p ? listingCoverUrl(p) : undefined}
                 />
               );
             })}
@@ -549,7 +550,7 @@ function MiniStat({
       to={href as never}
       className="rounded-2xl border border-border bg-card px-3 py-3 transition-colors hover:border-primary/30"
     >
-      <p className="text-[11px] text-muted-foreground">{label}</p>
+      <p className="text-xs text-muted-foreground">{label}</p>
       <p className="mt-0.5 font-display text-2xl tabular-nums">{value}</p>
     </Link>
   );
@@ -609,9 +610,13 @@ function WorkRow({
         className="flex gap-3 rounded-2xl border border-border bg-card p-3 transition-colors hover:border-primary/25"
       >
         {image ? (
-          <img
+          <ListingPhoto
             src={image}
             alt=""
+            size="thumb"
+            sizes="56px"
+            width={56}
+            height={56}
             className="size-14 shrink-0 rounded-xl object-cover"
           />
         ) : (

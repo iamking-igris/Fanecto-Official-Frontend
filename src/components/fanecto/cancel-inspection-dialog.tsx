@@ -70,7 +70,7 @@ export function InspectionRefundNotice({ inspection }: { inspection: Inspection 
     <div className="space-y-3 rounded-xl border border-border bg-card p-4">
       <div className="flex flex-wrap items-center justify-between gap-2">
         <p className="font-medium">{reason}</p>
-        <span className="rounded-full bg-secondary px-2 py-0.5 text-[11px] font-semibold capitalize">
+        <span className="rounded-full bg-secondary px-2 py-0.5 text-xs font-semibold capitalize">
           {refundStatusLabel(refundStatus)}
         </span>
       </div>
@@ -86,7 +86,7 @@ export function InspectionRefundNotice({ inspection }: { inspection: Inspection 
           {refundStatus === "failed" ? (
             <p className="text-sm text-destructive">Refund needs attention.</p>
           ) : refundStatus && refundStatus !== "not_applicable" ? (
-            <ol className="flex flex-wrap gap-2 text-[11px]">
+            <ol className="flex flex-wrap gap-2 text-xs">
               {steps.map((s, i) => (
                 <li
                   key={s}

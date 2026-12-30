@@ -92,7 +92,7 @@ export function ProfilePanel() {
             <AvatarImage src={user.avatar} alt="" />
             <AvatarFallback>{initials(user.displayName)}</AvatarFallback>
           </Avatar>
-          <span className="absolute inset-x-0 bottom-0 rounded-b-full bg-charcoal/70 py-0.5 text-center text-[10px] font-medium text-white">
+          <span className="absolute inset-x-0 bottom-0 rounded-b-full bg-charcoal/70 py-0.5 text-center text-xs font-medium text-white">
             Edit
           </span>
           <input

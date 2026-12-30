@@ -183,7 +183,7 @@ export function AdminUsersPage() {
                 </Button>
                 <Button
                   size="sm"
-                  variant="destructive"
+                  variant="destructiveQuiet"
                   disabled={self}
                   title={self ? "You cannot delete your own account." : undefined}
                   onClick={() => setAction({ kind: "delete", target })}

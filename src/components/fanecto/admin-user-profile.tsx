@@ -141,7 +141,7 @@ export function AdminUserProfilePage({ userId }: { userId: string }) {
                   Restore
                 </Button>
               )}
-              <Button variant="destructive" disabled={self} onClick={() => setDialog("delete")}>
+              <Button variant="destructiveQuiet" disabled={self} onClick={() => setDialog("delete")}>
                 Delete permanently
               </Button>
               {data.adminConversationId ? (

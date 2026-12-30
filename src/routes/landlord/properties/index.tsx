@@ -9,6 +9,8 @@ import { PageHeader } from "@/components/fanecto/page-header";
 import { PropertyPill } from "@/components/fanecto/status-pill";
 import { RoleGate } from "@/components/layout/role-gate";
 import { Button } from "@/components/ui/button";
+import { ListingPhoto } from "@/components/fanecto/listing-photo";
+import { listingCoverPhoto } from "@/lib/fanecto/listing-image";
 import { formatDate, formatNaira, formatPlace, listingCoverUrl, rentPeriodLabel } from "@/lib/fanecto/format";
 import { useCurrentFanectoUser, useFanecto } from "@/lib/fanecto/store";
 import type { Property, PropertyStatus } from "@/lib/fanecto/types";
@@ -123,9 +125,17 @@ function ListingRow({ property }: { property: Property }) {
     <li className="surface space-y-3 p-4">
       <div className="flex gap-3">
         {cover ? (
-          <img src={cover} alt="" className="size-20 shrink-0 rounded-lg object-cover sm:size-24" />
+          <ListingPhoto
+            photo={listingCoverPhoto(property) ?? { url: cover }}
+            alt=""
+            size="thumb"
+            sizes="96px"
+            width={96}
+            height={96}
+            className="size-20 shrink-0 rounded-lg object-cover sm:size-24"
+          />
         ) : (
-          <div className="flex size-20 shrink-0 items-center justify-center rounded-lg bg-secondary px-2 text-center text-[11px] text-muted-foreground sm:size-24">
+          <div className="flex size-20 shrink-0 items-center justify-center rounded-lg bg-secondary px-2 text-center text-xs text-muted-foreground sm:size-24">
             No photo
           </div>
         )}

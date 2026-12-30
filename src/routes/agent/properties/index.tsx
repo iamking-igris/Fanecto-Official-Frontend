@@ -9,6 +9,8 @@ import { PageHeader } from "@/components/fanecto/page-header";
 import { PropertyPill } from "@/components/fanecto/status-pill";
 import { RoleGate } from "@/components/layout/role-gate";
 import { Button } from "@/components/ui/button";
+import { ListingPhoto } from "@/components/fanecto/listing-photo";
+import { listingCoverPhoto } from "@/lib/fanecto/listing-image";
 import { formatNaira, formatPlace, listingCoverUrl } from "@/lib/fanecto/format";
 import { canProposeOnListing, isAgentInventoryListing, listingKindLabel } from "@/lib/fanecto/property-management";
 import { ProposeAgreementButton } from "@/components/fanecto/propose-agreement-dialog";
@@ -138,7 +140,15 @@ function AgentListingRow({ property }: { property: Property }) {
       <div className="flex flex-wrap items-start justify-between gap-3">
         <div className="flex min-w-0 items-center gap-3">
           {cover ? (
-            <img src={cover} alt="" className="hidden size-14 rounded-lg object-cover sm:block" />
+            <ListingPhoto
+              photo={listingCoverPhoto(property) ?? { url: cover }}
+              alt=""
+              size="thumb"
+              sizes="56px"
+              width={56}
+              height={56}
+              className="hidden size-14 rounded-lg object-cover sm:block"
+            />
           ) : null}
           <div className="min-w-0">
             <Link to="/properties/$id" params={{ id: property.id }} className="font-medium hover:text-primary">
@@ -148,12 +158,12 @@ function AgentListingRow({ property }: { property: Property }) {
               {formatPlace(property.area, property.city) || property.area} · {formatNaira(property.annualRent)}
             </p>
             <div className="mt-1 flex flex-wrap gap-1.5">
-              <span className="rounded-full bg-secondary px-2 py-0.5 text-[11px] font-medium">{kind}</span>
+              <span className="rounded-full bg-secondary px-2 py-0.5 text-xs font-medium">{kind}</span>
               {kind === "Managed" && landlordName ? (
-                <span className="text-[11px] text-muted-foreground">Landlord {landlordName}</span>
+                <span className="text-xs text-muted-foreground">Landlord {landlordName}</span>
               ) : null}
               {property.management?.status ? (
-                <span className="text-[11px] capitalize text-muted-foreground">
+                <span className="text-xs capitalize text-muted-foreground">
                   {property.management.status}
                   {property.management.commission != null ? ` · ${property.management.commission}%` : ""}
                 </span>

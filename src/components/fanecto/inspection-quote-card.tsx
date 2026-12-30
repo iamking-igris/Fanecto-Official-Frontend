@@ -4,6 +4,8 @@ import { Link } from "@tanstack/react-router";
 import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
 import { PaymentPendingNotice, usePaymentConfig } from "@/components/fanecto/payment-pending";
+import { ListingPhoto } from "@/components/fanecto/listing-photo";
+import { listingCoverPhoto } from "@/lib/fanecto/listing-image";
 import { formatDateTime, formatNaira, formatPlace } from "@/lib/fanecto/format";
 import { platformFeeAddedToStudentBill } from "@/lib/fanecto/inspection-finance";
 import { useCurrentFanectoUser, useFanecto } from "@/lib/fanecto/store";
@@ -119,12 +121,12 @@ export function InspectionQuoteCard({
           <Receipt className="size-4 text-primary" />
           {isStudent ? "Inspection payment request" : "Payment request"}
           {quote.version ? (
-            <span className="text-[10px] font-normal text-muted-foreground">v{quote.version}</span>
+            <span className="text-xs font-normal text-muted-foreground">v{quote.version}</span>
           ) : null}
         </div>
         <span
           className={cn(
-            "shrink-0 rounded-full px-2 py-0.5 text-[10px] font-semibold",
+            "shrink-0 rounded-full px-2 py-0.5 text-xs font-semibold",
             pill.className,
           )}
         >
@@ -139,9 +141,13 @@ export function InspectionQuoteCard({
           className="flex items-center gap-2 rounded-xl bg-secondary/50 p-2 transition-colors hover:bg-secondary"
         >
           {property.images[0] ? (
-            <img
-              src={property.images[0]}
+            <ListingPhoto
+              photo={listingCoverPhoto(property) ?? { url: property.images[0] }}
               alt=""
+              size="thumb"
+              sizes="40px"
+              width={40}
+              height={40}
               className="hidden size-10 rounded-lg object-cover min-[360px]:block"
             />
           ) : (
@@ -330,7 +336,7 @@ export function InspectionQuoteCard({
         <p className="text-xs text-muted-foreground">See newer request in this conversation.</p>
       ) : null}
 
-      <p className="text-[10px] text-muted-foreground">Sent {formatDateTime(quote.createdAt)}</p>
+      <p className="text-xs text-muted-foreground">Sent {formatDateTime(quote.createdAt)}</p>
     </div>
   );
 }

@@ -79,7 +79,7 @@ export function VoiceBubble({
             }}
           />
         </div>
-        <div className="flex justify-between text-[11px] tabular-nums leading-4 opacity-85">
+        <div className="flex justify-between text-xs tabular-nums leading-4 opacity-85">
           <span>{clock(position)}</span>
           <span>{length ? clock(length) : "Audio"}</span>
         </div>

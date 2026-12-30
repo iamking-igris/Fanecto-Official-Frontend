@@ -118,7 +118,7 @@ export function NotificationCenter({ dark }: { dark?: boolean }) {
                   </p>
                   <p
                     className={cn(
-                      "mt-1 text-[11px]",
+                      "mt-1 text-xs",
                       dark ? "text-ops-muted" : "text-muted-foreground",
                     )}
                   >
