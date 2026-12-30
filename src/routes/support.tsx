@@ -48,7 +48,7 @@ const ARTICLES = [
     id: "a-verify",
     category: "Account",
     title: "Identity verification vs Fanecto Verified",
-    body: "Basic identity verification and Fanecto Verified are different. Fanecto Verified is awarded by Fanecto after review — it is not automatic and does not prove legal ownership of a property.",
+    body: "Landlords, agents and inspectors complete manual identity checks; students and apartment seekers do not need to submit identity documents. Fanecto Verified is a separate badge awarded after review, not an automatic identity check or proof of legal ownership.",
   },
   {
     id: "a-report",
