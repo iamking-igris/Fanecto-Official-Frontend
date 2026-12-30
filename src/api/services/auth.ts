@@ -76,9 +76,6 @@ export interface GoogleStartDto {
   configured: boolean;
   message?: string;
   authorization_url?: string;
-  state?: string;
-  code_verifier?: string;
-  note?: string;
 }
 
 // --- Mapping ----------------------------------------------------------------
@@ -290,13 +287,56 @@ export function changePassword(input: {
   });
 }
 
-/**
- * GET /api/v1/auth/google — begins the backend's PKCE flow.
- * Returns `{configured:false, message}` when GOOGLE_* env is missing; the UI
- * must surface that honestly instead of faking a Google session.
- */
-export function startGoogle(): Promise<GoogleStartDto> {
-  return api.get<GoogleStartDto>("/api/v1/auth/google", { auth: false });
+/** Same-tab secret, never sent in an authorization URL. */
+const GOOGLE_ATTEMPT_KEY = "fanecto.google.attempt";
+export function readGoogleVerifier(): string | null {
+  try { return sessionStorage.getItem(GOOGLE_ATTEMPT_KEY); } catch { return null; }
+}
+export function clearGoogleVerifier() {
+  try { sessionStorage.removeItem(GOOGLE_ATTEMPT_KEY); } catch { /* already unavailable */ }
+}
+
+export async function startGoogle(intent: "login" | "register", role?: Role): Promise<GoogleStartDto> {
+  const verifier = Array.from(crypto.getRandomValues(new Uint8Array(32)), b => b.toString(16).padStart(2, "0")).join("");
+  const digest = await crypto.subtle.digest("SHA-256", new TextEncoder().encode(verifier));
+  const challenge = Array.from(new Uint8Array(digest), b => b.toString(16).padStart(2, "0")).join("");
+  // Fail closed if tab storage is unavailable; transferring a login across
+  // browser contexts without the proof would be unsafe.
+  sessionStorage.setItem(GOOGLE_ATTEMPT_KEY, verifier);
+  try {
+    const result = await api.post<GoogleStartDto>("/api/v1/auth/google/start", {
+      intent, role: intent === "register" ? role : undefined, browser_challenge: challenge,
+    }, { auth: false });
+    if (!result.configured || !result.authorization_url) clearGoogleVerifier();
+    else {
+      const destination = new URL(result.authorization_url);
+      if (destination.origin !== "https://accounts.google.com" || destination.pathname !== "/o/oauth2/v2/auth") {
+        throw new Error("Unexpected Google sign-in URL.");
+      }
+    }
+    return result;
+  } catch (error) {
+    clearGoogleVerifier();
+    throw error;
+  }
+}
+
+type GoogleCompleteStatus = "link_required" | "profile_required" | "invalid_password" | "invalid_phone" |
+  "expired" | "blocked" | "admin_password" | "registration_required" | "signups_closed" | "link_unavailable" | "retry";
+type GoogleCompleteDto = ({ status: "authenticated" } & TokenResponseDto) | { status: GoogleCompleteStatus };
+export async function completeGoogle(handoff: string, browserVerifier: string, input: { password?: string; phone?: string } = {}):
+  Promise<{ status: "authenticated"; user: User } | { status: GoogleCompleteStatus }> {
+  const dto = await api.post<GoogleCompleteDto>("/api/v1/auth/google/complete", {
+    handoff, browser_verifier: browserVerifier, ...input,
+  }, { auth: false });
+  if (dto.status === "authenticated") {
+    const user = toFanectoUser(dto.user);
+    setAccessToken(dto.access_token);
+    clearGoogleVerifier();
+    return { status: "authenticated", user };
+  }
+  if (!["link_required", "profile_required", "invalid_password", "invalid_phone"].includes(dto.status)) clearGoogleVerifier();
+  return dto;
 }
 
 /** Save an inspector's own schedule and service areas; server is authoritative. */
