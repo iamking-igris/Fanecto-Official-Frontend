@@ -109,7 +109,7 @@ export function PwaInstallCard() {
 }
 
 const categories: { key: keyof PushPreferences; title: string; description: string }[] = [
-  { key: "messages", title: "New messages", description: "Incoming chat messages, without message previews." },
+  { key: "messages", title: "New messages", description: "Sender name and message preview. May appear on your lock screen depending on device settings." },
   { key: "activity", title: "Account & activity", description: "Inspections, rentals, payments, roommate requests and other account updates." },
   { key: "announcements", title: "Important announcements", description: "Updates and news from Fanecto." },
 ];
