@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import { afterEach, beforeEach, test } from "node:test";
 import { clearAccessToken, setAccessToken } from "../session.ts";
-import { trustApi, verificationMime, verificationLimit, verificationPath } from "./trust.ts";
+import { trustApi, verificationMime, verificationLimit, verificationPath, requiresManualVerification, isHistoricalStudentReview } from "./trust.ts";
 
 const originalFetch = globalThis.fetch;
 const originalBase = process.env.VITE_API_BASE_URL;
@@ -95,4 +95,16 @@ test("viewer rejects non-raster, wrong-page and invalid preview responses", asyn
     globalThis.fetch = async () => json(body);
     await assert.rejects(trustApi.preview("synthetic", "nin_evidence", 1, 1), /invalid document preview/);
   }
+});
+
+test("only provider and inspector roles require document checks; student history is not actionable", () => {
+  for (const role of ["landlord", "agent", "inspector"] as const) {
+    assert.equal(requiresManualVerification(role), true);
+    assert.equal(isHistoricalStudentReview(role), false);
+  }
+  for (const role of ["student", "seeker"] as const) {
+    assert.equal(requiresManualVerification(role), false);
+    assert.equal(isHistoricalStudentReview(role), true);
+  }
+  assert.equal(requiresManualVerification("admin"), false);
 });
