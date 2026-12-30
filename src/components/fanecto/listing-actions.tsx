@@ -132,7 +132,7 @@ export function ListingActions({
           </Button>
         ) : null}
         {canDeleteListing(property, user?.id ?? "", user?.role) && <Button
-          variant="destructive"
+          variant="destructiveQuiet"
           className="h-11"
           disabled={busy}
           onClick={() => {

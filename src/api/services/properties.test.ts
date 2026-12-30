@@ -57,6 +57,38 @@ describe("property mapping", () => {
     );
     assert.equal(row.photos?.[0]?.isCover, true);
     assert.equal(row.images[0], "https://cdn.example/a.jpg");
+    assert.equal(row.photos?.[0]?.thumbUrl, null);
+    assert.equal(row.photos?.[0]?.mediumUrl, null);
+  });
+
+  it("keeps optional resized image variants and falls back when they are missing", () => {
+    const row = toProperty(
+      dto({
+        images: [
+          {
+            id: "img-a",
+            url: "https://cdn.example/a.jpg",
+            is_cover: true,
+            sort_order: 0,
+            thumb_url: "https://cdn.example/a-thumb.webp",
+            medium_url: "https://cdn.example/a-medium.webp",
+          },
+          {
+            id: "img-b",
+            url: "https://cdn.example/b.jpg",
+            is_cover: false,
+            sort_order: 1,
+            thumb_url: null,
+            mediumUrl: "https://cdn.example/b-medium.webp",
+          },
+        ],
+      }),
+    );
+    assert.equal(row.photos?.[0]?.thumbUrl, "https://cdn.example/a-thumb.webp");
+    assert.equal(row.photos?.[0]?.mediumUrl, "https://cdn.example/a-medium.webp");
+    assert.equal(row.photos?.[1]?.thumbUrl, null);
+    assert.equal(row.photos?.[1]?.mediumUrl, "https://cdn.example/b-medium.webp");
+    assert.equal(row.images[0], "https://cdn.example/a.jpg");
   });
 
   it("maps agent-management fields used by inventory and public cards", () => {

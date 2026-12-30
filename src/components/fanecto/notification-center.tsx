@@ -12,6 +12,7 @@ import { relativeTime } from "@/lib/fanecto/format";
 import { useCurrentFanectoUser, useFanecto } from "@/lib/fanecto/store";
 import { ChatPersonName } from "@/components/fanecto/chat-person-name";
 import { mergeChatPerson } from "@/lib/fanecto/chat-verification";
+import { rewriteAdminInboxHref } from "@/lib/fanecto/admin-links";
 import { cn } from "@/lib/utils";
 
 export function NotificationCenter({ dark }: { dark?: boolean }) {
@@ -74,7 +75,7 @@ export function NotificationCenter({ dark }: { dark?: boolean }) {
             </li>
           ) : (
             notifications.map((n) => {
-              const conversationId = n.href?.match(/[?&]c=([^&]+)/)?.[1];
+              const conversationId = n.href?.match(/[?&](?:c|id)=([^&]+)/)?.[1];
               const conversation = conversationId
                 ? conversations.find((row) => row.id === decodeURIComponent(conversationId))
                 : undefined;
@@ -90,7 +91,7 @@ export function NotificationCenter({ dark }: { dark?: boolean }) {
               return (
               <li key={n.id}>
                 <a
-                  href={n.href ?? "/"}
+                  href={n.href ? rewriteAdminInboxHref(n.href) : "/"}
                   className={cn(
                     "block rounded-xl px-3 py-3",
                     dark
@@ -118,7 +119,7 @@ export function NotificationCenter({ dark }: { dark?: boolean }) {
                   </p>
                   <p
                     className={cn(
-                      "mt-1 text-[11px]",
+                      "mt-1 text-xs",
                       dark ? "text-ops-muted" : "text-muted-foreground",
                     )}
                   >

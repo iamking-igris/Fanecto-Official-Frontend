@@ -42,6 +42,10 @@ export interface PropertyPhoto {
   url: string;
   isCover: boolean;
   sortOrder: number;
+  /** ~480px WebP card/thumbnail variant. Absent until the backend ships it. */
+  thumbUrl?: string | null;
+  /** ~1280px WebP gallery/detail variant. Absent until the backend ships it. */
+  mediumUrl?: string | null;
 }
 
 /** Public person card used on listings, inquiries, and agreements. */

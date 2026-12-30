@@ -88,7 +88,7 @@ function ResultRow({
         ) : null}
       </span>
       {item.badge ? (
-        <span className="rounded-full bg-ops-foreground/10 px-2 py-0.5 text-[10px] uppercase tracking-wide">
+        <span className="rounded-full bg-ops-foreground/10 px-2 py-0.5 text-xs uppercase tracking-wide">
           {item.badge}
         </span>
       ) : null}
@@ -213,7 +213,7 @@ export function AdminSearch({ mobile = false }: { mobile?: boolean }) {
           placeholder="Search people, listings, payments…"
           className="border-0 bg-transparent text-ops-foreground shadow-none focus-visible:ring-0"
         />
-        <kbd className="hidden rounded border border-ops-foreground/15 px-1.5 py-0.5 text-[10px] text-ops-muted sm:inline">
+        <kbd className="hidden rounded border border-ops-foreground/15 px-1.5 py-0.5 text-xs text-ops-muted sm:inline">
           Esc
         </kbd>
       </div>
@@ -256,7 +256,7 @@ export function AdminSearch({ mobile = false }: { mobile?: boolean }) {
         ) : (
           groups.map((group) => (
             <div key={group.type} className="mb-2">
-              <p className="px-3 py-1 text-[10px] font-semibold uppercase tracking-wider text-ops-muted">
+              <p className="px-3 py-1 text-xs font-semibold uppercase tracking-wider text-ops-muted">
                 {group.label}
               </p>
               {group.items.map((item) => {
@@ -297,7 +297,7 @@ export function AdminSearch({ mobile = false }: { mobile?: boolean }) {
         >
           <Search className="size-4" />
           <span className="truncate">Search Control Centre</span>
-          <kbd className="ml-auto rounded border border-ops-foreground/15 px-1.5 py-0.5 text-[10px]">
+          <kbd className="ml-auto rounded border border-ops-foreground/15 px-1.5 py-0.5 text-xs">
             ⌘K
           </kbd>
         </button>

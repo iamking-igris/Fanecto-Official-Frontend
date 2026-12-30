@@ -21,7 +21,8 @@ export const ADMIN_ROUTES = {
   refunds: "/admin/refunds",
   revenue: "/admin/revenue",
   communications: "/admin/communications",
-  messages: "/admin/messages",
+  /** Admin inbox lives on Communication Oversight. `/admin/messages` redirects there. */
+  messages: "/admin/communications",
   support: "/admin/support",
   reports: "/admin/reports",
   disputes: "/admin/disputes",
@@ -56,8 +57,22 @@ export function adminUserHref(userId: string | null | undefined): string | null 
 
 export function adminMessagesHref(conversationId?: string | null): string {
   const id = typeof conversationId === "string" ? conversationId.trim() : "";
-  if (!id) return ADMIN_ROUTES.messages;
-  return `${ADMIN_ROUTES.messages}?c=${encodeURIComponent(id)}`;
+  if (!id) return ADMIN_ROUTES.communications;
+  return `${ADMIN_ROUTES.communications}?id=${encodeURIComponent(id)}`;
+}
+
+function conversationIdFromSearch(search: string): string {
+  const params = new URLSearchParams(search.startsWith("?") ? search.slice(1) : search);
+  return (params.get("id") || params.get("c") || "").trim();
+}
+
+/** Old admin inbox URLs resolve to Communication Oversight. */
+export function rewriteAdminInboxHref(href: string): string {
+  const { path, search } = splitHref(href);
+  if (path === "/admin/messages" || path === "/admin/inbox" || path.startsWith("/admin/messages/") || path.startsWith("/admin/inbox/")) {
+    return adminMessagesHref(conversationIdFromSearch(search));
+  }
+  return href;
 }
 
 export function adminSupportHref(ticketId?: string | null): string {
@@ -105,13 +120,18 @@ export function resolveAdminHref(href: unknown, fallbackKey?: string): string | 
   const { path, search } = splitHref(href);
   if (!path) return fallbackKey ? (ATTENTION_HREFS[fallbackKey] ?? null) : null;
   if (path === ADMIN_ROUTES.reports) return ADMIN_ROUTES.disputes;
+  if (path === "/admin/messages" || path === "/admin/inbox" || path.startsWith("/admin/messages/") || path.startsWith("/admin/inbox/")) {
+    return adminMessagesHref(conversationIdFromSearch(search));
+  }
   if (KNOWN_HREFS.has(path)) return withSearch(path, search);
   if (path.startsWith(`${ADMIN_ROUTES.users}/`) && path !== ADMIN_ROUTES.users) {
     return path;
   }
   if (path.startsWith(`${ADMIN_ROUTES.disputes}/`)) return path;
   if (path.startsWith(`${ADMIN_ROUTES.agreements}/`)) return path;
-  if (path.startsWith(`${ADMIN_ROUTES.messages}`)) return withSearch(ADMIN_ROUTES.messages, search);
+  if (path.startsWith("/admin/messages") || path.startsWith("/admin/inbox")) {
+    return adminMessagesHref(conversationIdFromSearch(search));
+  }
   if (path.startsWith(`${ADMIN_ROUTES.support}`)) return withSearch(ADMIN_ROUTES.support, search);
   return fallbackKey ? (ATTENTION_HREFS[fallbackKey] ?? ADMIN_ROUTES.overview) : null;
 }

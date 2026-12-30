@@ -141,7 +141,7 @@ export function AdminUserProfilePage({ userId }: { userId: string }) {
                   Restore
                 </Button>
               )}
-              <Button variant="destructive" disabled={self} onClick={() => setDialog("delete")}>
+              <Button variant="destructiveQuiet" disabled={self} onClick={() => setDialog("delete")}>
                 Delete permanently
               </Button>
               {data.adminConversationId ? (
@@ -276,8 +276,8 @@ export function AdminUserProfilePage({ userId }: { userId: string }) {
             onOpenChange={(open) => !open && setDialog(null)}
             onSent={(conversationId) => {
               void navigate({
-                to: "/admin/messages",
-                search: { c: conversationId } as never,
+                to: "/admin/communications",
+                search: { id: conversationId } as never,
               });
             }}
           />

@@ -34,7 +34,7 @@ export function PublicShell({ children }: { children: React.ReactNode }) {
                 key={l.to}
                 to={l.to}
                 className={cn(
-                  "relative text-sm text-muted-foreground transition-colors duration-200 hover:text-foreground",
+                  "relative inline-flex min-h-11 items-center px-1.5 py-2 text-sm text-muted-foreground transition-colors duration-200 hover:text-foreground",
                   pathname.startsWith(l.to) && "text-foreground",
                 )}
               >
@@ -75,7 +75,7 @@ export function PublicShell({ children }: { children: React.ReactNode }) {
                 </SheetHeader>
                 <div className="mt-6 flex flex-col gap-4">
                   {links.map((l) => (
-                    <Link key={l.to} to={l.to} className="text-base">
+                    <Link key={l.to} to={l.to} className="flex min-h-11 items-center text-base">
                       {l.label}
                     </Link>
                   ))}
@@ -120,28 +120,28 @@ export function SiteFooter() {
         <div>
           <p className="text-xs font-semibold uppercase tracking-[0.14em] text-muted-foreground">Product</p>
           <ul className="mt-3 space-y-2 text-sm">
-            <li><Link to="/properties" className="transition-colors hover:text-primary">Homes</Link></li>
-            <li><Link to="/roommates" className="transition-colors hover:text-primary">Roommates</Link></li>
-            <li><Link to="/how-it-works" className="transition-colors hover:text-primary">How it works</Link></li>
-            <li><Link to="/pricing" className="transition-colors hover:text-primary">Pricing</Link></li>
+            <li><Link to="/properties" className="inline-flex min-h-11 items-center transition-colors hover:text-primary">Homes</Link></li>
+            <li><Link to="/roommates" className="inline-flex min-h-11 items-center transition-colors hover:text-primary">Roommates</Link></li>
+            <li><Link to="/how-it-works" className="inline-flex min-h-11 items-center transition-colors hover:text-primary">How it works</Link></li>
+            <li><Link to="/pricing" className="inline-flex min-h-11 items-center transition-colors hover:text-primary">Pricing</Link></li>
           </ul>
         </div>
         <div>
           <p className="text-xs font-semibold uppercase tracking-[0.14em] text-muted-foreground">Company</p>
           <ul className="mt-3 space-y-2 text-sm">
-            <li><Link to="/about" className="transition-colors hover:text-primary">About</Link></li>
-            <li><Link to="/faq" className="transition-colors hover:text-primary">FAQ</Link></li>
-            <li><Link to="/contact" className="transition-colors hover:text-primary">Contact</Link></li>
-            <li><Link to="/help" className="transition-colors hover:text-primary">Help & support</Link></li>
+            <li><Link to="/about" className="inline-flex min-h-11 items-center transition-colors hover:text-primary">About</Link></li>
+            <li><Link to="/faq" className="inline-flex min-h-11 items-center transition-colors hover:text-primary">FAQ</Link></li>
+            <li><Link to="/contact" className="inline-flex min-h-11 items-center transition-colors hover:text-primary">Contact</Link></li>
+            <li><Link to="/help" className="inline-flex min-h-11 items-center transition-colors hover:text-primary">Help & support</Link></li>
           </ul>
         </div>
         <div>
           <p className="text-xs font-semibold uppercase tracking-[0.14em] text-muted-foreground">Legal</p>
           <ul className="mt-3 space-y-2 text-sm">
-            <li><Link to="/terms" className="transition-colors hover:text-primary">Terms</Link></li>
-            <li><Link to="/privacy" className="transition-colors hover:text-primary">Privacy</Link></li>
-            <li><Link to="/login" className="transition-colors hover:text-primary">Sign in</Link></li>
-            <li><Link to="/register" className="transition-colors hover:text-primary">Create account</Link></li>
+            <li><Link to="/terms" className="inline-flex min-h-11 items-center transition-colors hover:text-primary">Terms</Link></li>
+            <li><Link to="/privacy" className="inline-flex min-h-11 items-center transition-colors hover:text-primary">Privacy</Link></li>
+            <li><Link to="/login" className="inline-flex min-h-11 items-center transition-colors hover:text-primary">Sign in</Link></li>
+            <li><Link to="/register" className="inline-flex min-h-11 items-center transition-colors hover:text-primary">Create account</Link></li>
           </ul>
         </div>
       </div>

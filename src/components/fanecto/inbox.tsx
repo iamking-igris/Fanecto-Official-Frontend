@@ -34,6 +34,8 @@ import { VoiceRecorder, type VoiceDraft } from "./voice-recorder";
 import { PersonAvatar } from "./person-avatar";
 import { ChatPersonName } from "./chat-person-name";
 import { IdentityVerifiedBadge } from "./badges";
+import { ListingPhoto } from "./listing-photo";
+import { listingCoverPhoto } from "@/lib/fanecto/listing-image";
 import { ReportMessageMenu } from "./report-dispute";
 import { mergeChatPerson, shouldShowIdentityVerifiedBadge, shouldShowMessageSenderName } from "@/lib/fanecto/chat-verification";
 import { usePresence } from "@/lib/fanecto/presence";
@@ -239,7 +241,7 @@ export function Inbox({ initialId }: { initialId?: string }) {
     if (user.role === "landlord") return "/landlord/messages";
     if (user.role === "agent") return "/agent/messages";
     if (user.role === "inspector") return "/inspector/messages";
-    if (user.role === "admin") return "/admin/messages";
+    if (user.role === "admin") return "/admin/communications";
     return "/messages";
   }, [user]);
 
@@ -275,6 +277,7 @@ export function Inbox({ initialId }: { initialId?: string }) {
   useEffect(() => {
     if (!urlId) {
       setInvalidId(false);
+      setMobileChat(false);
       if (!localActive && conversations[0]) {
         setLocalActive(conversations[0].id);
       }
@@ -703,12 +706,28 @@ export function Inbox({ initialId }: { initialId?: string }) {
     !sending && !recording &&
     (Boolean(draft.trim()) || pendingFiles.length > 0 || Boolean(voicePreview));
 
+  useEffect(() => {
+    const viewport = window.visualViewport;
+    if (!viewport) return;
+    const sync = () => {
+      document.documentElement.style.setProperty("--inbox-vvh", `${Math.round(viewport.height)}px`);
+    };
+    sync();
+    viewport.addEventListener("resize", sync);
+    viewport.addEventListener("scroll", sync);
+    return () => {
+      viewport.removeEventListener("resize", sync);
+      viewport.removeEventListener("scroll", sync);
+      document.documentElement.style.removeProperty("--inbox-vvh");
+    };
+  }, []);
+
   return (
     <div
       className={cn(
         "flex overflow-hidden rounded-2xl border border-border bg-card",
-        /* Fill page under app header + mobile bottom nav */
-        "h-[calc(100dvh-9rem-env(safe-area-inset-bottom))] min-h-0",
+        /* Fill page under app header + mobile bottom nav, and shrink with the keyboard */
+        "h-[calc(var(--inbox-vvh,100dvh)-9rem-env(safe-area-inset-bottom))] min-h-0",
         "lg:h-[calc(100dvh-5rem)]",
       )}
     >
@@ -723,7 +742,7 @@ export function Inbox({ initialId }: { initialId?: string }) {
           <div className="flex items-center justify-between">
             <h1 className="text-sm font-semibold tracking-tight">Inbox</h1>
             {user.role==="landlord" && <SafetyButton/>}
-            <span className="text-[11px] text-muted-foreground">{conversations.length}</span>
+            <span className="text-xs text-muted-foreground">{conversations.length}</span>
           </div>
           <div className="relative">
             <Search className="pointer-events-none absolute left-2.5 top-1/2 size-3.5 -translate-y-1/2 text-muted-foreground" />
@@ -734,33 +753,45 @@ export function Inbox({ initialId }: { initialId?: string }) {
               className="h-8 border-0 bg-secondary/70 pl-8 text-sm shadow-none focus-visible:ring-1"
             />
           </div>
-          <div className="flex flex-wrap gap-1">
-            {(user?.role === "admin"
-              ? (["all", "unread", "support"] as const)
-              : (["all", "unread", "rental", "inspection", "roommate"] as const)
-            ).map((f) => (
-              <button
-                key={f}
-                type="button"
-                onClick={() => setFilter(f)}
-                className={cn(
-                  "rounded-md px-2 py-0.5 text-[10px] font-medium uppercase tracking-wide",
-                  filter === f
-                    ? "bg-foreground text-background"
-                    : "bg-secondary text-muted-foreground hover:text-foreground",
-                )}
-              >
-                {f === "rental"
-                  ? "Rentals"
-                  : f === "inspection"
-                    ? "Inspections"
-                    : f === "roommate"
-                      ? "Roommates"
-                      : f === "support"
-                        ? "Support"
-                        : f}
-              </button>
-            ))}
+          <div className="relative">
+            <div
+              className="flex snap-x snap-mandatory gap-1.5 overflow-x-auto pb-0.5 [-ms-overflow-style:none] [scrollbar-width:none] [&::-webkit-scrollbar]:hidden"
+              role="tablist"
+              aria-label="Inbox filters"
+            >
+              {(user?.role === "admin"
+                ? (["all", "unread", "support"] as const)
+                : (["all", "unread", "rental", "inspection", "roommate"] as const)
+              ).map((f) => (
+                <button
+                  key={f}
+                  type="button"
+                  role="tab"
+                  aria-selected={filter === f}
+                  onClick={() => setFilter(f)}
+                  className={cn(
+                    "inline-flex min-h-11 shrink-0 snap-start items-center rounded-full px-3.5 text-sm font-medium",
+                    filter === f
+                      ? "bg-foreground text-background"
+                      : "bg-secondary text-muted-foreground hover:text-foreground",
+                  )}
+                >
+                  {f === "all"
+                    ? "All"
+                    : f === "unread"
+                      ? "Unread"
+                      : f === "rental"
+                        ? "Rentals"
+                        : f === "inspection"
+                          ? "Inspections"
+                          : f === "roommate"
+                            ? "Roommates"
+                            : "Support"}
+                </button>
+              ))}
+            </div>
+            <div className="pointer-events-none absolute inset-y-0 left-0 w-5 bg-gradient-to-r from-card to-transparent" />
+            <div className="pointer-events-none absolute inset-y-0 right-0 w-5 bg-gradient-to-l from-card to-transparent" />
           </div>
         </div>
 
@@ -832,11 +863,11 @@ export function Inbox({ initialId }: { initialId?: string }) {
                               )}
                             />
                           )}
-                          <span className="shrink-0 text-[10px] text-muted-foreground">
+                          <span className="shrink-0 text-xs text-muted-foreground">
                             {relativeTime(c.updatedAt)}
                           </span>
                         </div>
-                        <p className="truncate text-[10px] text-muted-foreground">
+                        <p className="truncate text-xs text-muted-foreground">
                           {contextLabel(c.context)}
                         </p>
                         <p
@@ -872,11 +903,11 @@ export function Inbox({ initialId }: { initialId?: string }) {
             <header className="flex shrink-0 items-center gap-2 border-b border-border px-3 py-2.5">
               <button
                 type="button"
-                className="flex size-8 items-center justify-center rounded-lg hover:bg-secondary md:hidden"
+                className="flex size-11 items-center justify-center rounded-lg hover:bg-secondary md:hidden"
                 onClick={() => {
                   setRecording(false);
                   setMobileChat(false);
-                  void navigate({ to: pathname.split("?")[0] || messagesBase, search: {} as Record<string, never> });
+                  void navigate({ to: messagesBase, search: {} as Record<string, never> });
                 }}
                 disabled={sending}
                 aria-label="Back to inbox"
@@ -899,21 +930,21 @@ export function Inbox({ initialId }: { initialId?: string }) {
                     person={other}
                     nameClassName="text-sm font-semibold"
                   />
-                  <p className="flex min-w-0 items-center gap-1.5 truncate text-[11px] text-muted-foreground">
-                    <span className="truncate">
+                  <p className="flex min-w-0 items-center gap-1.5 text-xs text-muted-foreground">
+                    <span className="min-w-0 truncate">
                       {contextLabel(conv.context)}
                       {other?.role ? ` · ${peerRoleLabel(other.role, conv.context)}` : ""}
                     </span>
                     {shouldShowIdentityVerifiedBadge(other) ? <IdentityVerifiedBadge compact /> : null}
                   </p>
                   {(activeActivity || activePresence?.online || activePresence?.last_seen) && (
-                    <div className="truncate text-[11px] text-muted-foreground"><PresenceLabel peer={activePresence} activity={activeActivity} /></div>
+                    <div className="truncate text-xs text-muted-foreground"><PresenceLabel peer={activePresence} activity={activeActivity} /></div>
                   )}
                 </div>
               </Link>
               <button
                 type="button"
-                className="flex size-9 shrink-0 items-center justify-center rounded-lg hover:bg-secondary lg:hidden"
+                className="flex size-11 shrink-0 items-center justify-center rounded-lg hover:bg-secondary lg:hidden"
                 onClick={() => setDetailsOpen(true)}
                 aria-label="Conversation details"
               >
@@ -978,7 +1009,7 @@ export function Inbox({ initialId }: { initialId?: string }) {
             ) : null}
 
             {conv.context === "inspection" && inspection && !inspection.paidAt ? (
-              <p className="shrink-0 border-b border-border bg-secondary/40 px-3 py-1.5 text-[11px] text-muted-foreground">
+              <p className="shrink-0 border-b border-border bg-secondary/40 px-3 py-1.5 text-xs text-muted-foreground">
                 Keep negotiating and paying through Fanecto so your inspection and payment stay protected.
               </p>
             ) : null}
@@ -994,12 +1025,12 @@ export function Inbox({ initialId }: { initialId?: string }) {
               <div className="flex shrink-0 items-center gap-2 border-b border-border bg-secondary/50 px-3 py-2">
                 <Pin className="size-4 shrink-0 text-primary" />
                 <button type="button" onClick={() => jumpTo(conv.pinnedMessage!.id)} className="min-w-0 flex-1 text-left">
-                  <span className="flex min-w-0 items-center gap-1 truncate text-[10px] font-semibold text-muted-foreground">
+                  <span className="flex min-w-0 items-center gap-1 truncate text-xs font-semibold text-muted-foreground">
                     Pinned message ·
                     <ChatPersonName
                       name={participantName(conv.pinnedMessage.senderId)}
                       person={mergeChatPerson(conv.pinnedMessage.senderId, conv.participantProfiles?.[conv.pinnedMessage.senderId], users.find(u => u.id === conv.pinnedMessage!.senderId), conv.participantNames?.[conv.pinnedMessage.senderId])}
-                      nameClassName="text-[10px] font-semibold"
+                      nameClassName="text-xs font-semibold"
                     />
                   </span>
                   <span className="block truncate text-xs">{conv.pinnedMessage.body}</span>
@@ -1042,7 +1073,7 @@ export function Inbox({ initialId }: { initialId?: string }) {
                     if (m.kind === "system") {
                       return (
                         <div key={m.id} className="flex justify-center py-1">
-                          <span className="rounded-full bg-secondary/80 px-3 py-1 text-[11px] text-muted-foreground">
+                          <span className="rounded-full bg-secondary/80 px-3 py-1 text-xs text-muted-foreground">
                             {m.body}
                           </span>
                         </div>
@@ -1055,7 +1086,7 @@ export function Inbox({ initialId }: { initialId?: string }) {
                           className={cn("flex w-full min-w-0 flex-col", mine ? "items-end" : "items-start")}
                         >
                           {showTime ? (
-                            <span className="mb-1 mt-2 text-[10px] text-muted-foreground">
+                            <span className="mb-1 mt-2 text-xs text-muted-foreground">
                               {formatDateTime(m.createdAt)}
                             </span>
                           ) : null}
@@ -1069,7 +1100,7 @@ export function Inbox({ initialId }: { initialId?: string }) {
                         onReply={canCompose && !sending && !recording ? () => startReply(m) : undefined}
                       >
                         {showTime ? (
-                          <span className="mb-1 mt-2 text-[10px] text-muted-foreground">
+                          <span className="mb-1 mt-2 text-xs text-muted-foreground">
                             {formatDateTime(m.createdAt)}
                           </span>
                         ) : null}
@@ -1078,7 +1109,7 @@ export function Inbox({ initialId }: { initialId?: string }) {
                             name={senderPerson?.displayName || participantName(m.senderId)}
                             person={senderPerson}
                             className="mb-0.5 px-1"
-                            nameClassName="text-[11px] font-semibold text-muted-foreground"
+                            nameClassName="text-xs font-semibold text-muted-foreground"
                           />
                         ) : null}
                         <div
@@ -1127,7 +1158,7 @@ export function Inbox({ initialId }: { initialId?: string }) {
                         <div className="flex max-w-full items-center gap-1 text-muted-foreground">
                           {canCompose ? <>
                             <button type="button" aria-label={m.likedByMe ? "Remove like" : "Like message"} aria-pressed={Boolean(m.likedByMe)} title={m.likedByMe ? "Remove like" : "Like message"} disabled={interactionBusy} onClick={() => void toggleLike(m)} className={cn("flex h-8 min-w-8 items-center justify-center gap-1 rounded-md px-1 hover:bg-secondary", m.likedByMe && "text-primary")}>
-                              <Heart className={cn("size-3.5", m.likedByMe && "fill-current")} />{Boolean(m.likeCount) && <span className="text-[11px]">{m.likeCount}</span>}
+                              <Heart className={cn("size-3.5", m.likedByMe && "fill-current")} />{Boolean(m.likeCount) && <span className="text-xs">{m.likeCount}</span>}
                             </button>
                             <button type="button" aria-label="Reply to message" title="Reply" onClick={() => startReply(m)} className="grid size-8 place-items-center rounded-md hover:bg-secondary"><Reply className="size-3.5" /></button>
                             <button type="button" aria-label={conv.pinnedMessage?.id === m.id ? "Unpin message" : "Pin message"} title={conv.pinnedMessage?.id === m.id ? "Unpin" : "Pin"} disabled={interactionBusy} onClick={() => void togglePin(m.id, conv.pinnedMessage?.id !== m.id)} className={cn("grid size-8 place-items-center rounded-md hover:bg-secondary", conv.pinnedMessage?.id === m.id && "text-primary")}><Pin className="size-3.5" /></button>
@@ -1136,7 +1167,7 @@ export function Inbox({ initialId }: { initialId?: string }) {
                           {!mine ? <ReportMessageMenu messageId={m.id} againstUserId={m.senderId} /> : null}
                         </div>
                         {m.warning ? (
-                          <p className="mt-0.5 max-w-[min(85%,24rem)] text-[10px] text-destructive">
+                          <p className="mt-0.5 max-w-[min(85%,24rem)] text-xs text-destructive">
                             {m.warning}
                           </p>
                         ) : null}
@@ -1162,7 +1193,7 @@ export function Inbox({ initialId }: { initialId?: string }) {
               nearBottomRef.current = true; setNearBottom(true);
             }}>Jump to latest</button>}
             {/* Composer */}
-            <div className="shrink-0 border-t border-border bg-card px-3 py-2 pb-[max(0.5rem,env(safe-area-inset-bottom))]">
+            <div className="shrink-0 border-t border-border bg-card px-3 py-2 pb-[max(0.75rem,env(safe-area-inset-bottom))]">
               {caseDraft && canCompose && (
                 <div className="mb-2 flex items-center gap-2 rounded-lg border-l-2 border-primary bg-secondary/60 p-2">
                   <FileText className="size-4 shrink-0 text-primary" />
@@ -1301,7 +1332,7 @@ export function Inbox({ initialId }: { initialId?: string }) {
                     type="button"
                     size="icon"
                     variant="ghost"
-                    className="size-10 shrink-0"
+                    className="size-11 shrink-0"
                     disabled={!canCompose || sending || recording}
                     onClick={() => fileInputRef.current?.click()}
                     aria-label="Attach file"
@@ -1309,7 +1340,7 @@ export function Inbox({ initialId }: { initialId?: string }) {
                     <Paperclip className="size-4" />
                   </Button>
                   {user.role === "admin" && conv.context === "support" && (
-                    <Button type="button" variant="ghost" size="icon" className="size-10 shrink-0" disabled={!canCompose || sending || recording} onClick={() => void openCasePicker()} aria-label="Tag report or dispute" title="Tag a case"><FileText className="size-4" /></Button>
+                    <Button type="button" variant="ghost" size="icon" className="size-11 shrink-0" disabled={!canCompose || sending || recording} onClick={() => void openCasePicker()} aria-label="Tag report or dispute" title="Tag a case"><FileText className="size-4" /></Button>
                   )}
                   <textarea
                     ref={composerRef}
@@ -1329,15 +1360,15 @@ export function Inbox({ initialId }: { initialId?: string }) {
                     placeholder={canCompose ? "Write a message…" : "Messaging unavailable"}
                     disabled={!canCompose} readOnly={sending}
                     aria-label="Write a message"
-                    className="[field-sizing:content] max-h-28 min-h-10 min-w-0 flex-1 resize-none rounded-xl border-0 bg-secondary/60 px-3 py-2.5 text-sm shadow-none outline-none focus-visible:ring-1 focus-visible:ring-ring"
+                    className="[field-sizing:content] max-h-28 min-h-11 min-w-0 flex-1 resize-none rounded-xl border-0 bg-secondary/60 px-3 py-2.5 text-base shadow-none outline-none focus-visible:ring-1 focus-visible:ring-ring"
                   />
                   {draft.trim() || pendingFiles.length ? (
-                    <Button type="submit" size="icon" className="size-10 shrink-0 rounded-full"
+                    <Button type="submit" size="icon" className="size-11 shrink-0 rounded-full"
                       onMouseDown={e=>e.preventDefault()} disabled={!canSend} aria-label="Send">
                       {sending ? <LoaderCircle className="size-4 animate-spin" /> : <Send className="chat-send size-4" />}
                     </Button>
                   ) : (
-                    <Button type="button" size="icon" className="size-10 shrink-0 rounded-full"
+                    <Button type="button" size="icon" className="size-11 shrink-0 rounded-full"
                       disabled={!canCompose || sending}
                       onClick={() => { setVoiceError(null); setRecording(true); }}
                       aria-label="Record voice note">
@@ -1361,7 +1392,7 @@ export function Inbox({ initialId }: { initialId?: string }) {
         className="hidden min-h-0 w-64 shrink-0 flex-col border-l border-border bg-secondary/20 lg:flex xl:w-72"
       >
         <div className="border-b border-border px-3 py-2.5">
-          <p className="text-[11px] font-semibold uppercase tracking-wider text-muted-foreground">
+          <p className="text-xs font-semibold uppercase tracking-wider text-muted-foreground">
             Details
           </p>
         </div>
@@ -1525,7 +1556,7 @@ function InspectionTimeline({ inspectionId }: { inspectionId: string }) {
         ))}
       </ol>
       {latest ? (
-        <p className="text-[11px] text-muted-foreground">
+        <p className="text-xs text-muted-foreground">
           Latest payment request is in the chat thread.
         </p>
       ) : null}
@@ -1767,7 +1798,7 @@ function DetailsBody({
               <span>{other.role}</span>
               {shouldShowIdentityVerifiedBadge(other) ? <IdentityVerifiedBadge compact /> : null}
             </p>
-            <p className="text-[11px] text-primary">View profile</p>
+            <p className="text-xs text-primary">View profile</p>
           </div>
         </Link>
       ) : null}
@@ -1791,7 +1822,7 @@ function DetailsBody({
                     <PersonAvatar name={name} src={person?.avatar} />
                     <div className="min-w-0">
                       <ChatPersonName name={name} person={person} nameClassName="text-sm font-medium" />
-                      <p className="text-[11px] capitalize text-muted-foreground">{person?.role}</p>
+                      <p className="text-xs capitalize text-muted-foreground">{person?.role}</p>
                     </div>
                   </Link>
                 </li>
@@ -1804,7 +1835,15 @@ function DetailsBody({
       {conv.context === "rental" && property ? (
         <div className="overflow-hidden rounded-xl border border-border bg-card">
           {property.images[0] ? (
-            <img src={property.images[0]} alt="" className="aspect-[16/10] w-full object-cover" />
+            <ListingPhoto
+              photo={listingCoverPhoto(property) ?? { url: property.images[0] }}
+              alt=""
+              size="thumb"
+              sizes="280px"
+              width={480}
+              height={300}
+              className="aspect-[16/10] w-full object-cover"
+            />
           ) : null}
           <div className="space-y-1 p-3">
             <p className="text-sm font-medium leading-snug">{property.title}</p>
@@ -1854,9 +1893,13 @@ function DetailsBody({
           {roommateListing ? (
             <>
               {roommateListing.images?.[0] ? (
-                <img
+                <ListingPhoto
                   src={roommateListing.images[0]}
                   alt=""
+                  size="thumb"
+                  sizes="280px"
+                  width={480}
+                  height={300}
                   className="aspect-[16/10] w-full rounded-lg object-cover"
                 />
               ) : null}

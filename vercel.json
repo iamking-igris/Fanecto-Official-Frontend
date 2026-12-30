@@ -15,5 +15,29 @@
         }
       ]
     }
+  ],
+  "redirects": [
+    {
+      "source": "/",
+      "has": [
+        {
+          "type": "host",
+          "value": "fanecto.vercel.app"
+        }
+      ],
+      "destination": "https://fanecto.com/",
+      "permanent": true
+    },
+    {
+      "source": "/:path*",
+      "has": [
+        {
+          "type": "host",
+          "value": "fanecto.vercel.app"
+        }
+      ],
+      "destination": "https://fanecto.com/:path*",
+      "permanent": true
+    }
   ]
 }

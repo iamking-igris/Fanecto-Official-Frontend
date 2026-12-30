@@ -114,6 +114,10 @@ function Detail() {
               <img
                 src={images[active] ?? images[0]}
                 alt=""
+                width={1280}
+                height={800}
+                fetchPriority="high"
+                decoding="async"
                 className="aspect-[16/10] w-full object-cover"
               />
             </button>
@@ -126,7 +130,7 @@ function Detail() {
                 onClick={() => setActive(i + 1)}
                 className="overflow-hidden rounded-2xl bg-secondary"
               >
-                <img src={src} alt="" className="size-full object-cover" />
+                <img src={src} alt="" loading="lazy" decoding="async" className="size-full object-cover" />
               </button>
             ))}
             {images.length < 2 ? (
@@ -136,10 +140,14 @@ function Detail() {
           {images.length > 1 ? (
             <div className="flex gap-2 overflow-x-auto lg:hidden">
               {images.map((src, i) => (
-                <button key={src} type="button" onClick={() => setActive(i)} className="shrink-0">
+                <button key={src} type="button" onClick={() => setActive(i)} className="flex min-h-11 min-w-11 shrink-0 items-center justify-center" aria-label={`Show photo ${i + 1}`}>
                   <img
                     src={src}
                     alt=""
+                    width={64}
+                    height={64}
+                    loading="lazy"
+                    decoding="async"
                     className={cn(
                       "size-16 rounded-lg object-cover",
                       i === active ? "ring-2 ring-primary" : "opacity-70",
@@ -305,7 +313,7 @@ function Detail() {
 function Info({ label, value }: { label: string; value: string }) {
   return (
     <div className="rounded-xl bg-secondary/60 px-3 py-2.5">
-      <p className="text-[11px] uppercase tracking-[0.1em] text-muted-foreground">{label}</p>
+      <p className="text-xs uppercase tracking-[0.1em] text-muted-foreground">{label}</p>
       <p className="mt-0.5 text-sm font-medium">{value}</p>
     </div>
   );

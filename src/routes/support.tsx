@@ -179,7 +179,7 @@ function SupportPage() {
                   className="w-full px-4 py-3 text-left"
                   onClick={() => setOpenId(openId === a.id ? null : a.id)}
                 >
-                  <p className="text-[11px] font-semibold uppercase tracking-wide text-muted-foreground">
+                  <p className="text-xs font-semibold uppercase tracking-wide text-muted-foreground">
                     {a.category}
                   </p>
                   <p className="font-medium">{a.title}</p>

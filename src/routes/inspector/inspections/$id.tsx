@@ -7,6 +7,8 @@ import { toast } from "sonner";
 import { useMemo, useRef, useState } from "react";
 import { getUploadReadUrl, uploadFile, PROPERTY_VIDEO_ACCEPT } from "@/api/services/uploads";
 import { InspectionMedia, InspectionMediaNotice } from "@/components/fanecto/inspection-media";
+import { ListingPhoto } from "@/components/fanecto/listing-photo";
+import { listingCoverPhoto } from "@/lib/fanecto/listing-image";
 import { InspectionPill } from "@/components/fanecto/status-pill";
 import { FundsStatusBanner, LockedChatBanner } from "@/components/fanecto/inspection-status-banners";
 import {
@@ -339,9 +341,13 @@ function View({ id }: { id: string }) {
       <div className="grid gap-4 lg:grid-cols-3">
         <Card className="space-y-3 p-4 lg:col-span-2">
           {property.images[0] ? (
-            <img
-              src={property.images[0]}
+            <ListingPhoto
+              photo={listingCoverPhoto(property) ?? { url: property.images[0] }}
               alt=""
+              size="medium"
+              sizes="(max-width: 768px) 100vw, 640px"
+              width={1280}
+              height={720}
               className="aspect-[16/9] w-full rounded-xl object-cover"
             />
           ) : null}

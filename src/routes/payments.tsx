@@ -176,7 +176,7 @@ function PaymentsPage() {
                 >
                   <div className="flex flex-wrap items-start justify-between gap-3">
                     <div className="min-w-0">
-                      <p className="text-[11px] font-semibold uppercase tracking-wide text-primary">
+                      <p className="text-xs font-semibold uppercase tracking-wide text-primary">
                         Inspection payment request
                       </p>
                       <p className="mt-1 font-medium leading-snug">{prop?.title ?? "Property"}</p>
@@ -444,13 +444,13 @@ function StatCard({
         emphasize ? "border-primary/30" : "border-border",
       )}
     >
-      <p className="text-[10px] font-semibold uppercase tracking-wide text-muted-foreground sm:text-[11px]">
+      <p className="text-xs font-semibold uppercase tracking-wide text-muted-foreground sm:text-xs">
         {label}
       </p>
       <p className="mt-1 truncate text-base font-semibold tabular-nums tracking-tight sm:text-xl">
         {value}
       </p>
-      <p className="mt-0.5 text-[10px] text-muted-foreground sm:text-xs">{hint}</p>
+      <p className="mt-0.5 text-xs text-muted-foreground sm:text-xs">{hint}</p>
     </div>
   );
 }
@@ -471,7 +471,7 @@ function Chip({
       type="button"
       onClick={onClick}
       className={cn(
-        "rounded-full px-2.5 py-1 text-[11px] font-medium capitalize transition-colors",
+        "inline-flex min-h-11 items-center rounded-full px-3 py-2 text-xs font-medium capitalize transition-colors",
         active
           ? muted
             ? "bg-foreground text-background"

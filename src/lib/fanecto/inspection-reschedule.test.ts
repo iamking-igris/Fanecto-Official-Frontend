@@ -179,6 +179,7 @@ describe("inspection reschedule view model", () => {
     assert.equal(inboxPathForRole("landlord"), "/landlord/messages");
     assert.equal(inboxPathForRole("agent"), "/agent/messages");
     assert.equal(inboxPathForRole("inspector"), "/inspector/messages");
+    assert.equal(inboxPathForRole("admin"), "/admin/communications");
     const withChat = toInspection(
       dto({
         can_chat_inspector: true,

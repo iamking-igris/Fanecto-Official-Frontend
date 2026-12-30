@@ -3,7 +3,7 @@
  * and frontend hrefs. Missing fields become empty values — never throw.
  */
 
-import { ADMIN_ROUTES } from "./admin-links.ts";
+import { ADMIN_ROUTES, resolveAdminHref } from "./admin-links.ts";
 
 export const SEARCH_MIN_CHARS = 2;
 export const SEARCH_DEBOUNCE_MS = 250;
@@ -93,7 +93,7 @@ export function searchResultHref(type: string, id: string): string {
     case "agreement":
       return `${ADMIN_ROUTES.agreements}?id=${safeId}`;
     case "conversation":
-      return `${ADMIN_ROUTES.messages}?c=${safeId}`;
+      return `${ADMIN_ROUTES.communications}?id=${safeId}`;
     default:
       return ADMIN_ROUTES.overview;
   }
@@ -101,7 +101,7 @@ export function searchResultHref(type: string, id: string): string {
 
 function keepHref(href: string, type: string, id: string): string {
   const trimmed = href.trim();
-  if (trimmed.startsWith("/admin")) return trimmed;
+  if (trimmed.startsWith("/admin")) return resolveAdminHref(trimmed) ?? searchResultHref(type, id);
   return searchResultHref(type, id);
 }
 

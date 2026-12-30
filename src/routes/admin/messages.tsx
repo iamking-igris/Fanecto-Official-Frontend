@@ -1,20 +1,18 @@
-import { createFileRoute } from "@tanstack/react-router";
-import { Inbox } from "@/components/fanecto/inbox";
-import { RoleGate } from "@/components/layout/role-gate";
+import { createFileRoute, redirect } from "@tanstack/react-router";
 import { z } from "zod";
 
-const searchSchema = z.object({ c: z.string().optional() });
-
-export const Route = createFileRoute("/admin/messages")({
-  component: Page,
-  validateSearch: searchSchema,
+const searchSchema = z.object({
+  c: z.string().optional(),
+  id: z.string().optional(),
 });
 
-function Page() {
-  const { c } = Route.useSearch();
-  return (
-    <RoleGate allow={["admin"]}>
-      <Inbox initialId={c} />
-    </RoleGate>
-  );
-}
+export const Route = createFileRoute("/admin/messages")({
+  validateSearch: searchSchema,
+  beforeLoad: ({ search }) => {
+    const id = (search.id || search.c || "").trim();
+    throw redirect({
+      to: "/admin/communications",
+      search: id ? { id } : {},
+    });
+  },
+});

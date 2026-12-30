@@ -249,5 +249,6 @@ function inboxNavigation(role: Role | undefined, conversationId: string) {
   if (role === "landlord") return { to: "/landlord/messages" as const, search: { c: conversationId } };
   if (role === "agent") return { to: "/agent/messages" as const, search: { c: conversationId } };
   if (role === "inspector") return { to: "/inspector/messages" as const, search: { c: conversationId } };
+  if (role === "admin") return { to: "/admin/communications" as const, search: { id: conversationId } };
   return { to: "/messages" as const, search: { c: conversationId } };
 }

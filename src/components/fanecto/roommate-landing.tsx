@@ -41,18 +41,18 @@ export function RoommateLanding() {
           <Step title="Browse or post" description="Search by location, housing type and what you’re looking for. Or create your own roommate listing for free.">
             <div className="w-full max-w-[225px] rounded-xl border border-border bg-card p-3 shadow-[var(--shadow-lift)]">
               <div className="flex items-center gap-2 rounded-lg border border-border px-2.5 py-2 text-xs text-muted-foreground"><Search className="size-3.5 text-primary" /> Area or campus</div>
-              <div className="mt-3 flex gap-2.5"><div className="flex size-12 shrink-0 items-center justify-center rounded-lg bg-accent text-primary"><Home className="size-6" /></div><div className="min-w-0 flex-1"><p className="text-xs font-semibold">Shared apartment</p><p className="mt-1 flex items-center gap-1 text-[11px] text-muted-foreground"><MapPin className="size-3" /> Preferred area</p><div className="mt-2 h-1.5 w-24 rounded-full bg-secondary" /></div></div>
+              <div className="mt-3 flex gap-2.5"><div className="flex size-12 shrink-0 items-center justify-center rounded-lg bg-accent text-primary"><Home className="size-6" /></div><div className="min-w-0 flex-1"><p className="text-xs font-semibold">Shared apartment</p><p className="mt-1 flex items-center gap-1 text-xs text-muted-foreground"><MapPin className="size-3" /> Preferred area</p><div className="mt-2 h-1.5 w-24 rounded-full bg-secondary" /></div></div>
             </div>
           </Step>
           <Step title="Send a free request" description="Found a promising post? Send a connection request. The poster can accept or decline before any payment is taken.">
             <div className="w-full max-w-[225px] rounded-xl border border-border bg-card p-3 shadow-[var(--shadow-lift)]">
-              <div className="flex items-center gap-2"><div className="flex size-9 shrink-0 items-center justify-center rounded-full bg-accent text-primary"><Send className="size-4" /></div><div><p className="text-xs font-semibold">Connection request</p><p className="text-[11px] text-muted-foreground">Waiting for a response</p></div></div>
+              <div className="flex items-center gap-2"><div className="flex size-9 shrink-0 items-center justify-center rounded-full bg-accent text-primary"><Send className="size-4" /></div><div><p className="text-xs font-semibold">Connection request</p><p className="text-xs text-muted-foreground">Waiting for a response</p></div></div>
               <div className="mt-3 flex items-center gap-2 rounded-lg bg-success/10 px-2.5 py-2 text-xs font-semibold text-success"><Check className="size-4" /> Request approved</div>
             </div>
           </Step>
           <Step title="Connect and chat" description={`If your request is approved, pay the one-time ${fee} connection fee to unlock chat after payment is confirmed. Discuss the housing details directly.`}>
             <div className="w-full max-w-[225px] rounded-xl border border-border bg-card p-3 shadow-[var(--shadow-lift)]">
-              <div className="flex items-center gap-2"><div className="flex size-9 shrink-0 items-center justify-center rounded-full bg-accent text-primary"><LockKeyhole className="size-4" /></div><div><p className="text-xs font-semibold">Connection unlocked</p><p className="text-[11px] text-muted-foreground">Payment confirmed</p></div></div>
+              <div className="flex items-center gap-2"><div className="flex size-9 shrink-0 items-center justify-center rounded-full bg-accent text-primary"><LockKeyhole className="size-4" /></div><div><p className="text-xs font-semibold">Connection unlocked</p><p className="text-xs text-muted-foreground">Payment confirmed</p></div></div>
               <div className="mt-3 flex justify-end"><span className="rounded-xl rounded-br-sm bg-primary px-2.5 py-2 text-xs text-primary-foreground">Let’s discuss the apartment.</span></div>
               <div className="mt-2 inline-flex items-center gap-1 rounded-xl rounded-bl-sm bg-secondary px-2.5 py-1.5 text-xs"><MessageCircle className="size-3" /> Sounds good!</div>
             </div>

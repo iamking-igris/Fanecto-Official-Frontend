@@ -183,7 +183,7 @@ export function AdminUsersPage() {
                 </Button>
                 <Button
                   size="sm"
-                  variant="destructive"
+                  variant="destructiveQuiet"
                   disabled={self}
                   title={self ? "You cannot delete your own account." : undefined}
                   onClick={() => setAction({ kind: "delete", target })}
@@ -221,8 +221,8 @@ export function AdminUsersPage() {
           onSent={(conversationId) => {
             if (conversationId) {
               void navigate({
-                to: "/admin/messages",
-                search: { c: conversationId } as never,
+                to: "/admin/communications",
+                search: { id: conversationId } as never,
               });
             }
           }}

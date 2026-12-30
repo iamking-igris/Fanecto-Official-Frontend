@@ -236,7 +236,7 @@ function linkedHref(kind: DisputeLinkedRecord["kind"], id: string, admin: boolea
     if (kind === "payment") return `/admin/payments?id=${encoded}`;
     if (kind === "agreement") return `/admin/agreements/${encoded}`;
     if (kind === "review") return `/admin/reviews`;
-    if (kind === "message") return `/admin/messages`;
+    if (kind === "message") return `/admin/communications`;
   }
   if (kind === "property") return `/properties/${encoded}`;
   if (kind === "inspection") return `/inspections?id=${encoded}`;
