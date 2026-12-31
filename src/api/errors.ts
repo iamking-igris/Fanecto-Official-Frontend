@@ -22,6 +22,7 @@ export type ApiErrorKind =
   | "not_found" // 404
   | "conflict" // 409
   | "validation" // 422 (FastAPI pydantic default)
+  | "rate_limited" // 429
   | "server" // 5xx
   | "unknown"; // anything else
 
@@ -40,6 +41,7 @@ export interface ApiErrorInit {
   /** Field-level errors, when the backend supplied them. Shape is provisional. */
   fieldErrors?: ApiFieldError[];
   cause?: unknown;
+  retryAfterSeconds?: number;
 }
 
 export class ApiError extends Error {
@@ -50,6 +52,7 @@ export class ApiError extends Error {
   readonly raw: string | null;
   /** Provisional field errors — not an agreed contract. */
   readonly fieldErrors: ApiFieldError[];
+  readonly retryAfterSeconds?: number;
 
   constructor(init: ApiErrorInit) {
     super(init.message, init.cause === undefined ? undefined : { cause: init.cause });
@@ -58,6 +61,7 @@ export class ApiError extends Error {
     this.status = init.status ?? null;
     this.raw = init.raw ?? null;
     this.fieldErrors = init.fieldErrors ?? [];
+    this.retryAfterSeconds = init.retryAfterSeconds;
   }
 
   /** True when retrying the same request could plausibly succeed. */
@@ -82,6 +86,7 @@ export function kindForStatus(status: number): ApiErrorKind {
   if (status === 404) return "not_found";
   if (status === 409) return "conflict";
   if (status === 422) return "validation";
+  if (status === 429) return "rate_limited";
   if (status >= 500) return "server";
   if (status >= 400) return "unknown";
   return "unknown";
@@ -101,6 +106,7 @@ const KIND_MESSAGE: Record<ApiErrorKind, string> = {
   not_found: "We couldn’t find what you were looking for.",
   conflict: "That change conflicts with the current state. Refresh and try again.",
   validation: "Please check the highlighted fields and try again.",
+  rate_limited: "Too many attempts. Please wait before trying again.",
   server: "Something went wrong on our side. Please try again.",
   unknown: "Something went wrong. Please try again.",
 };
