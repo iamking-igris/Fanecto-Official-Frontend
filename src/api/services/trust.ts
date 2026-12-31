@@ -18,6 +18,7 @@ export interface TrustReview {
 }
 export interface TrustState {
   role: string;
+  identity_required: boolean;
   identity_approved: boolean;
   reviews: TrustReview[];
   properties: { id: string; title: string; status: string }[];
@@ -55,8 +56,17 @@ export function verificationMime(file: Pick<File, "name" | "size" | "type">): st
   return resolved;
 }
 
+/** Manual document review is a provider/inspector requirement, not a badge. */
+export function requiresManualVerification(role: string) {
+  return role === "landlord" || role === "agent" || role === "inspector";
+}
+
+export function isHistoricalStudentReview(role: string) {
+  return role === "student" || role === "seeker";
+}
+
 export function verificationPath(role: string) {
-  return role === "landlord" ? "/landlord/verification" : role === "agent" ? "/agent/verification" : role === "admin" ? "/admin/verification" : "/settings/verification";
+  return role === "student" || role === "seeker" ? "/settings" : role === "landlord" ? "/landlord/verification" : role === "agent" ? "/agent/verification" : role === "admin" ? "/admin/verification" : "/settings/verification";
 }
 
 export function trustError(error: unknown, stage: "upload" | "submit" | "load" | "review") {

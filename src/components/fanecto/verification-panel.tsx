@@ -5,7 +5,7 @@ import { toast } from "sonner";
 import { PageHeader } from "@/components/fanecto/page-header";
 import { SettingsBack } from "@/components/fanecto/settings-ui";
 import { Button } from "@/components/ui/button";
-import { trustApi, documentLabels, trustStatusLabels, trustError, verificationAccept, verificationMime, type TrustReview, type TrustState } from "@/api/services/trust";
+import { trustApi, documentLabels, trustStatusLabels, trustError, verificationAccept, verificationMime, requiresManualVerification, type TrustReview, type TrustState } from "@/api/services/trust";
 import { useCurrentFanectoUser, useFanecto } from "@/lib/fanecto/store";
 import { fetchMe } from "@/api/services/auth";
 import { cn } from "@/lib/utils";
@@ -29,7 +29,7 @@ export function VerificationPanel({ settingsBack = false }: { settingsBack?: boo
   const [scope, setScope] = useState("identity");
   const formRef = useRef<HTMLElement>(null);
   const refresh = useCallback(async () => {
-    if (!user?.id || user.role === "admin") return;
+    if (!user?.id || !requiresManualVerification(user.role)) return;
     setLoading(true); setError("");
     try {
       const state = await trustApi.mine();
@@ -50,13 +50,23 @@ export function VerificationPanel({ settingsBack = false }: { settingsBack?: boo
   if (!user) return null;
   if (user.role === "admin") return <div className="space-y-4"><PageHeader title="Verification" /><Button asChild><Link to="/admin/verification">Open review queue <ArrowRight className="size-4" /></Link></Button></div>;
   const provider = ["landlord", "agent"].includes(user.role);
-  const student = ["student", "seeker"].includes(user.role);
+  if (!requiresManualVerification(user.role)) return <div className="mx-auto max-w-xl space-y-4">
+    {settingsBack && <SettingsBack />}
+    <PageHeader title="Trust & verification" />
+    <section className="rounded-2xl border bg-card p-5 sm:p-6">
+      <div className="mb-3 grid size-11 place-items-center rounded-xl bg-primary/10 text-primary"><ShieldCheck className="size-6" /></div>
+      <h2 className="font-semibold">No document verification required</h2>
+      <p className="mt-2 text-sm text-muted-foreground">Students and apartment seekers do not need to submit identity documents for routine Fanecto account review. Your account security settings remain available.</p>
+      <p className="mt-2 text-sm text-muted-foreground">If you are under 18, involve your parent or guardian in any arrangement that requires their authorisation. <Link to="/support" className="font-medium text-primary underline">Contact support</Link> for help.</p>
+      <Button asChild variant="outline" className="mt-4"><Link to="/settings/security">Account security</Link></Button>
+    </section>
+  </div>;
   const identityReview = data?.reviews.find((r) => r.scope === "identity");
   const review = data?.reviews.find((r) => r.scope === scope);
   const property = data?.properties.find((p) => p.id === scope);
   const allChecks = data ? [identityReview, ...data.properties.map((p) => data.reviews.find((r) => r.scope === p.id))] : [];
   const completed = allChecks.filter((r) => r?.status === "approved").length;
-  const title = scope === "identity" ? student ? "Basic identity" : "Identity verification" : property?.title ?? "Property authority";
+  const title = scope === "identity" ? "Identity verification" : property?.title ?? "Property authority";
   const select = (id: string) => {
     setScope(id);
     if (typeof window !== "undefined" && window.matchMedia("(max-width: 767px)").matches) {
@@ -79,7 +89,7 @@ export function VerificationPanel({ settingsBack = false }: { settingsBack?: boo
       <div className="grid gap-4 md:grid-cols-[minmax(0,0.85fr)_minmax(0,1.15fr)] md:items-start">
         <section className="space-y-3">
           <h2 className="text-sm font-semibold">Required checks</h2>
-          <CheckCard icon={IdCard} title={student ? "Basic identity" : "Identity verification"} description={student ? "Student ID or equivalent · No NIN" : user.role === "inspector" ? "Identity, onboarding and training" : "Confirm who you are"} review={identityReview} selected={scope === "identity"} onClick={() => select("identity")} />
+          <CheckCard icon={IdCard} title="Identity verification" description={user.role === "inspector" ? "Identity, onboarding and training" : "Confirm who you are"} review={identityReview} selected={scope === "identity"} onClick={() => select("identity")} />
           {provider && <>
             <h3 className="pt-1 text-sm font-semibold">Property authority</h3>
             <p className="text-xs leading-relaxed text-muted-foreground">Each property needs its own approval before publishing.</p>
@@ -124,8 +134,7 @@ function SubmitForm({ role, scope, refresh }: { role: string; scope: string; ref
   const [error, setError] = useState("");
   const staged = useRef(new Map<File, string>());
   const agentIdentity = role === "agent" && scope === "identity";
-  const basic = role === "student" || role === "seeker";
-  const kinds = scope !== "identity" ? [role === "landlord" ? "ownership_evidence" : "authority_evidence"] : basic ? ["basic_identity"] : agentIdentity && registered ? ["nin_evidence", "cac_evidence"] : ["nin_evidence"];
+  const kinds = scope !== "identity" ? [role === "landlord" ? "ownership_evidence" : "authority_evidence"] : agentIdentity && registered ? ["nin_evidence", "cac_evidence"] : ["nin_evidence"];
   const ready = adult && ack && (!agentIdentity || registered !== null) && kinds.every((k) => files[k]);
   return <form className="space-y-4" onSubmit={async (e) => {
     e.preventDefault();
@@ -141,7 +150,7 @@ function SubmitForm({ role, scope, refresh }: { role: string; scope: string; ref
   }}>
     <fieldset disabled={busy} className="space-y-4">
       {agentIdentity && <fieldset className="space-y-2 text-sm"><legend className="font-medium">Do you operate as a CAC-registered business?</legend><div className="grid grid-cols-2 gap-2">{[true, false].map((v) => <Button key={String(v)} type="button" variant={registered === v ? "default" : "outline"} aria-pressed={registered === v} onClick={() => setRegistered(v)} className="h-auto min-h-10 whitespace-normal">{v ? "Yes, registered" : "Independent"}</Button>)}</div></fieldset>}
-      <p className="text-sm leading-relaxed text-muted-foreground">{scope !== "identity" ? "Use ownership or management documents, or signed property authority. Redact unrelated personal details." : basic ? "Use a student ID, admission letter or suitable basic ID. Do not submit a NIN." : "Use NIMC-issued identity evidence. Keep the required details readable and redact unnecessary personal details. Do not enter a raw NIN."}</p>
+      <p className="text-sm leading-relaxed text-muted-foreground">{scope !== "identity" ? "Use ownership or management documents, or signed property authority. Redact unrelated personal details." : "Use NIMC-issued identity evidence. Keep the required details readable and redact unnecessary personal details. Do not enter a raw NIN."}</p>
       <label className="flex items-start gap-2.5 rounded-xl border p-3 text-sm leading-relaxed"><input type="checkbox" className="mt-1 size-4 shrink-0 accent-primary" checked={adult} onChange={(e) => setAdult(e.target.checked)} /><span>I am 18 or older. If you are under 18, <Link to="/support" className="font-medium underline">contact support</Link> for guardian-assisted verification before uploading.</span></label>
       {adult && (!agentIdentity || registered !== null) && <div className="space-y-2"><p className="text-sm font-semibold">Required documents</p><p className="text-xs text-muted-foreground">PDF, JPEG, PNG or WebP · up to 20 MB each</p>{kinds.map((kind) => <div key={kind} className="rounded-xl border border-dashed p-3">
         <p className="mb-2 flex items-center gap-2 text-sm font-medium"><FileText className="size-4 shrink-0 text-primary" />{documentLabels[kind]}</p>

@@ -6,7 +6,7 @@ import { Button } from "@/components/ui/button";
 import { PageHeader } from "@/components/fanecto/page-header";
 import { VerificationDocumentViewer } from "@/components/fanecto/verification-document-viewer";
 import { RoleGate } from "@/components/layout/role-gate";
-import { trustApi, documentLabels, trustStatusLabels, trustError, type QueueEntry, type TrustReview } from "@/api/services/trust";
+import { trustApi, documentLabels, trustStatusLabels, trustError, isHistoricalStudentReview, type QueueEntry, type TrustReview } from "@/api/services/trust";
 import { cn } from "@/lib/utils";
 
 export const Route = createFileRoute("/admin/verification")({
@@ -14,9 +14,9 @@ export const Route = createFileRoute("/admin/verification")({
 });
 
 const statusFilters = [{ value: "pending", label: "Awaiting review" }, { value: "all", label: "All submissions" }, ...Object.entries(trustStatusLabels).filter(([s]) => s !== "pending").map(([value, label]) => ({ value, label }))];
-const roles = [{ value: "all", label: "All roles" }, { value: "student", label: "Students" }, { value: "landlord", label: "Landlords" }, { value: "agent", label: "Agents" }, { value: "inspector", label: "Inspectors" }];
+const roles = [{ value: "all", label: "All roles" }, { value: "student", label: "Students / seekers (history)" }, { value: "landlord", label: "Landlords" }, { value: "agent", label: "Agents" }, { value: "inspector", label: "Inspectors" }];
 const scopes = [{ value: "all", label: "All checks" }, { value: "identity", label: "Account identity" }, { value: "property", label: "Property authority" }];
-const roleLabel = (role: string) => role === "seeker" ? "Student" : role.charAt(0).toUpperCase() + role.slice(1);
+const roleLabel = (role: string) => role === "seeker" ? "Apartment seeker" : role.charAt(0).toUpperCase() + role.slice(1);
 const reviewTitle = (entry: QueueEntry) => entry.review.scope === "identity" ? "Account identity" : entry.property_title ?? "Property authority";
 function statusTone(status: TrustReview["status"]) {
   return status === "approved" ? "bg-emerald-500/10 text-emerald-700 dark:text-emerald-400" :
@@ -24,6 +24,7 @@ function statusTone(status: TrustReview["status"]) {
     "bg-destructive/10 text-destructive";
 }
 function ReviewStatus({ review }: { review: TrustReview }) {
+  if (isHistoricalStudentReview(review.role)) return <span className="inline-flex items-center gap-1 rounded-full bg-secondary px-2.5 py-1 text-xs font-medium text-muted-foreground"><Clock3 className="size-3.5" />Historical · no review required</span>;
   return <span className={cn("inline-flex items-center gap-1 rounded-full px-2.5 py-1 text-xs font-medium", statusTone(review.status))}>
     {review.status === "approved" ? <CheckCircle2 className="size-3.5" /> : review.status === "pending" ? <Clock3 className="size-3.5" /> : <AlertCircle className="size-3.5" />}
     {trustStatusLabels[review.status]}
@@ -58,11 +59,11 @@ function TrustQueue() {
     if (window.matchMedia("(max-width: 1023px)").matches) requestAnimationFrame(() => detail.current?.scrollIntoView({ behavior: "smooth", block: "start" }));
   }
   return <div className="space-y-5">
-    <PageHeader title="Verifications" description="Review account identity, property authority and inspector training submissions in one place." actions={<Button variant="outline" onClick={refresh} disabled={rows === null && !error}><RefreshCw className={cn("size-4", rows === null && !error && "animate-spin")} /> Refresh</Button>} />
-    <div className="flex items-start gap-3 rounded-xl border border-primary/20 bg-primary/5 p-4 text-sm"><ShieldCheck className="mt-0.5 size-5 shrink-0 text-primary" /><div><p className="font-medium">Private evidence review</p><p className="mt-0.5 text-muted-foreground">Account and property approvals are independent of the Fanecto Verified badge. Open documents only when reviewing a submission.</p></div></div>
+    <PageHeader title="Verifications" description="Review landlord, agent and inspector identity, property authority and training submissions." actions={<Button variant="outline" onClick={refresh} disabled={rows === null && !error}><RefreshCw className={cn("size-4", rows === null && !error && "animate-spin")} /> Refresh</Button>} />
+    <div className="flex items-start gap-3 rounded-xl border border-primary/20 bg-primary/5 p-4 text-sm"><ShieldCheck className="mt-0.5 size-5 shrink-0 text-primary" /><div><p className="font-medium">Private evidence review</p><p className="mt-0.5 text-muted-foreground">Account and property approvals are independent of the Fanecto Verified badge. Student and apartment seeker submissions are historical and no longer require a decision.</p></div></div>
     <div className="grid grid-cols-1 gap-3 rounded-xl border bg-card p-3 sm:grid-cols-3">
       <Filter label="Status" options={statusFilters} value={filter} change={(v) => { setPage(0); setFilter(v); setSelected(null); }} />
-      <Filter label="Account type" options={roles} value={role} change={(v) => { setPage(0); setRole(v); setSelected(null); }} />
+      <Filter label="Account type" options={roles} value={role} change={(v) => { setPage(0); setRole(v); if (v === "student") setFilter("all"); setSelected(null); }} />
       <Filter label="Verification type" options={scopes} value={scope} change={(v) => { setPage(0); setScope(v); setSelected(null); }} />
     </div>
     {error ? <div role="alert" className="flex flex-wrap items-center gap-3 rounded-xl border border-destructive/25 bg-destructive/5 p-4 text-sm"><AlertCircle className="size-5 shrink-0 text-destructive" /><p className="min-w-0 flex-1">{error}</p><Button variant="outline" size="sm" onClick={refresh}>Retry</Button></div> :
@@ -97,6 +98,7 @@ function ReviewCard({ entry, refresh }: { entry: QueueEntry; refresh: () => void
   const [busy, setBusy] = useState(false);
   const [previewKind, setPreviewKind] = useState<string | null>(null);
   const isInspector = r.role === "inspector" && r.scope === "identity";
+  const historical = isHistoricalStudentReview(r.role);
   const decide = async (action: string) => {
     if (action !== "approve" && !reason.trim()) return;
     if (action === "approve" && (!confirmed || (isInspector && !training))) return;
@@ -114,10 +116,10 @@ function ReviewCard({ entry, refresh }: { entry: QueueEntry; refresh: () => void
       {typeof r.business_registered === "boolean" && <p className="text-xs text-muted-foreground">Registered business: {r.business_registered ? "Yes" : "No"}</p>}
     </div>
     <div className="space-y-4 p-4 sm:p-5">
-      <div className="space-y-2"><h3 className="text-sm font-semibold">Submitted evidence</h3>{r.documents.map((kind) => <Button key={kind} variant="outline" aria-pressed={previewKind === kind} className={cn("h-auto min-h-12 w-full justify-between gap-3 whitespace-normal text-left", previewKind === kind && "border-primary bg-primary/5")} onClick={() => setPreviewKind((current) => current === kind ? null : kind)}><FileLock2 className="size-4 shrink-0 text-primary" /><span className="min-w-0 flex-1 break-words">{documentLabels[kind] ?? kind}</span><span className="flex shrink-0 items-center gap-1 text-xs"><Eye className="size-4" />{previewKind === kind ? "Viewing" : "Preview"}</span></Button>)}</div>
-      {previewKind && <VerificationDocumentViewer key={r.id + ":" + r.revision + ":" + previewKind} review={r} kind={previewKind} onClose={() => setPreviewKind(null)} />}
+      {historical ? <div className="rounded-xl border bg-secondary/30 p-4 text-sm"><p className="font-medium">Historical review</p><p className="mt-1 text-muted-foreground">Previous status: {trustStatusLabels[r.status]}. This role no longer requires a document check. The record is retained for audit and retention purposes; routine document access and decisions are closed.</p></div> : <><div className="space-y-2"><h3 className="text-sm font-semibold">Submitted evidence</h3>{r.documents.map((kind) => <Button key={kind} variant="outline" aria-pressed={previewKind === kind} className={cn("h-auto min-h-12 w-full justify-between gap-3 whitespace-normal text-left", previewKind === kind && "border-primary bg-primary/5")} onClick={() => setPreviewKind((current) => current === kind ? null : kind)}><FileLock2 className="size-4 shrink-0 text-primary" /><span className="min-w-0 flex-1 break-words">{documentLabels[kind] ?? kind}</span><span className="flex shrink-0 items-center gap-1 text-xs"><Eye className="size-4" />{previewKind === kind ? "Viewing" : "Preview"}</span></Button>)}</div>
+      {previewKind && <VerificationDocumentViewer key={r.id + ":" + r.revision + ":" + previewKind} review={r} kind={previewKind} onClose={() => setPreviewKind(null)} />}</>}
       {r.reason && <div className="rounded-lg bg-secondary/60 p-3 text-sm"><p className="font-medium">Previous decision note</p><p className="mt-1 whitespace-pre-wrap break-words text-muted-foreground">{r.reason}</p></div>}
-      {["pending", "approved"].includes(r.status) && <fieldset disabled={busy} className="space-y-3 border-t pt-4">
+      {!historical && ["pending", "approved"].includes(r.status) && <fieldset disabled={busy} className="space-y-3 border-t pt-4">
         <h3 className="font-semibold">Record a decision</h3>
         {r.status === "pending" && <label className="flex items-start gap-2.5 text-sm leading-relaxed"><input type="checkbox" checked={confirmed} onChange={(e) => setConfirmed(e.target.checked)} className="mt-1 size-4 shrink-0 accent-primary" />I have reviewed every required document and confirmed that it supports this submission.</label>}
         {r.status === "pending" && isInspector && <label className="flex items-start gap-2.5 text-sm"><input type="checkbox" checked={training} onChange={(e) => setTraining(e.target.checked)} className="mt-1 size-4 shrink-0 accent-primary" />Inspector onboarding and training are complete.</label>}
