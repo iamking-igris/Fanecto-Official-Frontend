@@ -75,6 +75,45 @@
     line-height: 1.5;
     overflow-x: clip;
     max-width: 100%;
+    min-height: 100dvh;
+    padding: env(safe-area-inset-top) env(safe-area-inset-right)
+      env(safe-area-inset-bottom) env(safe-area-inset-left);
+  }
+
+  /* Keep device cutouts and the gesture area neutral on installed/mobile apps. */
+  html {
+    --app-chrome-surface: var(--color-background);
+  }
+
+  html[data-app-chrome="standard"] {
+    --app-chrome-surface: var(--color-card);
+  }
+
+  html[data-app-chrome="admin"] {
+    --app-chrome-surface: var(--color-ops);
+  }
+
+  html[data-app-chrome], html[data-app-chrome] body {
+    background-color: var(--app-chrome-surface);
+  }
+
+  html[data-app-chrome] body {
+    padding-bottom: 0;
+  }
+
+  html::before {
+    content: "";
+    position: fixed;
+    inset: 0 0 auto;
+    height: env(safe-area-inset-top);
+    background: var(--app-chrome-surface);
+    z-index: 100;
+    pointer-events: none;
+  }
+
+  /* The public header stays below a device's status bar when scrolling. */
+  header.sticky.top-0 {
+    top: env(safe-area-inset-top);
   }
 
   h1,

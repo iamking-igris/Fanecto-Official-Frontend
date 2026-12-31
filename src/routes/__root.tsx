@@ -28,7 +28,7 @@ export const Route = createRootRoute({
     return {
     meta: [
       { charSet: "utf-8" },
-      { name: "viewport", content: "width=device-width, initial-scale=1, viewport-fit=auto" },
+      { name: "viewport", content: "width=device-width, initial-scale=1, viewport-fit=cover" },
       ...seo.meta,
       ...(page.path === "/" ? [{ "script:ld+json": homeStructuredData() }] : []),
       { name: "theme-color", content: siteIdentity.pwaThemeColor },

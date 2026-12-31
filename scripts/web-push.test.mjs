@@ -15,7 +15,14 @@ test("Fanecto manifest provides actual standard and maskable install icons", () 
   const tags = Object.fromEntries(grokPwaHeadTags("Fanecto", config));
   assert.match(tags["theme-color"], /#F4F0EA/);
   assert.match(tags["apple-mobile-web-app-status-bar-style"], /content="default"/);
-  assert.match(readFileSync("src/routes/__root.tsx", "utf8"), /viewport-fit=auto/);
+  assert.match(readFileSync("src/routes/__root.tsx", "utf8"), /viewport-fit=cover/);
+  const css = readFileSync("src/styles.css", "utf8");
+  const shell = readFileSync("src/components/layout/app-shell.tsx", "utf8");
+  assert.match(css, /--app-chrome-surface: var\(--color-ops\)/);
+  assert.match(css, /env\(safe-area-inset-bottom\)/);
+  assert.match(shell, /pb-\[calc\(0\.35rem\+env\(safe-area-inset-bottom\)\)\]/);
+  assert.match(shell, /"#141210" : "#f8fafc"/);
+  assert.match(shell, /"#fffdf9"/);
   for (const icon of manifest.icons) {
     const png = readFileSync("public" + icon.src);
     const size = Number(icon.sizes.split("x")[0]);
