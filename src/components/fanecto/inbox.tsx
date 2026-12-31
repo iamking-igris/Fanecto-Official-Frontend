@@ -727,7 +727,7 @@ export function Inbox({ initialId }: { initialId?: string }) {
       className={cn(
         "flex overflow-hidden rounded-2xl border border-border bg-card",
         /* Fill page under app header + mobile bottom nav, and shrink with the keyboard */
-        "h-[calc(var(--inbox-vvh,100dvh)-9rem-env(safe-area-inset-bottom))] min-h-0",
+        "h-[calc(var(--inbox-vvh,100dvh)-9rem-env(safe-area-inset-top)-env(safe-area-inset-bottom))] min-h-0",
         "lg:h-[calc(100dvh-5rem)]",
       )}
     >
