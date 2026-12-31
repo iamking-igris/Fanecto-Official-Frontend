@@ -31,7 +31,7 @@ import {
   Users,
   Wallet,
 } from "lucide-react";
-import { Fragment, useEffect, useMemo, useState } from "react";
+import { Fragment, useEffect, useLayoutEffect, useMemo, useState } from "react";
 import { Logo } from "@/components/fanecto/logo";
 import { NotificationCenter } from "@/components/fanecto/notification-center";
 import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar";
@@ -263,6 +263,19 @@ export function AppShell({
   const dark = role === "admin";
   const adminTheme = useAdminTheme(dark);
   const invertLogo = adminTheme.dark;
+  // The installed app's system bars should match the mobile navigation, not the brand accent.
+  useLayoutEffect(() => {
+    const root = document.documentElement;
+    const meta = document.querySelector<HTMLMetaElement>('meta[name="theme-color"]');
+    const previous = meta?.content;
+    root.dataset.appChrome = dark ? "admin" : "standard";
+    const colour = dark ? (adminTheme.dark ? "#141210" : "#f8fafc") : "#fffdf9";
+    if (meta) meta.content = colour;
+    return () => {
+      delete root.dataset.appChrome;
+      if (meta && previous !== undefined) meta.content = previous;
+    };
+  }, [dark, adminTheme.dark, pathname]);
   const navigate = useNavigate();
   const [accountOpen, setAccountOpen] = useState(false);
   const [moreOpen, setMoreOpen] = useState(false);
@@ -306,12 +319,12 @@ export function AppShell({
   const moreBadgeCount = moreMenuBadgeCount(moreItems, role, liveBadges);
 
   return (
-    <div className={cn("min-h-dvh bg-background", dark && "bg-ops")}>
+    <div className={cn("min-h-[calc(100dvh-env(safe-area-inset-top))] bg-background", dark && "bg-ops")}>
       <MaintenanceBanner />
       {user && pathname.replace(/\/$/, "") === ROLE_HOME[role] && (
         <DashboardTour key={user.id + role} user={user} items={items} />
       )}
-      <div className="flex min-h-dvh">
+      <div className="flex min-h-[calc(100dvh-env(safe-area-inset-top))]">
         <aside
           className={cn(
             "sticky top-0 hidden h-dvh w-60 shrink-0 flex-col border-r lg:flex",
@@ -402,7 +415,7 @@ export function AppShell({
         <div className="flex min-w-0 flex-1 flex-col">
           <header
             className={cn(
-              "sticky top-0 z-30 flex h-16 items-center justify-between gap-3 border-b px-4",
+              "sticky top-[env(safe-area-inset-top)] z-30 flex h-16 items-center justify-between gap-3 border-b px-4",
               dark
                 ? "border-ops-foreground/10 bg-ops/90 text-ops-foreground backdrop-blur"
                 : "border-border bg-background/90 backdrop-blur",
@@ -517,7 +530,7 @@ export function AppShell({
               "page-enter flex-1",
               pathname.replace(/\/$/, "").endsWith("/messages")
                 ? "px-3 py-2 lg:px-5"
-                : "px-4 py-6 pb-28 lg:px-8 lg:pb-10",
+                : "px-4 py-6 pb-[calc(7rem+env(safe-area-inset-bottom))] lg:px-8 lg:pb-10",
               dark && "text-ops-foreground",
             )}
           >
@@ -545,7 +558,7 @@ export function AppShell({
       <nav
         className={cn(
           "fixed inset-x-0 bottom-0 z-40 grid grid-cols-5 border-t lg:hidden",
-          "pb-[max(0.35rem,env(safe-area-inset-bottom))]",
+          "pb-[calc(0.35rem+env(safe-area-inset-bottom))] pl-[env(safe-area-inset-left)] pr-[env(safe-area-inset-right)]",
           dark
             ? "border-ops-foreground/10 bg-ops text-ops-foreground"
             : "border-border bg-card",
