@@ -21,7 +21,9 @@ test("role-specific verification nav and mobile MIME fallback", () => {
   assert.equal(verificationPath("landlord"), "/landlord/verification");
   assert.equal(verificationPath("agent"), "/agent/verification");
   assert.equal(verificationPath("admin"), "/admin/verification");
-  assert.equal(verificationPath("student"), "/settings/verification");
+  assert.equal(verificationPath("student"), "/settings");
+  assert.equal(verificationPath("seeker"), "/settings");
+  assert.equal(verificationPath("inspector"), "/settings/verification");
   assert.equal(verificationMime(evidence), "application/pdf");
   assert.throws(() => verificationMime({ name: "picture.heic", type: "image/heic", size: 10 }), /PDF/);
   assert.throws(() => verificationMime({ name: "oversized.pdf", type: "application/pdf", size: verificationLimit + 1 }), /20 MB/);
