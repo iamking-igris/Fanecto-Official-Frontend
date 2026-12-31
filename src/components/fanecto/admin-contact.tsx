@@ -162,7 +162,7 @@ function ContactThread({ id, emailReady, onBack, onChange }: {
               row.replies.map((reply) => (
                 <div key={reply.id} className="space-y-2 rounded-xl border border-ops-foreground/15 p-3">
                   <div className="flex flex-wrap items-center justify-between gap-2">
-                    <Badge variant={reply.status === "sent" ? "outline" : reply.status === "failed" ? "destructive" : "secondary"}>{REPLY_STATUS[reply.status]}</Badge>
+                    <Badge variant={reply.status === "sent" ? "outline" : reply.status === "failed" ? "danger" : "secondary"}>{REPLY_STATUS[reply.status]}</Badge>
                     <span className="text-xs text-ops-muted">{formatAdminDateTime(reply.sent_at ?? reply.created_at)}</span>
                   </div>
                   <p className="whitespace-pre-wrap break-words text-sm">{reply.body}</p>
