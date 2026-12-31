@@ -40,6 +40,9 @@ function PrivacyPage() {
           <Section title="Sharing">
             We share information with payment processors as needed to complete transactions, with inspectors for booked visits, and when required by law. Private verification evidence is processed using our hosting and storage providers for review and security. It is not shared with other marketplace users or sent in notification messages. If an external identity verification provider is introduced, we will explain its use and required permissions before processing. We do not sell personal information.
           </Section>
+          <Section title="Sign-in protection and security monitoring">
+            Fanecto uses short-lived, keyed fingerprints of network and sign-in identifiers to limit repeated authentication attempts. We keep aggregate security activity counts for seven days to detect operational issues and abuse, including rejected sign-ins and blocked requests. These monitoring counters do not include passwords, authentication tokens, raw IP addresses or email addresses. Other account and hosting records may have different retention requirements.
+          </Section>
           <Section title="Security and retention">
             Verification documents and decisions are retained only as necessary for trust review, fraud prevention, dispute resolution and applicable legal obligations. We limit access to authorised reviewers. You may request deletion or correction through Settings or Help & Support; some records may need to be retained for legitimate legal or dispute purposes. No storage or review system is risk-free.
           </Section>
