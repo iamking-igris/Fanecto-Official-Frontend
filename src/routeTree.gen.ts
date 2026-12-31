@@ -40,6 +40,7 @@ import { Route as AdminAnnouncementsRouteImport } from './routes/admin/announcem
 import { Route as AdminApiCentreRouteImport } from './routes/admin/api-centre'
 import { Route as AdminAuditLogsRouteImport } from './routes/admin/audit-logs'
 import { Route as AdminCommunicationsRouteImport } from './routes/admin/communications'
+import { Route as AdminContactRouteImport } from './routes/admin/contact'
 import { Route as AdminHealthRouteImport } from './routes/admin/health'
 import { Route as AdminInboxRouteImport } from './routes/admin/inbox'
 import { Route as AdminInspectionsRouteImport } from './routes/admin/inspections'
@@ -269,6 +270,11 @@ const AdminAuditLogsRoute = AdminAuditLogsRouteImport.update({
 const AdminCommunicationsRoute = AdminCommunicationsRouteImport.update({
   id: '/admin/communications',
   path: '/admin/communications',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const AdminContactRoute = AdminContactRouteImport.update({
+  id: '/admin/contact',
+  path: '/admin/contact',
   getParentRoute: () => rootRouteImport,
 } as any)
 const AdminHealthRoute = AdminHealthRouteImport.update({
@@ -679,6 +685,7 @@ export interface FileRoutesByFullPath {
   '/admin/api-centre': typeof AdminApiCentreRoute
   '/admin/audit-logs': typeof AdminAuditLogsRoute
   '/admin/communications': typeof AdminCommunicationsRoute
+  '/admin/contact': typeof AdminContactRoute
   '/admin/health': typeof AdminHealthRoute
   '/admin/inbox': typeof AdminInboxRoute
   '/admin/inspections': typeof AdminInspectionsRoute
@@ -786,6 +793,7 @@ export interface FileRoutesByTo {
   '/admin/api-centre': typeof AdminApiCentreRoute
   '/admin/audit-logs': typeof AdminAuditLogsRoute
   '/admin/communications': typeof AdminCommunicationsRoute
+  '/admin/contact': typeof AdminContactRoute
   '/admin/health': typeof AdminHealthRoute
   '/admin/inbox': typeof AdminInboxRoute
   '/admin/inspections': typeof AdminInspectionsRoute
@@ -895,6 +903,7 @@ export interface FileRoutesById {
   '/admin/api-centre': typeof AdminApiCentreRoute
   '/admin/audit-logs': typeof AdminAuditLogsRoute
   '/admin/communications': typeof AdminCommunicationsRoute
+  '/admin/contact': typeof AdminContactRoute
   '/admin/health': typeof AdminHealthRoute
   '/admin/inbox': typeof AdminInboxRoute
   '/admin/inspections': typeof AdminInspectionsRoute
@@ -1005,6 +1014,7 @@ export interface FileRouteTypes {
     | '/admin/api-centre'
     | '/admin/audit-logs'
     | '/admin/communications'
+    | '/admin/contact'
     | '/admin/health'
     | '/admin/inbox'
     | '/admin/inspections'
@@ -1112,6 +1122,7 @@ export interface FileRouteTypes {
     | '/admin/api-centre'
     | '/admin/audit-logs'
     | '/admin/communications'
+    | '/admin/contact'
     | '/admin/health'
     | '/admin/inbox'
     | '/admin/inspections'
@@ -1220,6 +1231,7 @@ export interface FileRouteTypes {
     | '/admin/api-centre'
     | '/admin/audit-logs'
     | '/admin/communications'
+    | '/admin/contact'
     | '/admin/health'
     | '/admin/inbox'
     | '/admin/inspections'
@@ -1329,6 +1341,7 @@ export interface RootRouteChildren {
   AdminApiCentreRoute: typeof AdminApiCentreRoute
   AdminAuditLogsRoute: typeof AdminAuditLogsRoute
   AdminCommunicationsRoute: typeof AdminCommunicationsRoute
+  AdminContactRoute: typeof AdminContactRoute
   AdminHealthRoute: typeof AdminHealthRoute
   AdminInboxRoute: typeof AdminInboxRoute
   AdminInspectionsRoute: typeof AdminInspectionsRoute
@@ -1618,6 +1631,13 @@ declare module '@tanstack/react-router' {
       path: '/admin/communications'
       fullPath: '/admin/communications'
       preLoaderRoute: typeof AdminCommunicationsRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/admin/contact': {
+      id: '/admin/contact'
+      path: '/admin/contact'
+      fullPath: '/admin/contact'
+      preLoaderRoute: typeof AdminContactRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/admin/health': {
@@ -2201,6 +2221,7 @@ const rootRouteChildren: RootRouteChildren = {
   AdminApiCentreRoute: AdminApiCentreRoute,
   AdminAuditLogsRoute: AdminAuditLogsRoute,
   AdminCommunicationsRoute: AdminCommunicationsRoute,
+  AdminContactRoute: AdminContactRoute,
   AdminHealthRoute: AdminHealthRoute,
   AdminInboxRoute: AdminInboxRoute,
   AdminInspectionsRoute: AdminInspectionsRoute,
