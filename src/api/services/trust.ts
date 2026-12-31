@@ -66,7 +66,7 @@ export function isHistoricalStudentReview(role: string) {
 }
 
 export function verificationPath(role: string) {
-  return role === "landlord" ? "/landlord/verification" : role === "agent" ? "/agent/verification" : role === "admin" ? "/admin/verification" : "/settings/verification";
+  return role === "student" || role === "seeker" ? "/settings" : role === "landlord" ? "/landlord/verification" : role === "agent" ? "/agent/verification" : role === "admin" ? "/admin/verification" : "/settings/verification";
 }
 
 export function trustError(error: unknown, stage: "upload" | "submit" | "load" | "review") {
