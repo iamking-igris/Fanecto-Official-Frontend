@@ -212,7 +212,9 @@ async function handleResponse<T>(response: Response, responseType: RequestOption
     const envelopeMessage = status < 500 ? readErrorEnvelopeMessage(raw) : null;
     const message =
       fieldErrors.length > 0 ? fieldErrors[0].message : envelopeMessage ?? userMessageFor(kind);
-    throw new ApiError({ kind, message, status, raw, fieldErrors });
+    const retry = Number(response.headers.get("Retry-After"));
+    const retryAfterSeconds = status === 429 && Number.isSafeInteger(retry) && retry > 0 ? retry : undefined;
+    throw new ApiError({ kind, message, status, raw, fieldErrors, retryAfterSeconds });
   }
 
   if (responseType === "none" || status === 204 || raw === null || raw === "") {

@@ -1,5 +1,5 @@
 import { createFileRoute, Link, useNavigate } from "@tanstack/react-router";
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { toast } from "sonner";
 import { AuthLayout } from "@/components/fanecto/auth-layout";
 import { GoogleAuthButton, AuthDivider } from "@/components/fanecto/google-auth-button";
@@ -31,10 +31,26 @@ function LoginPage() {
   const [password, setPassword] = useState("");
   const [submitting, setSubmitting] = useState(false);
   const [formError, setFormError] = useState<string | null>(null);
+  const [retryUntil, setRetryUntil] = useState(0);
+  const [remaining, setRemaining] = useState(0);
+  useEffect(() => {
+    if (!retryUntil) return;
+    const tick = () => {
+      const seconds = Math.max(0, Math.ceil((retryUntil - Date.now()) / 1000));
+      setRemaining(seconds);
+      if (!seconds) {
+        setRetryUntil(0);
+        setFormError((previous) => previous === "Too many sign-in attempts. Please wait before trying again." ? null : previous);
+      }
+    };
+    tick();
+    const timer = window.setInterval(tick, 1000);
+    return () => window.clearInterval(timer);
+  }, [retryUntil]);
 
   async function onSubmit(e: React.FormEvent) {
     e.preventDefault();
-    if (!authReady || submitting) return;
+    if (!authReady || submitting || Date.now() < retryUntil) return;
     setFormError(null);
     setSubmitting(true);
     try {
@@ -48,7 +64,12 @@ function LoginPage() {
       await navigate({ to: ROLE_HOME[user.role] });
     } catch (err) {
       if (isApiError(err)) {
-        if (err.kind === "unauthorized")
+        if (err.kind === "rate_limited") {
+          const seconds = Math.max(1, err.retryAfterSeconds ?? 60);
+          setRemaining(seconds);
+          setRetryUntil(Date.now() + seconds * 1000);
+          setFormError("Too many sign-in attempts. Please wait before trying again.");
+        } else if (err.kind === "unauthorized")
           setFormError("Invalid email or password.");
         else if (err.kind === "forbidden")
           setFormError(
@@ -95,6 +116,7 @@ function LoginPage() {
               value={password}
               onChange={(e) => setPassword(e.target.value)}
               className="pr-16"
+              maxLength={128}
               autoComplete="current-password"
               required
               disabled={!authReady || submitting}
@@ -115,14 +137,15 @@ function LoginPage() {
             role="alert"
           >
             {formError}
+            {remaining > 0 && <span className="block mt-1">Try again in {Math.floor(remaining / 60)}:{String(remaining % 60).padStart(2, "0")}.</span>}
           </p>
         ) : null}
         <Button
           type="submit"
           className="w-full"
-          disabled={!authReady || submitting}
+          disabled={!authReady || submitting || remaining > 0}
         >
-          {submitting ? "Signing in…" : "Sign in"}
+          {remaining > 0 ? "Please wait…" : submitting ? "Signing in…" : "Sign in"}
         </Button>
         {authReady ? null : (
           <p

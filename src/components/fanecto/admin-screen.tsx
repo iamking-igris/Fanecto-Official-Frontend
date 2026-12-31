@@ -3,6 +3,7 @@ import { Link } from "@tanstack/react-router";
 import { ArrowUpRight, BadgeCheck } from "lucide-react";
 import { RoleGate } from "@/components/layout/role-gate";
 import { Queue, type Kind } from "@/components/fanecto/admin-queue";
+import { AdminSecurityMonitor } from "@/components/fanecto/admin-security-monitor";
 import { Diagnostics } from "@/components/fanecto/admin-diagnostics";
 import { SafetyQueue } from "@/components/fanecto/rental-safety";
 import { PayoutSettings } from "@/components/fanecto/payout-settings";
@@ -170,6 +171,7 @@ export function AdminScreen({
         {section === "refunds" && <PayoutSettings section="refunds" />}
         {section === "health" && (
           <>
+            <AdminSecurityMonitor />
             <Diagnostics healthOnly />
             <Configuration />
           </>
