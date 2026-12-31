@@ -9,7 +9,7 @@ function PrivacyPage() {
       <article className="mx-auto max-w-3xl px-4 py-12 sm:py-16">
         <p className="text-xs font-semibold uppercase tracking-[0.16em] text-primary">Legal</p>
         <h1 className="mt-2 font-display text-4xl font-medium tracking-tight">Privacy policy</h1>
-        <p className="mt-3 text-sm text-muted-foreground">Last updated: 30 December 2026. This policy explains how Fanecto handles personal information.</p>
+        <p className="mt-3 text-sm text-muted-foreground">Last updated: 31 December 2026. This policy explains how Fanecto handles personal information.</p>
         <div className="mt-10 space-y-8 text-sm leading-relaxed">
           <Section title="Information we collect">
             Account details (name, email, phone, role), listing and property information, verification documents (reviewed privately), transaction records, messages on the platform, and support requests.
@@ -19,6 +19,9 @@ function PrivacyPage() {
           </Section>
           <Section title="Why we process personal information">
             We process information needed to provide requested marketplace services, meet applicable obligations and protect users against fraud, with consideration for individual privacy rights. Where consent is required, we request it separately; accepting a privacy notice alone does not grant consent.
+          </Section>
+          <Section title="Public contact enquiries">
+            When you submit our Contact form, we store your name, email address, topic and message so authorised administrators can review your enquiry and resolve it. We retain reply history for support and accountability and use our email delivery provider to send replies to the address you supplied. Do not include identity documents, passwords or payment details in the form. Contact enquiries and replies are retained as necessary for support and applicable obligations; you can request correction or deletion using the Contact page.
           </Section>
           <Section title="Google sign-in">
             If you choose to continue with Google, we receive the account identifier, email address, name and email-verification information needed to authenticate you and connect your Fanecto account. We request only basic sign-in and profile information, not access to your Gmail, Drive or contacts. Google handles its own sign-in and consent screen. We keep the account identifier and related account details for sign-in; temporary sign-in records expire and are removed. Google tokens are not retained. Connecting Google does not replace Fanecto's separate identity or property review.
