@@ -216,6 +216,7 @@ describe("api error handling", () => {
     assert.equal(kindForStatus(404), "not_found");
     assert.equal(kindForStatus(409), "conflict");
     assert.equal(kindForStatus(422), "validation");
+    assert.equal(kindForStatus(429), "rate_limited");
     assert.equal(kindForStatus(500), "server");
     assert.equal(kindForStatus(503), "server");
     assert.equal(kindForStatus(418), "unknown");
@@ -278,6 +279,14 @@ describe("api error handling", () => {
       readErrorEnvelopeMessage(JSON.stringify({ error: { message: "Traceback (most recent call last)" } })),
       null,
     );
+  });
+
+  it("preserves the Retry-After countdown for throttled requests", async () => {
+    useFetch(async () => new Response(JSON.stringify({ error: { code: "rate_limited", message: "Too many attempts." } }), {
+      status: 429, headers: { "Retry-After": "43" },
+    }));
+    await assert.rejects(() => api.post("/auth/login", {}), (e: unknown) =>
+      isApiError(e) && e.kind === "rate_limited" && e.retryAfterSeconds === 43 && !e.retryable);
   });
 
   it("treats 5xx as retryable and never leaks the raw body in the message", async () => {
