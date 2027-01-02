@@ -5,26 +5,26 @@
   --font-sans: "Plus Jakarta Sans", ui-sans-serif, system-ui, sans-serif;
   --font-display: "Newsreader", "Iowan Old Style", Georgia, ui-serif, serif;
 
-  --color-background: #f4f0ea;
-  --color-foreground: #151515;
-  --color-card: #fffdf9;
-  --color-card-foreground: #151515;
-  --color-popover: #fffdf9;
-  --color-popover-foreground: #151515;
+  --color-background: #f8fafc;
+  --color-foreground: #0f172a;
+  --color-card: #ffffff;
+  --color-card-foreground: #0f172a;
+  --color-popover: #ffffff;
+  --color-popover-foreground: #0f172a;
   --color-primary: #a1112b;
   --color-primary-foreground: #ffffff;
-  --color-secondary: #ebe4db;
-  --color-secondary-foreground: #151515;
-  --color-muted: #efe8df;
-  --color-muted-foreground: #6b645c;
+  --color-secondary: #e2e8f0;
+  --color-secondary-foreground: #0f172a;
+  --color-muted: #f1f5f9;
+  --color-muted-foreground: #475569;
   --color-accent: #f3e6e8;
   --color-accent-foreground: #7a1e26;
   --color-destructive: #b42318;
   --color-destructive-foreground: #ffffff;
-  --color-border: #e0d8cd;
-  --color-input: #e0d8cd;
+  --color-border: #e2e8f0;
+  --color-input: #e2e8f0;
   --color-ring: #a1112b;
-  --color-paper: #f4f0ea;
+  --color-paper: #f8fafc;
   --color-ink: #7a1e26;
   --color-charcoal: #151515;
   --color-crimson: #a1112b;
@@ -47,12 +47,12 @@
   --radius: 0.625rem;
 
   --shadow-border:
-    0px 0px 0px 1px rgba(21, 21, 21, 0.06),
-    0px 1px 2px -1px rgba(21, 21, 21, 0.06),
-    0px 2px 4px 0px rgba(21, 21, 21, 0.04);
+    0px 0px 0px 1px rgba(15, 23, 42, 0.06),
+    0px 1px 2px -1px rgba(15, 23, 42, 0.06),
+    0px 2px 4px 0px rgba(15, 23, 42, 0.04);
   --shadow-lift:
-    0px 0px 0px 1px rgba(21, 21, 21, 0.08),
-    0px 8px 24px -12px rgba(21, 21, 21, 0.18);
+    0px 0px 0px 1px rgba(15, 23, 42, 0.08),
+    0px 8px 24px -12px rgba(15, 23, 42, 0.18);
   --ease-out-soft: cubic-bezier(0.22, 1, 0.36, 1);
 }
 
@@ -86,7 +86,7 @@
   }
 
   html[data-app-chrome="standard"] {
-    --app-chrome-surface: var(--color-card);
+    --app-chrome-surface: var(--color-background);
   }
 
   html[data-app-chrome="admin"] {
@@ -138,7 +138,7 @@
   }
 
   img.media {
-    outline: 1px solid rgba(21, 21, 21, 0.1);
+    outline: 1px solid rgba(15, 23, 42, 0.1);
     outline-offset: -1px;
   }
 }
