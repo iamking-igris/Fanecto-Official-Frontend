@@ -12,7 +12,12 @@ import { register } from "@/api/services/auth";
 import { ROLE_HOME } from "@/lib/fanecto/constants";
 import { useFanecto } from "@/lib/fanecto/store";
 import { usePlatformConfig } from "@/lib/fanecto/use-platform-config";
-import type { Role } from "@/lib/fanecto/types";
+import {
+  APARTMENT_SEEKER_SIGNUP_VISIBLE,
+  isRegistrationRoleVisible,
+  registrationRoles,
+  type RegistrationRole,
+} from "@/lib/fanecto/registration-visibility";
 
 const searchSchema = z.object({
   role: z
@@ -25,13 +30,7 @@ export const Route = createFileRoute("/register")({
   validateSearch: searchSchema,
 });
 
-const roles: { value: Role; label: string; hint: string }[] = [
-  { value: "student", label: "Student", hint: "Find a campus home" },
-  { value: "seeker", label: "Apartment seeker", hint: "Find a rental" },
-  { value: "landlord", label: "Landlord", hint: "Manage your properties" },
-  { value: "agent", label: "Agent", hint: "Manage client listings" },
-  { value: "inspector", label: "Inspector", hint: "Inspect homes" },
-];
+const roles = registrationRoles(APARTMENT_SEEKER_SIGNUP_VISIBLE);
 
 /**
  * Registration page — wired to FastAPI (`POST /api/v1/auth/register`, agreed).
@@ -46,7 +45,11 @@ const registrationReady = endpointStatus("auth.register") === "agreed";
 function RegisterPage() {
   const search = Route.useSearch();
   const navigate = useNavigate({ from: "/register" });
-  const [role, setRole] = useState<Role>(search.role ?? "student");
+  const unavailableRole = search.role === "seeker" && !APARTMENT_SEEKER_SIGNUP_VISIBLE;
+  const [role, setRole] = useState<RegistrationRole | undefined>(() =>
+    unavailableRole ? undefined : search.role ?? "student",
+  );
+  const roleVisible = isRegistrationRoleVisible(role, APARTMENT_SEEKER_SIGNUP_VISIBLE);
   const [firstName, setFirstName] = useState("");
   const [lastName, setLastName] = useState("");
   const [email, setEmail] = useState("");
@@ -60,7 +63,7 @@ function RegisterPage() {
 
   async function onSubmit(e: React.FormEvent) {
     e.preventDefault();
-    if (!registrationReady || submitting || !signupsOpen) return;
+    if (!registrationReady || submitting || !signupsOpen || !role || !roleVisible) return;
     setFormError(null);
     setSubmitting(true);
     try {
@@ -108,6 +111,11 @@ function RegisterPage() {
           New sign-ups are paused. Existing accounts can still sign in.
         </p>
       ) : null}
+      {unavailableRole && !roleVisible && (
+        <p role="status" className="mt-4 rounded-xl border border-border bg-secondary/50 px-3 py-2 text-sm">
+          Apartment seeker registration is not open yet. Choose an available account type if it matches how you will use Fanecto.
+        </p>
+      )}
       <form className="mt-6 space-y-4" onSubmit={onSubmit}>
         <div>
           <span id="roles" className="text-sm font-medium">
@@ -146,7 +154,7 @@ function RegisterPage() {
           </div>
         </div>
         <div className="space-y-3">
-          <GoogleAuthButton intent="register" role={role} disabled={submitting || !signupsOpen} />
+          <GoogleAuthButton intent="register" role={role} disabled={submitting || !signupsOpen || !roleVisible} />
           <AuthDivider label="or sign up with email" />
         </div>
         <div className="grid gap-3 sm:grid-cols-2">
@@ -241,7 +249,7 @@ function RegisterPage() {
         <Button
           type="submit"
           className="w-full"
-          disabled={!registrationReady || submitting || !signupsOpen}
+          disabled={!registrationReady || submitting || !signupsOpen || !roleVisible}
         >
           {submitting ? "Creating account…" : "Create account"}
         </Button>
