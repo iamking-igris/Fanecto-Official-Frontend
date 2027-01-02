@@ -2,6 +2,7 @@ import assert from "node:assert/strict";
 import { describe, it } from "node:test";
 
 import type { Property } from "./types.ts";
+import { AMENITIES, propertyAmenityOptions } from "./constants.ts";
 import {
   canDeleteListing,
   canProposeOnListing,
@@ -99,5 +100,28 @@ describe("landlord proposal entry", () => {
     const row = listing({ landlordId: "ll-1", canProposeAgreement: true });
     assert.equal(canProposeOnListing(row, "agent-1", "agent"), true);
     assert.equal(canProposeOnListing(listing({ landlordId: "ll-1", canProposeAgreement: false }), "agent-1", "agent"), false);
+  });
+});
+
+
+describe("property amenity choices", () => {
+  it("offers the new amenities without retired choices", () => {
+    const options = propertyAmenityOptions();
+    for (const item of ["Solar light", "Solar pumping", "POP", "Ceiling", "Starlink"]) {
+      assert.ok(options.includes(item));
+    }
+    for (const item of ["Balcony", "Wi-Fi", "Pop ceiling"]) {
+      assert.ok(!options.includes(item));
+    }
+    assert.deepEqual(options, [...AMENITIES]);
+  });
+
+  it("preserves legacy selected values when editing and drops them once deselected", () => {
+    const selected = ["Wi-Fi", "Balcony", "Pop ceiling", "Parking"];
+    const options = propertyAmenityOptions(selected);
+    for (const item of selected) assert.ok(options.includes(item));
+    assert.equal(options.filter((item) => item === "Parking").length, 1);
+    assert.ok(!propertyAmenityOptions(selected.filter((item) => item !== "Balcony")).includes("Balcony"));
+    assert.deepEqual(selected, ["Wi-Fi", "Balcony", "Pop ceiling", "Parking"]);
   });
 });
