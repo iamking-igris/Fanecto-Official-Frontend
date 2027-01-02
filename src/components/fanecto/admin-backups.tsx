@@ -1,3 +1,4 @@
+import { AdminDataSkeleton } from "@/components/fanecto/page-loading";
 import { useEffect, useState } from "react";
 import { AlertTriangle, CheckCircle2, Cloud, Database, Download, Clock, HardDrive, LockKeyhole, Loader2, ShieldCheck } from "lucide-react";
 import { toast } from "sonner";
@@ -75,7 +76,7 @@ export function AdminBackups() {
       </Button>} />
 
     {error && <AdminCard className="border border-red-500/30 text-sm text-red-600 dark:text-red-300"><span role="alert">{error} — refresh to try again.</span></AdminCard>}
-    {loading && !data && !error && <AdminCard className="flex items-center gap-2"><Loader2 className="size-4 animate-spin" /> Loading backup status…</AdminCard>}
+    {loading && !data && !error && <div role="status" aria-label="Loading backup status" aria-busy="true"><AdminDataSkeleton layout="admin-backups" path="/admin/backups" /></div>}
     {data && <>
       <AdminCard className="flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
         <div className="flex gap-3">
