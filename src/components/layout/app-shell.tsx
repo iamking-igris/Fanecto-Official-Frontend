@@ -273,7 +273,7 @@ export function AppShell({
     const meta = document.querySelector<HTMLMetaElement>('meta[name="theme-color"]');
     const previous = meta?.content;
     root.dataset.appChrome = dark ? "admin" : "standard";
-    const colour = dark ? (adminTheme.dark ? "#141210" : "#f8fafc") : "#fffdf9";
+    const colour = dark && adminTheme.dark ? "#141210" : "#f8fafc";
     if (meta) meta.content = colour;
     return () => {
       delete root.dataset.appChrome;
@@ -335,7 +335,7 @@ export function AppShell({
             "sticky top-0 hidden h-dvh w-60 shrink-0 flex-col border-r lg:flex",
             dark
               ? "w-64 border-ops-foreground/10 bg-ops text-ops-foreground"
-              : "border-border bg-card",
+              : "border-border bg-background",
           )}
         >
           <div className="flex h-16 items-center px-4">
@@ -566,7 +566,7 @@ export function AppShell({
           "pb-[calc(0.35rem+env(safe-area-inset-bottom))] pl-[env(safe-area-inset-left)] pr-[env(safe-area-inset-right)]",
           dark
             ? "border-ops-foreground/10 bg-ops text-ops-foreground"
-            : "border-border bg-card",
+            : "border-border bg-background",
         )}
       >
         {primary.map((item) => {
