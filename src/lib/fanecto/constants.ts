@@ -18,21 +18,28 @@ export const PROPERTY_TYPES: { value: PropertyType; label: string }[] = [
 
 export const AMENITIES = [
   "Running water",
+  "Solar pumping",
   "Prepaid meter",
+  "Solar light",
   "Generator",
   "Estate security",
   "Fitted kitchen",
   "Wardrobe",
   "Parking",
-  "Wi-Fi",
-  "Pop ceiling",
+  "Starlink",
+  "POP",
+  "Ceiling",
   "Tiled floors",
   "Water heater",
   "Air conditioning",
-  "Balcony",
   "Close to campus",
   "Furnished",
 ] as const;
+
+/** Preserve selected legacy values on edit, without offering them for new listings. */
+export function propertyAmenityOptions(selected: readonly string[] = []): string[] {
+  return [...new Set([...AMENITIES, ...selected])];
+}
 
 export const NIGERIAN_STATES = [
   "Lagos",
