@@ -1,4 +1,5 @@
 import { Loading } from "@/components/fanecto/loading";
+import { PropertySkeleton } from "@/components/fanecto/page-loading";
 import { ProviderLink } from "@/components/fanecto/provider-profile";
 import { formatFeeRange } from "@/lib/fanecto/inspector-onboarding";
 import { createFileRoute, Link, useNavigate, useRouter } from "@tanstack/react-router";
@@ -226,9 +227,7 @@ function PropertyDetailPage() {
   if (fetchState === "loading") {
     return (
       <SmartShell allow={["student", "seeker", "landlord", "agent", "inspector", "admin"]}>
-        <div className="mx-auto max-w-lg px-4 py-20">
-          <Loading kind="home"/>
-        </div>
+        <div role="status" aria-label="Loading property" aria-busy="true"><PropertySkeleton /></div>
       </SmartShell>
     );
   }
