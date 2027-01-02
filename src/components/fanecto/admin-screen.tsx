@@ -22,6 +22,7 @@ import {
   humanizeStatus,
 } from "@/lib/fanecto/admin-display";
 import { useAdminQuery } from "@/lib/fanecto/use-admin-query";
+import { APARTMENT_SEEKER_SIGNUP_VISIBLE } from "@/lib/fanecto/registration-visibility";
 
 const pages: Record<
   string,
@@ -152,7 +153,12 @@ export function AdminScreen({
           backTo={section === "action-centre" ? undefined : "/admin"}
           backLabel="Overview"
         />
-        {section === "action-centre" && <ActionCentre />}
+        {section === "action-centre" && (
+          <>
+            <RegistrationVisibility />
+            <ActionCentre />
+          </>
+        )}
         {section === "verified" && (
           <div className="surface-ops flex items-center gap-3 p-4">
             <BadgeCheck className="size-6 fill-red-600 text-white" />
@@ -184,6 +190,30 @@ export function AdminScreen({
         ))}
       </div>
     </RoleGate>
+  );
+}
+
+function RegistrationVisibility() {
+  return (
+    <AdminCard className="space-y-4">
+      <div>
+        <h2 className="text-lg font-semibold">Registration visibility</h2>
+        <p className="mt-1 text-sm text-ops-muted">Current account type availability on the public sign-up page.</p>
+      </div>
+      <div className="flex flex-wrap items-center justify-between gap-3 border-t border-ops-foreground/10 pt-4">
+        <div className="min-w-0 flex-1">
+          <p className="font-medium">Apartment seeker</p>
+          <p className="mt-1 text-sm text-ops-muted">Existing accounts can still sign in. This only affects public registration.</p>
+        </div>
+        <span className="rounded-full bg-secondary px-3 py-1 text-sm font-medium text-foreground">
+          {APARTMENT_SEEKER_SIGNUP_VISIBLE ? "Visible" : "Hidden"}
+        </span>
+      </div>
+      <p className="text-sm text-ops-muted">
+        Managed by the frontend deployment. Set <code className="break-all text-xs text-ops-foreground">VITE_SHOW_APARTMENT_SEEKER_SIGNUP</code> to <code>true</code> to show it, or <code>false</code> to hide it, then redeploy.
+      </p>
+      <Button asChild variant="outline" size="sm"><Link to="/register">View registration <ArrowUpRight className="size-4" /></Link></Button>
+    </AdminCard>
   );
 }
 
