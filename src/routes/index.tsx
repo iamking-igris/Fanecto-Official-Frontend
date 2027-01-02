@@ -1,3 +1,4 @@
+import { HomeCards } from "@/components/fanecto/page-loading";
 import { createFileRoute, Link, useNavigate } from "@tanstack/react-router";
 import {
   ArrowRight,
@@ -26,6 +27,7 @@ export const Route = createFileRoute("/")({ component: HomePage });
 function HomePage() {
   const loadProperties = useFanecto((s) => s.loadProperties);
   const properties = useFanecto((s) => s.properties);
+  const propertiesLoader = useFanecto((s) => s.loaders.properties);
   useEffect(() => {
     void loadProperties();
   }, [loadProperties]);
@@ -138,11 +140,11 @@ function HomePage() {
             </Link>
           </Button>
         </div>
-        <div className="mt-8 grid grid-cols-1 gap-6 sm:grid-cols-2 lg:grid-cols-3">
+        {!featured.length && !propertiesLoader.loaded && !propertiesLoader.error ? <div className="mt-8" role="status" aria-label="Loading featured homes"><HomeCards count={3}/></div> : <div className="mt-8 grid grid-cols-1 gap-6 sm:grid-cols-2 lg:grid-cols-3">
           {featured.map((p) => (
             <PropertyCard key={p.id} property={p} />
           ))}
-        </div>
+        </div>}
       </section>
 
       {/* Pricing */}

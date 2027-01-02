@@ -1,5 +1,5 @@
 import { useSessionReady } from "@/lib/auth/provider";
-import { Loading } from "@/components/fanecto/loading";
+import { LoadingInsideShell, PageSkeleton } from "@/components/fanecto/page-loading";
 import { Link } from "@tanstack/react-router";
 import { AppShell } from "@/components/layout/app-shell";
 import { PublicShell } from "@/components/layout/public-shell";
@@ -17,11 +17,7 @@ export function RoleGate({
   const user = useCurrentFanectoUser();
   const ready = useSessionReady();
   if (!ready)
-    return (
-      <div className="mx-auto max-w-2xl p-6">
-        <Loading />
-      </div>
-    );
+    return <PageSkeleton roleHint={allow.length === 1 ? allow[0] : undefined} />;
   if (!user) {
     return (
       <PublicShell>
@@ -49,5 +45,5 @@ export function RoleGate({
       </AppShell>
     );
   }
-  return <AppShell role={user.role}>{children}</AppShell>;
+  return <AppShell role={user.role}><LoadingInsideShell.Provider value={true}>{children}</LoadingInsideShell.Provider></AppShell>;
 }

@@ -1,3 +1,4 @@
+import { InboxSkeleton } from "@/components/fanecto/page-loading";
 import { compareTimestamps } from "@/lib/fanecto/safe-order";
 import { InspectionPreview } from "@/components/fanecto/inspection-preview";
 import {SafetyButton} from "./rental-safety";
@@ -500,7 +501,7 @@ export function Inbox({ initialId }: { initialId?: string }) {
   if (!user) return null;
 
   if (!conversations.length && syncError) return <p role="status">Reconnecting to your inbox…</p>;
-  if (!conversations.length && !inboxReady) return <div className="rounded-2xl border bg-card p-5"><Loading/></div>;
+  if (!conversations.length && !inboxReady) return <div role="status" aria-label="Loading inbox" aria-busy="true"><InboxSkeleton thread={Boolean(initialId)} /></div>;
   if (!conversations.length) {
     return (
       <> {user.role==="landlord" && <SafetyButton/>}<EmptyState

@@ -7,7 +7,7 @@ import {
   ProviderDetails,
   useProvider,
 } from "@/components/fanecto/provider-profile";
-import { Loading } from "@/components/fanecto/loading";
+import { PageSkeleton, ProfileSkeleton } from "@/components/fanecto/page-loading";
 import { ErrorState } from "@/components/fanecto/empty-state";
 import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
@@ -47,11 +47,7 @@ function PersonProfile() {
     !ready || limited || restoringChat ? undefined : id,
   );
   if (!ready)
-    return (
-      <div className="mx-auto max-w-2xl p-6">
-        <Loading kind="profile" />
-      </div>
-    );
+    return <PageSkeleton />;
   const inbox =
     viewer?.role === "admin"
       ? "/admin/communications"
@@ -108,7 +104,7 @@ function PersonProfile() {
         ) : error ? (
           <ErrorState body="This profile is unavailable." onRetry={retry} />
         ) : (
-          <Loading kind="profile" />
+          <div role="status" aria-label="Loading profile" aria-busy="true"><ProfileSkeleton person /></div>
         )}
         {viewer?.id === id && (
           <Button asChild variant="outline">
