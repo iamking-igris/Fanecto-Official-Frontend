@@ -1,3 +1,4 @@
+import { CardRows } from "@/components/fanecto/page-loading";
 import { useManagementAgreements } from "@/components/fanecto/agreement-view";
 import { createFileRoute, Link } from "@tanstack/react-router";
 import { useProvider } from "@/components/fanecto/provider-profile";
@@ -72,7 +73,7 @@ function View() {
         <Button asChild variant="outline"><Link to="/agent/leads" search={{ tab: "landlords" }}>Find landlords</Link></Button>
       </div>
       <Section title="Recent activity" action={<Link to="/agent/leads" className="text-sm text-primary">All leads</Link>}>
-        {leads.length ? <div className="grid gap-3 xl:grid-cols-2">{leads.slice(0, 4).map(item => <AgentPipelineCard key={item.kind + item.id} item={item} userId={user?.id ?? ""} />)}</div> : <EmptyState title={agreementsLoading ? "Loading activity…" : "No activity yet."} body="Rental enquiries and agreements will appear here." />}
+        {leads.length ? <div className="grid gap-3 xl:grid-cols-2">{leads.slice(0, 4).map(item => <AgentPipelineCard key={item.kind + item.id} item={item} userId={user?.id ?? ""} />)}</div> : agreementsLoading ? <div role="status" aria-label="Loading activity"><CardRows avatar actions count={2}/></div> : <EmptyState title="No activity yet." body="Rental enquiries and agreements will appear here." />}
       </Section>
 
       <Section title="Your inventory" action={<Link to="/agent/properties" className="text-sm text-primary">All listings</Link>}>
