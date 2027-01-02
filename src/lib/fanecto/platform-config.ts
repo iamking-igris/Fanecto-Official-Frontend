@@ -7,6 +7,7 @@ export type PlatformConfig = {
   maintenanceMode: boolean;
   maintenanceMessage: string;
   signupsEnabled: boolean;
+  seekerSignupsEnabled: boolean;
   platformFeePct: number;
   supportEmail: string;
   supportWhatsapp: string;
@@ -16,6 +17,7 @@ export const DEFAULT_PLATFORM_CONFIG: PlatformConfig = {
   maintenanceMode: false,
   maintenanceMessage: "",
   signupsEnabled: true,
+  seekerSignupsEnabled: false,
   platformFeePct: 5,
   supportEmail: "",
   supportWhatsapp: "",
@@ -49,6 +51,7 @@ export function mapPlatformConfig(raw: unknown): PlatformConfig {
     maintenanceMode: asBool(row.maintenance_mode ?? row.maintenanceMode, false),
     maintenanceMessage: asText(row.maintenance_message ?? row.maintenanceMessage),
     signupsEnabled: asBool(row.signups_enabled ?? row.signupsEnabled, true),
+    seekerSignupsEnabled: asBool(row.seeker_signups_enabled ?? row.seekerSignupsEnabled, false),
     platformFeePct: asPct(row.platform_fee_pct ?? row.platformFeePct, 5),
     supportEmail: asText(row.support_email ?? row.supportEmail),
     supportWhatsapp: asText(row.support_whatsapp ?? row.supportWhatsapp),

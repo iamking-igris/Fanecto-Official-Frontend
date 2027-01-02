@@ -120,6 +120,7 @@ function describeError(error: string) {
     case "blocked": return "This account cannot sign in right now. Contact Fanecto support.";
     case "registration_required": return "No Fanecto account is connected to this Google account yet. Choose Create an account and select your account type.";
     case "signups_closed": return "New sign-ups are currently paused.";
+    case "role_signups_closed": return "Apartment seeker registration is not open yet. Existing accounts can still sign in.";
     case "link_unavailable": return "This Google account cannot be linked automatically. Sign in using your existing method or contact support.";
     default: return "Google sign-in couldn't be completed. Please try again or sign in with email.";
   }

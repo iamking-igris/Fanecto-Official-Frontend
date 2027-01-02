@@ -37,7 +37,8 @@ function HomePage() {
   );
   const [q, setQ] = useState("");
   const navigate = useNavigate();
-  const fee = formatPlatformFeeLabel(usePlatformConfig().platformFeePct);
+  const config = usePlatformConfig();
+  const fee = formatPlatformFeeLabel(config.platformFeePct);
 
   return (
     <PublicShell>
@@ -360,7 +361,7 @@ function HomePage() {
             Ready to find a home with fewer surprises?
           </h2>
           <p className="mx-auto mt-3 max-w-xl text-sm text-card/75">
-            Start with a search, or create an account for your role — student, seeker, landlord, agent or inspector.
+            Start with a search, or create an account for your role — student, {config.seekerSignupsEnabled ? "seeker, " : ""}landlord, agent or inspector.
           </p>
           <div className="mt-8 flex flex-wrap justify-center gap-3">
             <Button asChild size="lg" variant="secondary">

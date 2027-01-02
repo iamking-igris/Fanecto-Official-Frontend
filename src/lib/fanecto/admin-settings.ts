@@ -51,6 +51,7 @@ export type SettingsHistoryEntry = {
 const RISKY_KEYS = new Set([
   "platform.maintenance_mode",
   "platform.signups_enabled",
+  "platform.seeker_signups_enabled",
   "fees.platform_fee_pct",
   "fees.inspector_fee_pct",
   "fees.agent_commission_min_pct",
