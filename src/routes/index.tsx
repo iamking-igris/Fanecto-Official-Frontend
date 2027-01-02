@@ -1,4 +1,5 @@
 import { HomeCards } from "@/components/fanecto/page-loading";
+import { APARTMENT_SEEKER_SIGNUP_VISIBLE } from "@/lib/fanecto/registration-visibility";
 import { createFileRoute, Link, useNavigate } from "@tanstack/react-router";
 import {
   ArrowRight,
@@ -360,7 +361,7 @@ function HomePage() {
             Ready to find a home with fewer surprises?
           </h2>
           <p className="mx-auto mt-3 max-w-xl text-sm text-card/75">
-            Start with a search, or create an account for your role — student, seeker, landlord, agent or inspector.
+            Start with a search, or create an account for your role — student, {APARTMENT_SEEKER_SIGNUP_VISIBLE ? "seeker, " : ""}landlord, agent or inspector.
           </p>
           <div className="mt-8 flex flex-wrap justify-center gap-3">
             <Button asChild size="lg" variant="secondary">
