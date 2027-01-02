@@ -13,7 +13,6 @@ import { ROLE_HOME } from "@/lib/fanecto/constants";
 import { useFanecto } from "@/lib/fanecto/store";
 import { usePlatformConfig } from "@/lib/fanecto/use-platform-config";
 import {
-  APARTMENT_SEEKER_SIGNUP_VISIBLE,
   isRegistrationRoleVisible,
   registrationRoles,
   type RegistrationRole,
@@ -30,8 +29,6 @@ export const Route = createFileRoute("/register")({
   validateSearch: searchSchema,
 });
 
-const roles = registrationRoles(APARTMENT_SEEKER_SIGNUP_VISIBLE);
-
 /**
  * Registration page — wired to FastAPI (`POST /api/v1/auth/register`, agreed).
  *
@@ -45,11 +42,15 @@ const registrationReady = endpointStatus("auth.register") === "agreed";
 function RegisterPage() {
   const search = Route.useSearch();
   const navigate = useNavigate({ from: "/register" });
-  const unavailableRole = search.role === "seeker" && !APARTMENT_SEEKER_SIGNUP_VISIBLE;
-  const [role, setRole] = useState<RegistrationRole | undefined>(() =>
-    unavailableRole ? undefined : search.role ?? "student",
-  );
-  const roleVisible = isRegistrationRoleVisible(role, APARTMENT_SEEKER_SIGNUP_VISIBLE);
+  const config = usePlatformConfig();
+  const roles = registrationRoles(config.seekerSignupsEnabled);
+  const [requestedRole, setRole] = useState<RegistrationRole>(search.role ?? "student");
+  // Preserve a direct seeker link while the configuration is loading. If the
+  // role is off, no role is selected until the user explicitly chooses another.
+  const role = isRegistrationRoleVisible(requestedRole, config.seekerSignupsEnabled)
+    ? requestedRole : undefined;
+  const roleVisible = role !== undefined;
+  const unavailableRole = requestedRole === "seeker" && !roleVisible;
   const [firstName, setFirstName] = useState("");
   const [lastName, setLastName] = useState("");
   const [email, setEmail] = useState("");
@@ -58,7 +59,6 @@ function RegisterPage() {
   const [showPw, setShowPw] = useState(false);
   const [submitting, setSubmitting] = useState(false);
   const [formError, setFormError] = useState<string | null>(null);
-  const config = usePlatformConfig();
   const signupsOpen = config.signupsEnabled;
 
   async function onSubmit(e: React.FormEvent) {
