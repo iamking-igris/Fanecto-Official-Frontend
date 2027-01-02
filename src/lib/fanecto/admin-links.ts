@@ -30,6 +30,7 @@ export const ADMIN_ROUTES = {
   roles: "/admin/roles",
   auditLogs: "/admin/audit-logs",
   health: "/admin/health",
+  backups: "/admin/backups",
   apiCentre: "/admin/api-centre",
   settings: "/admin/settings",
 } as const;
