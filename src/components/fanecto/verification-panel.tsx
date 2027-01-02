@@ -92,7 +92,7 @@ export function VerificationPanel({ settingsBack = false }: { settingsBack?: boo
           <CheckCard icon={IdCard} title="Identity verification" description={user.role === "inspector" ? "Identity, onboarding and training" : "Confirm who you are"} review={identityReview} selected={scope === "identity"} onClick={() => select("identity")} />
           {provider && <>
             <h3 className="pt-1 text-sm font-semibold">Property authority</h3>
-            <p className="text-xs leading-relaxed text-muted-foreground">Each property needs its own approval before publishing.</p>
+            <p className="text-xs leading-relaxed text-muted-foreground">{user.role === "agent" ? "Verify your own listings here. Landlords verify the properties they assign to you." : "Each property needs its own approval before publishing."}</p>
             {data.properties.length ? data.properties.map((p) => <CheckCard key={p.id} icon={Building2} title={p.title || "Untitled property"} description="Ownership or management authority" review={data.reviews.find((r) => r.scope === p.id)} selected={scope === p.id} onClick={() => select(p.id)} />) : <div className="rounded-xl border border-dashed p-4 text-sm text-muted-foreground">Create a property draft first. Its authority check will appear here.</div>}
           </>}
           <div className="flex items-start gap-2.5 rounded-xl border bg-card p-3.5 text-xs leading-relaxed text-muted-foreground"><LockKeyhole className="mt-0.5 size-4 shrink-0 text-primary" /><p>Documents are private and reserved for authorised review. Approval is not an official guarantee of identity or legal title.</p></div>
