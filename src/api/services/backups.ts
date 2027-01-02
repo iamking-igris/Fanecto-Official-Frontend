@@ -6,6 +6,7 @@ export interface BackupRun {
   finished_at?: string;
   trigger: "manual" | "scheduled";
   status: "running" | "verified" | "failed" | "interrupted";
+  encryption_mode?: "age" | "r2-managed";
   size_bytes?: number;
   sha256?: string;
   error?: string;
@@ -18,6 +19,7 @@ export interface BackupStatus {
   can_manage: boolean;
   interval_hours: number;
   retention_days: number;
+  encryption_mode?: "age" | "r2-managed";
   last_verified_at: string | null;
   next_due_at: string | null;
   overdue: boolean;
