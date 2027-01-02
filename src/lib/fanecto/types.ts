@@ -255,6 +255,7 @@ export interface Property {
   agentId?: string;
   /** True only after a landlord listing is handed over via an active agreement. */
   agentManaged?: boolean;
+  ownerAuthorityApproved?: boolean;
   managingAgent?: PublicPerson | null;
   inquiryRecipient?: InquiryRecipient;
   inquiryUserId?: string | null;

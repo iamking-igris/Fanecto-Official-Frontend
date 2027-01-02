@@ -104,6 +104,7 @@ export interface PropertyDto {
   /** Null on every listing this schema returns. Delete is the only call that sets it. */
   deleted_at?: string | null;
   agent_managed?: boolean;
+  owner_authority_approved?: boolean | null;
   managing_agent?: unknown;
   inquiry_recipient?: string;
   inquiry_user_id?: string | null;
@@ -293,6 +294,7 @@ export function toProperty(dto: PropertyDto): Property {
     landlordId: dto.owner_user_id,
     agentId: dto.agent_user_id ?? undefined,
     agentManaged: Boolean(dto.agent_managed),
+    ownerAuthorityApproved: dto.owner_authority_approved ?? undefined,
     managingAgent: toPublicPerson(dto.managing_agent),
     inquiryRecipient: readInquiryRecipient(dto.inquiry_recipient),
     inquiryUserId: dto.inquiry_user_id ?? null,

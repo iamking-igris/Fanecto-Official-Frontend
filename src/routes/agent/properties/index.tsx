@@ -1,4 +1,5 @@
 import { createFileRoute, Link } from "@tanstack/react-router";
+import { Building2, ShieldCheck, Clock3 } from "lucide-react";
 import { z } from "zod";
 import { useEffect, useState } from "react";
 import { ListingEditor } from "@/components/fanecto/listing-editor";
@@ -59,8 +60,8 @@ function View() {
     <div className="space-y-6">
       <PageHeader
         kicker="Inventory"
-        title="Listings you manage"
-        description="Manage your drafts and assigned properties. Identity and property authority approval are required to publish."
+        title="Your listings"
+        description="Manage your own properties and landlord assignments. The property owner completes authority verification."
         actions={<Button asChild><Link to="/agent/properties/new">New listing draft</Link></Button>}
       />
 
@@ -103,7 +104,7 @@ function View() {
       ) : visible.length === 0 ? (
         <EmptyState title="Nothing in this tab." body="Try All to see every listing you posted or manage." />
       ) : (
-        <ul className="space-y-3">
+        <ul className="grid gap-4 xl:grid-cols-2">
           {visible.map((property) => (
             <AgentListingRow key={property.id} property={property} />
           ))}
@@ -128,12 +129,12 @@ function AgentListingRow({ property }: { property: Property }) {
               photo={listingCoverPhoto(property) ?? { url: cover }}
               alt=""
               size="thumb"
-              sizes="56px"
-              width={56}
-              height={56}
-              className="hidden size-14 rounded-lg object-cover sm:block"
+              sizes="80px"
+              width={80}
+              height={80}
+              className="size-20 shrink-0 rounded-xl object-cover"
             />
-          ) : null}
+          ) : <div className="grid size-20 shrink-0 place-items-center rounded-xl bg-secondary text-muted-foreground"><Building2 className="size-7" /></div>}
           <div className="min-w-0">
             <Link to="/properties/$id" params={{ id: property.id }} className="font-medium hover:text-primary">
               {property.title}
@@ -157,7 +158,11 @@ function AgentListingRow({ property }: { property: Property }) {
         </div>
         <PropertyPill status={property.status} />
       </div>
-      <div className="flex flex-wrap gap-2">
+      <div className="flex flex-wrap items-center gap-2 rounded-xl bg-secondary/50 px-3 py-2 text-xs">
+        {property.ownerAuthorityApproved ? <ShieldCheck className="size-4 text-emerald-700 dark:text-emerald-400" /> : <Clock3 className="size-4 text-muted-foreground" />}
+        <span className={cn("font-medium", property.ownerAuthorityApproved && "text-emerald-700 dark:text-emerald-400")}>{property.ownerAuthorityApproved === true ? kind === "Managed" ? "Verified by landlord" : "Property authority approved" : property.ownerAuthorityApproved === false ? kind === "Managed" ? "Awaiting landlord approval" : "Your property verification required" : "Authority status unavailable"}</span>
+      </div>
+      <div className="flex flex-wrap gap-2 border-t pt-3">
         <ListingActions property={property} />
         {agreementId ? (
           <Button asChild size="sm" variant="outline" className="h-11">

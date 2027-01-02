@@ -1,5 +1,7 @@
 import { Link } from "@tanstack/react-router";
 import { useEffect, useState } from "react";
+import { ArrowLeft, ChevronRight, MessageCircle } from "lucide-react";
+import { PersonAvatar } from "@/components/fanecto/person-avatar";
 import { toast } from "sonner";
 import {
   decideAgreement,
@@ -78,10 +80,12 @@ export function AgreementList({
   role: "landlord" | "agent" | "admin";
 }) {
   const { rows, loading, error, reload } = useManagementAgreements();
+  const [filter, setFilter] = useState<"all" | Agreement["status"]>("all");
+  const visible = rows.filter(a => filter === "all" || a.status === filter);
   return (
     <div className="space-y-5">
       <div className="flex flex-wrap items-center justify-between gap-3">
-        <h1 className="font-display text-3xl">Agent agreements</h1>
+        <h1 className="font-display text-3xl">{role === "agent" ? "Management agreements" : "Agent agreements"}</h1>
         {role === "landlord" && (
           <Button asChild>
             <Link to="/landlord/agents">Find an agent</Link>
@@ -107,7 +111,9 @@ export function AgreementList({
       {!loading && !error && rows.length === 0 && (
         <p className="text-sm text-muted-foreground">No agreements yet.</p>
       )}
-      {rows.map((a) => {
+      {role === "agent" && <div className="flex flex-wrap gap-2">{(["all", "pending", "active", "rejected", "ended"] as const).map(status => <Button key={status} size="sm" className="capitalize" variant={filter === status ? "default" : "outline"} onClick={() => setFilter(status)} aria-pressed={filter === status}>{status} · {status === "all" ? rows.length : rows.filter(a => a.status === status).length}</Button>)}</div>}
+      {role === "agent" && !loading && !error && rows.length > 0 && visible.length === 0 && <p className="text-sm text-muted-foreground">No {filter} agreements.</p>}
+      {visible.map((a) => {
         const content = (
           <>
             <div>
@@ -128,9 +134,17 @@ export function AgreementList({
             {content}
           </Link>
         ) : role === "agent" ? (
-          <Link key={a.id} to="/agent/agreements/$id" {...props}>
-            {content}
-          </Link>
+          <article key={a.id} className="surface space-y-3 p-4">
+            <div className="flex items-center gap-3">
+              <PersonAvatar name={a.landlord_name} src={a.landlord?.avatarUrl ?? undefined} />
+              <div className="min-w-0 flex-1"><p className="font-semibold">{a.property_title}</p><p className="text-sm text-muted-foreground">{a.landlord_name} · {a.commission}% commission</p></div>
+              <Status status={a.status} />
+            </div>
+            <div className="flex flex-wrap justify-end gap-2 border-t pt-3">
+              {a.conversation_id && <Button asChild size="sm" variant="outline"><Link to="/agent/messages" search={{ c: a.conversation_id }}><MessageCircle className="size-4" /> Chat</Link></Button>}
+              <Button asChild size="sm"><Link to="/agent/agreements/$id" params={{ id: a.id }}>Open agreement <ChevronRight className="size-4" /></Link></Button>
+            </div>
+          </article>
         ) : (
           <Link key={a.id} to="/admin/agreements/$id" {...props}>
             {content}
@@ -158,21 +172,24 @@ export function AgreementDetail({
   const [responsibilities, setResponsibilities] = useState("");
   const [busy, setBusy] = useState(false);
   const [fetched, setFetched] = useState<Agreement | null>(null);
+  const [fetching, setFetching] = useState(true);
   useEffect(() => {
     let alive = true;
+    setFetching(true);
+    setFetched(null);
     getAgreement(id)
       .then((row) => {
-        if (alive) setFetched(row);
+        if (alive) { setFetched(row); setFetching(false); }
       })
       .catch(() => {
-        if (alive) setFetched(null);
+        if (alive) { setFetched(null); setFetching(false); }
       });
     return () => {
       alive = false;
     };
   }, [id, liveRevision]);
-  const a = fetched ?? rows.find((x) => x.id === id);
-  if ((loading && !a) || (!a && !error && !fetched)) return <p role="status">Loading agreement…</p>;
+  const a = (fetched?.id === id ? fetched : null) ?? rows.find((x) => x.id === id);
+  if (!a && (loading || fetching)) return <p role="status">Loading agreement…</p>;
   if (error && !a)
     return (
       <div role="alert">
@@ -190,7 +207,7 @@ export function AgreementDetail({
   ) {
     setBusy(true);
     try {
-      await decideAgreement(id, agreement.version, action, terms);
+      setFetched(await decideAgreement(id, agreement.version, action, terms));
       toast.success("Agreement updated.");
       setCounter(false);
       reload();
@@ -207,14 +224,14 @@ export function AgreementDetail({
     }
   }
   return (
-    <Card className="space-y-5 p-5">
+    <div className="mx-auto max-w-3xl space-y-4">
+      {role === "agent" && <Button asChild variant="ghost" size="sm"><Link to="/agent/agreements"><ArrowLeft className="size-4" /> All agreements</Link></Button>}
+    <Card className="space-y-5 p-4 sm:p-6">
       <div className="flex items-center justify-between gap-3">
         <h1 className="font-display text-2xl">{a.property_title}</h1>
         <Status status={a.status} />
       </div>
-      <p>
-        {a.landlord_name} · {a.agent_name}
-      </p>
+      {role === "agent" ? <div className="flex flex-wrap items-center gap-3 rounded-xl border p-3"><PersonAvatar name={a.landlord_name} src={a.landlord?.avatarUrl ?? undefined} /><div className="min-w-0 flex-1"><p className="text-xs text-muted-foreground">Landlord</p><p className="font-medium">{a.landlord_name}</p></div>{a.conversation_id && <Button asChild size="sm" variant="outline"><Link to="/agent/messages" search={{ c: a.conversation_id }}><MessageCircle className="size-4" /> Chat</Link></Button>}</div> : <p>{a.landlord_name} · {a.agent_name}</p>}
       <div className="rounded-xl bg-secondary p-4">
         <p className="text-sm text-muted-foreground">
           Agent commission from rent
@@ -345,5 +362,6 @@ export function AgreementDetail({
         </ul>
       </div>
     </Card>
+    </div>
   );
 }

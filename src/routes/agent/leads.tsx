@@ -1,4 +1,5 @@
 import { createFileRoute, Link, useNavigate } from "@tanstack/react-router";
+import { z } from "zod";
 import { useEffect, useState } from "react";
 import { toast } from "sonner";
 import {
@@ -13,13 +14,17 @@ import { PersonAvatar } from "@/components/fanecto/person-avatar";
 import { RoleGate } from "@/components/layout/role-gate";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
-import { formatNaira, relativeTime } from "@/lib/fanecto/format";
+import { formatNaira } from "@/lib/fanecto/format";
 import { useCurrentFanectoUser, useFanecto } from "@/lib/fanecto/store";
-import { openAgentLeads } from "@/lib/fanecto/agent-leads";
+import { agentPipeline } from "@/lib/fanecto/agent-leads";
 import { ProposeAgreementButton } from "@/components/fanecto/propose-agreement-dialog";
+import { useManagementAgreements } from "@/components/fanecto/agreement-view";
+import { AgentPipelineCard } from "@/components/fanecto/agent-pipeline-card";
+import { Loading } from "@/components/fanecto/loading";
 import { cn } from "@/lib/utils";
 
 export const Route = createFileRoute("/agent/leads")({
+  validateSearch: z.object({ tab: z.enum(["all", "enquiries", "agreements", "landlords"]).optional() }),
   component: () => (
     <RoleGate allow={["agent"]}>
       <View />
@@ -28,73 +33,41 @@ export const Route = createFileRoute("/agent/leads")({
 });
 
 function View() {
-  const [tab, setTab] = useState<"enquiries" | "landlords">("enquiries");
-  return (
-    <div className="space-y-6">
-      <PageHeader
-        kicker="Pipeline"
-        title="Leads"
-        description="Follow seeker enquiries, and find landlords who still need an agent to manage a listing."
-      />
-      <div className="flex gap-2">
-        {(
-          [
-            ["enquiries", "Enquiries"],
-            ["landlords", "Find landlords"],
-          ] as const
-        ).map(([id, label]) => (
-          <button
-            key={id}
-            type="button"
-            onClick={() => setTab(id)}
-            className={cn(
-              "h-11 rounded-full px-4 text-sm font-medium",
-              tab === id ? "bg-primary text-primary-foreground" : "bg-card shadow-[var(--shadow-border)]",
-            )}
-          >
-            {label}
-          </button>
-        ))}
-      </div>
-      {tab === "enquiries" ? <EnquiryLeads /> : <LandlordDiscovery />}
-    </div>
-  );
-}
-
-function EnquiryLeads() {
   const user = useCurrentFanectoUser();
-  const users = useFanecto((s) => s.users);
-  const leads = useFanecto((s) => openAgentLeads(s.conversations, user?.id ?? ""));
-  if (leads.length === 0) {
-    return <EmptyState title="No open leads." body="When a seeker messages a listing you manage, it will appear here." />;
-  }
+  const conversations = useFanecto(s => s.conversations);
+  const load = useFanecto(s => s.loadConversations);
+  const loadProperties = useFanecto(s => s.loadMyProperties);
+  const loader = useFanecto(s => s.loaders.conversations);
+  const { rows, loading, error, reload } = useManagementAgreements();
+  const items = agentPipeline(conversations, rows, user?.id ?? "");
+  const { tab = "all" } = Route.useSearch();
+  const navigate = useNavigate({ from: Route.fullPath });
+  useEffect(() => { void load(); void loadProperties(); }, [load, loadProperties]);
+  const visible = items.filter(item => tab === "all" || (tab === "enquiries" ? item.kind === "chat" : item.kind === "agreement"));
+  const tabs = [
+    { id: "all", label: "All", count: items.length },
+    { id: "enquiries", label: "Enquiries", count: items.filter(i => i.kind === "chat").length },
+    { id: "agreements", label: "Agreements", count: rows.length },
+    { id: "landlords", label: "Find landlords" },
+  ] as const;
   return (
-    <ul className="space-y-3">
-      {leads.map((c) => {
-        const other = users.find((u) => c.participantIds.includes(u.id) && u.id !== user?.id);
-        return (
-          <li key={c.id} className="surface lift flex flex-wrap items-center justify-between gap-3 p-4">
-            <div className="min-w-0">
-              <p className="font-medium">{c.title}</p>
-              <p className="text-xs text-muted-foreground">
-                {other?.displayName} · {relativeTime(c.updatedAt)}
-              </p>
-            </div>
-            <Button asChild size="sm" variant="outline">
-              <Link to="/agent/messages" search={{ c: c.id }}>
-                Open
-              </Link>
-            </Button>
-          </li>
-        );
-      })}
-    </ul>
+    <div className="space-y-5">
+      <PageHeader title="Leads & agreements" description="Manage enquiries, landlord proposals and your property partnerships." actions={<Button asChild variant="outline"><Link to="/agent/agreements">All agreements</Link></Button>} />
+      <div className="grid grid-cols-2 gap-2 sm:grid-cols-4">
+        {tabs.map(item => <button key={item.id} type="button" aria-pressed={tab === item.id} onClick={() => void navigate({ search: { tab: item.id } })} className={cn("min-h-11 rounded-xl px-3 py-2 text-sm font-medium", tab === item.id ? "bg-primary text-primary-foreground" : "bg-card shadow-[var(--shadow-border)]")}>{item.label}{"count" in item ? ` · ${item.count}` : ""}</button>)}
+      </div>
+      {tab === "landlords" ? <LandlordDiscovery /> : <>
+        {(error || loader.error) && <ErrorState body={error || loader.error || "Could not load leads."} onRetry={() => { reload(); void load({ force: true }); }} />}
+        {!visible.length && (loading || !loader.loaded && !loader.error) ? <Loading kind="rows" /> : !visible.length ? <EmptyState title="Nothing here yet." body="New enquiries and management proposals will appear here." /> : <div className="grid gap-3 xl:grid-cols-2">{visible.map(item => <AgentPipelineCard key={item.kind + item.id} item={item} userId={user?.id ?? ""} />)}</div>}
+      </>}
+    </div>
   );
 }
 
 function LandlordDiscovery() {
   const navigate = useNavigate();
   const refreshChats = useFanecto((s) => s.loadConversations);
+  const [revision, retry] = useState(0);
   const [q, setQ] = useState("");
   const [city, setCity] = useState("");
   const [area, setArea] = useState("");
@@ -124,7 +97,7 @@ function LandlordDiscovery() {
     return () => {
       active = false;
     };
-  }, [q, city, area]);
+  }, [q, city, area, revision]);
 
   async function openLead(id: string) {
     try {
@@ -155,7 +128,7 @@ function LandlordDiscovery() {
         <Input placeholder="Area" value={area} onChange={(e) => setArea(e.target.value)} />
       </div>
       {loading ? <p role="status">Loading landlords…</p> : null}
-      {error ? <ErrorState body={error} onRetry={() => setArea((value) => value)} /> : null}
+      {error ? <ErrorState body={error} onRetry={() => retry(n => n + 1)} /> : null}
       {!loading && !error && rows.length === 0 ? (
         <EmptyState title="No landlords to pitch yet." body="Landlords with unmanaged listings will appear here." />
       ) : null}

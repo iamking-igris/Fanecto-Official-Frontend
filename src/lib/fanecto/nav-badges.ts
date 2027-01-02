@@ -8,7 +8,7 @@ export function navBadgeKind(to: string): NavBadgeKind {
   if (to === "/admin/verification") return "identity";
   if (to === "/admin/support") return "support";
   if (to.includes("messages") || to === "/admin/communications") return "messages";
-  if (to.includes("agreements")) return "agreements";
+  if (to === "/agent/leads" || to.includes("agreements")) return "agreements";
   if (to.includes("/inspections") || to.endsWith("inspections")) return "inspections";
   return null;
 }

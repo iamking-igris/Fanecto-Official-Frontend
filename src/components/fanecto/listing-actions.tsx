@@ -53,6 +53,9 @@ export function ListingActions({
   const busy = pending !== null;
   const deleteNote = managedListingDeleteNote(property, user?.id ?? "", user?.role);
 
+  const managed = user?.role === "agent" && property.landlordId !== user.id;
+  const canPublish = (user?.verificationStatus === "verified" || user?.role === "admin") && property.ownerAuthorityApproved !== false;
+
   async function runPublish(relist: boolean) {
     setPending("publish");
     try {
@@ -118,8 +121,8 @@ export function ListingActions({
         ) : null}
         {property.status === "draft" || property.status === "unpublished" ? (
           <>
-            <Button asChild variant="outline" className="h-11"><Link to="/settings/verification">Verify property</Link></Button>
-            {(user?.verificationStatus === "verified" || user?.role === "admin") && <Button className="h-11" disabled={busy} onClick={() => void runPublish(false)}>
+            {!managed && property.ownerAuthorityApproved !== true && <Button asChild variant="outline" className="h-11"><Link to="/settings/verification">Verify property</Link></Button>}
+            {canPublish && <Button className="h-11" disabled={busy} onClick={() => void runPublish(false)}>
               {pending === "publish" ? "Publishing…" : "Publish"}
             </Button>}
           </>
@@ -130,7 +133,7 @@ export function ListingActions({
           </Button>
         ) : null}
         {property.status === "rented" ? (
-          <Button className="h-11" disabled={busy} onClick={() => setDialog("relist")}>
+          <Button className="h-11" disabled={busy || !canPublish} onClick={() => setDialog("relist")}>
             Relist
           </Button>
         ) : null}
@@ -145,11 +148,7 @@ export function ListingActions({
         >
           Delete
         </Button>}
-        {deleteNote ? (
-          <Button variant="outline" className="h-11" disabled title={deleteNote}>
-            Delete
-          </Button>
-        ) : null}
+
       </div>
       {deleteNote ? (
         <p className="text-xs text-muted-foreground">{deleteNote}</p>
