@@ -1,8 +1,9 @@
 import type { ReactNode } from "react";
-import { Link, useRouter } from "@tanstack/react-router";
+import { Link, useRouter, useRouterState } from "@tanstack/react-router";
 import { ArrowLeft, RefreshCw } from "lucide-react";
 import { Button } from "@/components/ui/button";
-import { Skeleton } from "@/components/ui/skeleton";
+import { AdminDataSkeleton } from "@/components/fanecto/page-loading";
+import { resolvePageSkeleton } from "@/lib/fanecto/page-loading";
 import {
   ADMIN_RANGES,
   rangeLabel,
@@ -162,18 +163,9 @@ export function AdminCard({
 }
 
 export function AdminSkeleton({ rows = 4 }: { rows?: number }) {
-  return (
-    <div className="space-y-3" aria-busy="true" aria-live="polite">
-      <div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-3">
-        {Array.from({ length: 6 }).map((_, index) => (
-          <Skeleton key={index} className="h-28 bg-ops-foreground/10" />
-        ))}
-      </div>
-      {Array.from({ length: rows }).map((_, index) => (
-        <Skeleton key={index} className="h-16 bg-ops-foreground/10" />
-      ))}
-    </div>
-  );
+  const pathname = useRouterState({ select: s => s.location.pathname });
+  const { layout, path } = resolvePageSkeleton(pathname, "admin");
+  return <div role="status" aria-label="Loading dashboard content" aria-busy="true"><AdminDataSkeleton layout={layout} path={path} rows={rows}/></div>;
 }
 
 export function AdminError({
