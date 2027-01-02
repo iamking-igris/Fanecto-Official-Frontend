@@ -41,12 +41,6 @@ export interface PropertyImageDto {
   url: string;
   is_cover: boolean;
   sort_order: number;
-  /** Optional ~480px WebP. Null or absent until resized variants ship. */
-  thumb_url?: string | null;
-  /** Optional ~1280px WebP. Null or absent until resized variants ship. */
-  medium_url?: string | null;
-  thumbUrl?: string | null;
-  mediumUrl?: string | null;
 }
 
 export interface PropertyDto {
@@ -104,6 +98,7 @@ export interface PropertyDto {
   /** Null on every listing this schema returns. Delete is the only call that sets it. */
   deleted_at?: string | null;
   agent_managed?: boolean;
+  owner_authority_approved?: boolean | null;
   managing_agent?: unknown;
   inquiry_recipient?: string;
   inquiry_user_id?: string | null;
@@ -200,14 +195,6 @@ const PROPERTY_STATUSES: readonly string[] = [
   "deleted",
 ];
 
-function optionalImageUrl(...values: Array<string | null | undefined>): string | null {
-  for (const value of values) {
-    const trimmed = value?.trim();
-    if (trimmed) return trimmed;
-  }
-  return null;
-}
-
 /** Gallery rows in sort order. Cover is a flag, not a position. */
 export function toPhotos(images: PropertyImageDto[] | null | undefined): PropertyPhoto[] {
   return [...(images ?? [])]
@@ -217,8 +204,6 @@ export function toPhotos(images: PropertyImageDto[] | null | undefined): Propert
       url: img.url,
       isCover: img.is_cover,
       sortOrder: img.sort_order,
-      thumbUrl: optionalImageUrl(img.thumb_url, img.thumbUrl),
-      mediumUrl: optionalImageUrl(img.medium_url, img.mediumUrl),
     }));
 }
 
@@ -293,6 +278,7 @@ export function toProperty(dto: PropertyDto): Property {
     landlordId: dto.owner_user_id,
     agentId: dto.agent_user_id ?? undefined,
     agentManaged: Boolean(dto.agent_managed),
+    ownerAuthorityApproved: dto.owner_authority_approved ?? undefined,
     managingAgent: toPublicPerson(dto.managing_agent),
     inquiryRecipient: readInquiryRecipient(dto.inquiry_recipient),
     inquiryUserId: dto.inquiry_user_id ?? null,
