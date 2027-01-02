@@ -172,22 +172,24 @@ export function ProfileRecord({ p, reload }: { p: ProviderProfile; reload: () =>
   const reviewRows = (reviews: typeof p.reviews, expanded: boolean) =>
     reviews.slice(0, expanded ? undefined : 4).map((r, i) => (
       <div key={i} className="space-y-2 border-t pt-3">
-        <div className="flex flex-wrap justify-between gap-2">
+        <div className="flex flex-wrap items-center justify-between gap-2">
           <Stars value={r.rating} />
-          <span className="text-xs text-muted-foreground">{formatDate(r.date)}</span>
+          <div className="flex items-center gap-1">
+            <span className="text-xs text-muted-foreground">{formatDate(r.date)}</span>
+            <ReportDisputeButton
+              label="Report review"
+              variant="ghost"
+              context={{
+                type: "report",
+                category: "other",
+                againstUserId: p.id,
+                reviewId: "id" in r && typeof (r as { id?: string }).id === "string" ? (r as { id?: string }).id : undefined,
+                subject: "Reported review",
+              }}
+            />
+          </div>
         </div>
         {r.comment && <p className="whitespace-pre-wrap text-sm">{r.comment}</p>}
-        <ReportDisputeButton
-          label="Report"
-          variant="ghost"
-          context={{
-            type: "report",
-            category: "other",
-            againstUserId: p.id,
-            reviewId: "id" in r && typeof (r as { id?: string }).id === "string" ? (r as { id?: string }).id : undefined,
-            subject: "Reported review",
-          }}
-        />
       </div>
     ));
   return (
@@ -264,16 +266,6 @@ export function ProviderDetails({ p, reload }: { p: ProviderProfile; reload: () 
       </dl>
       {viewer?.role === "landlord" && p.role === "agent" ? (
         <ProposeAgreementButton agentId={p.id} label="Propose Agreement" variant="default" />
-      ) : null}
-      {viewer && viewer.id !== p.id ? (
-        <ReportDisputeButton
-          context={{
-            type: "report",
-            category: "behaviour",
-            againstUserId: p.id,
-            subject: `Report ${p.display_name}`,
-          }}
-        />
       ) : null}
       <ProfileRecord p={p} reload={reload} />
     </>
