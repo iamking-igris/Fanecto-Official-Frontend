@@ -70,13 +70,27 @@ function PersonProfile() {
       allow={["student", "seeker", "landlord", "agent", "inspector", "admin"]}
     >
       <div className="mx-auto max-w-2xl space-y-4 py-4 pb-10 [overflow-wrap:anywhere]">
-        <Button
-          variant="ghost"
-          size="sm"
-          onClick={() => void navigate({ href: back })}
-        >
-          {inChat ? "Back to chat" : "← Back"}
-        </Button>
+        <div className="flex items-center justify-between gap-2">
+          <Button
+            variant="ghost"
+            size="sm"
+            onClick={() => void navigate({ href: back })}
+          >
+            {inChat ? "Back to chat" : "← Back"}
+          </Button>
+          {viewer && viewer.id !== id ? (
+            <ReportDisputeButton
+              key={id}
+              label="Report profile"
+              context={{
+                type: "report",
+                category: "behaviour",
+                againstUserId: id,
+                subject: "Reported profile",
+              }}
+            />
+          ) : null}
+        </div>
         {!viewer ? (
           <Button asChild>
             <Link to="/login">Sign in to view this profile</Link>
@@ -101,16 +115,6 @@ function PersonProfile() {
             <Link to="/profile">Edit your profile</Link>
           </Button>
         )}
-        {viewer && viewer.id !== id ? (
-          <ReportDisputeButton
-            context={{
-              type: "report",
-              category: "behaviour",
-              againstUserId: id,
-              subject: "Reported profile",
-            }}
-          />
-        ) : null}
       </div>
     </SmartShell>
   );

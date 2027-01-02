@@ -1,4 +1,5 @@
 import assert from "node:assert/strict";
+import { readFileSync } from "node:fs";
 import { describe, it } from "node:test";
 
 import {
@@ -96,5 +97,34 @@ describe("payload builders", () => {
     assert.equal((payload.actions as { refund_amount: number }).refund_amount, 150000);
     assert.equal(summarizeResolveActions(draft).length >= 4, true);
     assert.equal(validateResolveDraft({ ...draft, summary: "" }), "A resolution summary is required.");
+  });
+});
+
+describe("compact report entry points", () => {
+  const source = (path: string) => readFileSync(new URL(path, import.meta.url), "utf8");
+
+  it("uses a labeled, touch-sized flag to open the existing report dialog", () => {
+    const button = source("../../components/fanecto/report-dispute.tsx").split("export function ReportDisputeButton")[1].split("export function ReportMessageMenu")[0];
+    assert.match(button, /size="icon"/);
+    assert.match(button, /aria-label=\{label\}/);
+    assert.match(button, /aria-haspopup="dialog"/);
+    assert.match(button, /<Flag /);
+    assert.match(button, /<ReportDisputeDialog /);
+    assert.doesNotMatch(button, /^\s*\{label\}\s*$/m);
+  });
+
+  it("keeps one general report action per profile and retains review-specific flags", () => {
+    const profileRoute = source("../../routes/people/$id.tsx");
+    const provider = source("../../components/fanecto/provider-profile.tsx");
+    assert.equal((profileRoute.match(/<ReportDisputeButton\b/g) || []).length, 1);
+    assert.match(profileRoute, /label="Report profile"/);
+    assert.doesNotMatch(provider.split("export function ProviderDetails")[1], /<ReportDisputeButton\b/);
+    assert.match(provider, /label="Report review"/);
+  });
+
+  it("keeps a single inspection issue action rather than a duplicate rating flag", () => {
+    const inspection = source("../../routes/inspections.tsx");
+    assert.equal((inspection.match(/<ReportDisputeButton\b/g) || []).length, 1);
+    assert.match(inspection, /type: "dispute",\s*category: "inspection"/);
   });
 });

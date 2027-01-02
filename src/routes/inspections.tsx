@@ -436,16 +436,6 @@ function RateSection({
           <Stars value={clientRating} />
           <span className="text-sm text-muted-foreground">{clientRating}/5</span>
         </div>
-        <ReportDisputeButton
-          label="Report"
-          variant="ghost"
-          context={{
-            type: "report",
-            category: "inspection",
-            inspectionId,
-            subject: "Reported inspection review",
-          }}
-        />
       </div>
     );
   }

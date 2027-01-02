@@ -109,7 +109,7 @@ export function ReportDisputeDialog({
     <Dialog open={open} onOpenChange={onOpenChange}>
       <DialogContent className="max-h-[90dvh] overflow-y-auto">
         <DialogHeader>
-          <DialogTitle>Report / Open dispute</DialogTitle>
+          <DialogTitle>Report or open a dispute</DialogTitle>
           <DialogDescription>
             Tell Fanecto what happened. Do not include National ID numbers.
           </DialogDescription>
@@ -188,8 +188,8 @@ export function ReportDisputeDialog({
 
 export function ReportDisputeButton({
   context,
-  label = "Report / Open dispute",
-  variant = "outline",
+  label = "Report or open a dispute",
+  variant = "ghost",
 }: {
   context: ReportContext;
   label?: string;
@@ -200,9 +200,17 @@ export function ReportDisputeButton({
   if (!user) return null;
   return (
     <>
-      <Button type="button" variant={variant} size="sm" onClick={() => setOpen(true)}>
-        <Flag className="size-4" />
-        {label}
+      <Button
+        type="button"
+        variant={variant}
+        size="icon"
+        className={variant === "ghost" ? "shrink-0 text-muted-foreground hover:text-primary" : "shrink-0"}
+        aria-label={label}
+        title={label}
+        aria-haspopup="dialog"
+        onClick={() => setOpen(true)}
+      >
+        <Flag className="size-4" aria-hidden="true" />
       </Button>
       <ReportDisputeDialog open={open} onOpenChange={setOpen} context={context} />
     </>
