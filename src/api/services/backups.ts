@@ -1,4 +1,4 @@
-import { request } from "@/api/client";
+import { request } from "../client.ts";
 
 export interface BackupRun {
   id: string;
@@ -27,10 +27,10 @@ export interface BackupStatus {
   history: BackupRun[];
 }
 
-export const getBackupStatus = () => request<BackupStatus>({ path: "/admin/backups" });
+export const getBackupStatus = () => request<BackupStatus>({ path: "/api/v1/admin/backups" });
 export const createBackup = () => request<{ id: string; status: "running" }>({
-  path: "/admin/backups", method: "POST", timeoutMs: 30_000,
+  path: "/api/v1/admin/backups", method: "POST", timeoutMs: 30_000,
 });
 export const getBackupDownload = (id: string) => request<{ url: string; expires_in: number }>({
-  path: `/admin/backups/${encodeURIComponent(id)}/download`, method: "POST",
+  path: `/api/v1/admin/backups/${encodeURIComponent(id)}/download`, method: "POST",
 });
