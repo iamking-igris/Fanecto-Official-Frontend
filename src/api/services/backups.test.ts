@@ -1,7 +1,8 @@
 import assert from "node:assert/strict";
+import { ApiError } from "../errors.ts";
 import { test } from "node:test";
 import { clearAccessToken, setAccessToken } from "../session.ts";
-import { createBackup, getBackupDownload, getBackupStatus } from "./backups.ts";
+import { backupStartErrorMessage, createBackup, getBackupDownload, getBackupStatus } from "./backups.ts";
 
 test("backup status, creation and download use authenticated versioned API routes", async () => {
   const originalFetch = globalThis.fetch;
@@ -31,4 +32,15 @@ test("backup status, creation and download use authenticated versioned API route
     if (originalBase === undefined) delete process.env.VITE_API_BASE_URL;
     else process.env.VITE_API_BASE_URL = originalBase;
   }
+});
+
+test("manual backup shows only the known startup diagnostic", () => {
+  const error = (code: string) => new ApiError({
+    kind: "server", status: 503, message: "Generic server error",
+    raw: JSON.stringify({ error: { code, message: "private details" } }),
+  });
+  assert.match(backupStartErrorMessage(error("backup_start_neon_connection")), /Neon/);
+  assert.match(backupStartErrorMessage(error("backup_start_r2_history_read")), /read backup history/);
+  assert.match(backupStartErrorMessage(error("backup_start_r2_history_write")), /write permission/);
+  assert.equal(backupStartErrorMessage(error("unknown")), "Generic server error");
 });
