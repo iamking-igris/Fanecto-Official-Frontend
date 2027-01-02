@@ -39,6 +39,7 @@ import { Route as AdminAnalyticsRouteImport } from './routes/admin/analytics'
 import { Route as AdminAnnouncementsRouteImport } from './routes/admin/announcements'
 import { Route as AdminApiCentreRouteImport } from './routes/admin/api-centre'
 import { Route as AdminAuditLogsRouteImport } from './routes/admin/audit-logs'
+import { Route as AdminBackupsRouteImport } from './routes/admin/backups'
 import { Route as AdminCommunicationsRouteImport } from './routes/admin/communications'
 import { Route as AdminContactRouteImport } from './routes/admin/contact'
 import { Route as AdminHealthRouteImport } from './routes/admin/health'
@@ -265,6 +266,11 @@ const AdminApiCentreRoute = AdminApiCentreRouteImport.update({
 const AdminAuditLogsRoute = AdminAuditLogsRouteImport.update({
   id: '/admin/audit-logs',
   path: '/admin/audit-logs',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const AdminBackupsRoute = AdminBackupsRouteImport.update({
+  id: '/admin/backups',
+  path: '/admin/backups',
   getParentRoute: () => rootRouteImport,
 } as any)
 const AdminCommunicationsRoute = AdminCommunicationsRouteImport.update({
@@ -684,6 +690,7 @@ export interface FileRoutesByFullPath {
   '/admin/announcements': typeof AdminAnnouncementsRoute
   '/admin/api-centre': typeof AdminApiCentreRoute
   '/admin/audit-logs': typeof AdminAuditLogsRoute
+  '/admin/backups': typeof AdminBackupsRoute
   '/admin/communications': typeof AdminCommunicationsRoute
   '/admin/contact': typeof AdminContactRoute
   '/admin/health': typeof AdminHealthRoute
@@ -792,6 +799,7 @@ export interface FileRoutesByTo {
   '/admin/announcements': typeof AdminAnnouncementsRoute
   '/admin/api-centre': typeof AdminApiCentreRoute
   '/admin/audit-logs': typeof AdminAuditLogsRoute
+  '/admin/backups': typeof AdminBackupsRoute
   '/admin/communications': typeof AdminCommunicationsRoute
   '/admin/contact': typeof AdminContactRoute
   '/admin/health': typeof AdminHealthRoute
@@ -902,6 +910,7 @@ export interface FileRoutesById {
   '/admin/announcements': typeof AdminAnnouncementsRoute
   '/admin/api-centre': typeof AdminApiCentreRoute
   '/admin/audit-logs': typeof AdminAuditLogsRoute
+  '/admin/backups': typeof AdminBackupsRoute
   '/admin/communications': typeof AdminCommunicationsRoute
   '/admin/contact': typeof AdminContactRoute
   '/admin/health': typeof AdminHealthRoute
@@ -1013,6 +1022,7 @@ export interface FileRouteTypes {
     | '/admin/announcements'
     | '/admin/api-centre'
     | '/admin/audit-logs'
+    | '/admin/backups'
     | '/admin/communications'
     | '/admin/contact'
     | '/admin/health'
@@ -1121,6 +1131,7 @@ export interface FileRouteTypes {
     | '/admin/announcements'
     | '/admin/api-centre'
     | '/admin/audit-logs'
+    | '/admin/backups'
     | '/admin/communications'
     | '/admin/contact'
     | '/admin/health'
@@ -1230,6 +1241,7 @@ export interface FileRouteTypes {
     | '/admin/announcements'
     | '/admin/api-centre'
     | '/admin/audit-logs'
+    | '/admin/backups'
     | '/admin/communications'
     | '/admin/contact'
     | '/admin/health'
@@ -1340,6 +1352,7 @@ export interface RootRouteChildren {
   AdminAnnouncementsRoute: typeof AdminAnnouncementsRoute
   AdminApiCentreRoute: typeof AdminApiCentreRoute
   AdminAuditLogsRoute: typeof AdminAuditLogsRoute
+  AdminBackupsRoute: typeof AdminBackupsRoute
   AdminCommunicationsRoute: typeof AdminCommunicationsRoute
   AdminContactRoute: typeof AdminContactRoute
   AdminHealthRoute: typeof AdminHealthRoute
@@ -1624,6 +1637,13 @@ declare module '@tanstack/react-router' {
       path: '/admin/audit-logs'
       fullPath: '/admin/audit-logs'
       preLoaderRoute: typeof AdminAuditLogsRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/admin/backups': {
+      id: '/admin/backups'
+      path: '/admin/backups'
+      fullPath: '/admin/backups'
+      preLoaderRoute: typeof AdminBackupsRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/admin/communications': {
@@ -2220,6 +2240,7 @@ const rootRouteChildren: RootRouteChildren = {
   AdminAnnouncementsRoute: AdminAnnouncementsRoute,
   AdminApiCentreRoute: AdminApiCentreRoute,
   AdminAuditLogsRoute: AdminAuditLogsRoute,
+  AdminBackupsRoute: AdminBackupsRoute,
   AdminCommunicationsRoute: AdminCommunicationsRoute,
   AdminContactRoute: AdminContactRoute,
   AdminHealthRoute: AdminHealthRoute,
