@@ -4,6 +4,7 @@ import { DashboardTour, ReplayTour } from "./dashboard-tour";
 import { Link, useRouterState, useNavigate } from "@tanstack/react-router";
 import {
   Activity,
+  DatabaseBackup,
   BadgeCheck,
   BarChart3,
   Megaphone,
@@ -129,6 +130,7 @@ const ADMIN_GROUPS: { label: string; items: NavItem[] }[] = [
       { to: "/admin/roles", label: "Administration", icon: Shield },
       { to: "/admin/audit-logs", label: "Audit Logs", icon: FileText },
       { to: "/admin/health", label: "System Health", icon: Activity },
+      { to: "/admin/backups", label: "Backup & Recovery", icon: DatabaseBackup },
       { to: "/admin/api-centre", label: "API Centre", icon: Terminal },
       { to: "/admin/settings", label: "Platform Settings", icon: Settings },
     ],
