@@ -22,7 +22,9 @@ import {
   humanizeStatus,
 } from "@/lib/fanecto/admin-display";
 import { useAdminQuery } from "@/lib/fanecto/use-admin-query";
-import { APARTMENT_SEEKER_SIGNUP_VISIBLE } from "@/lib/fanecto/registration-visibility";
+import { Switch } from "@/components/ui/switch";
+import { toast } from "sonner";
+import { fetchPlatformConfig } from "@/api/services/platform";
 
 const pages: Record<
   string,
@@ -194,24 +196,54 @@ export function AdminScreen({
 }
 
 function RegistrationVisibility() {
+  const query = useAdminQuery(() => admin.getAdminSettings(), []);
+  const [saving, setSaving] = useState(false);
+  const value = query.data?.settings.platform?.seeker_signups_enabled;
+  const supported = query.data?.schema.some(field => field.key === "platform.seeker_signups_enabled") && typeof value === "boolean";
+  const enabled = value === true;
+  const allSignupsOpen = query.data?.settings.platform?.signups_enabled !== false;
+
+  async function changeVisibility(next: boolean) {
+    if (!supported || saving || query.loading || query.error || enabled === next) return;
+    setSaving(true);
+    try {
+      const result = await admin.patchAdminSettings({
+        platform: { seeker_signups_enabled: next },
+        reason: next ? "Enable apartment seeker registration from Action Centre" : "Pause apartment seeker registration from Action Centre",
+      });
+      query.setData(result);
+      void fetchPlatformConfig().catch(() => undefined);
+      toast.success(result.settings.platform?.seeker_signups_enabled === true
+        ? "Apartment seeker registration enabled" : "Apartment seeker registration disabled");
+    } catch (error) {
+      toast.error(error instanceof Error ? error.message : "Unable to change registration visibility");
+      query.refresh();
+    } finally {
+      setSaving(false);
+    }
+  }
+
   return (
     <AdminCard className="space-y-4">
       <div>
         <h2 className="text-lg font-semibold">Registration visibility</h2>
-        <p className="mt-1 text-sm text-ops-muted">Current account type availability on the public sign-up page.</p>
+        <p className="mt-1 text-sm text-ops-muted">Manage the account types available on the public sign-up page.</p>
       </div>
-      <div className="flex flex-wrap items-center justify-between gap-3 border-t border-ops-foreground/10 pt-4">
+      <div className="flex items-center justify-between gap-3 border-t border-ops-foreground/10 pt-4">
         <div className="min-w-0 flex-1">
-          <p className="font-medium">Apartment seeker</p>
-          <p className="mt-1 text-sm text-ops-muted">Existing accounts can still sign in. This only affects public registration.</p>
+          <label htmlFor="seeker-signup-toggle" className="font-medium">Apartment seeker</label>
+          <p className="mt-1 text-sm text-ops-muted">When off, new apartment seeker sign-ups are paused. Existing accounts can still sign in.</p>
         </div>
-        <span className="rounded-full bg-secondary px-3 py-1 text-sm font-medium text-foreground">
-          {APARTMENT_SEEKER_SIGNUP_VISIBLE ? "Visible" : "Hidden"}
-        </span>
+        <Switch id="seeker-signup-toggle" checked={enabled} onCheckedChange={next => void changeVisibility(next)}
+          aria-label="Apartment seeker registration" disabled={!supported || saving || query.loading || !!query.error} />
       </div>
-      <p className="text-sm text-ops-muted">
-        Managed by the frontend deployment. Set <code className="break-all text-xs text-ops-foreground">VITE_SHOW_APARTMENT_SEEKER_SIGNUP</code> to <code>true</code> to show it, or <code>false</code> to hide it, then redeploy.
-      </p>
+      {query.error ? <AdminError message={query.error} onRetry={query.refresh} /> : query.loading && !query.data ? (
+        <p role="status" className="text-sm text-ops-muted">Loading registration settings…</p>
+      ) : !supported ? (
+        <p className="text-sm text-ops-muted">Registration controls will be available when the backend update is deployed.</p>
+      ) : (
+        <p role="status" className="text-sm text-ops-muted">{saving ? "Saving…" : enabled ? "Visible on registration" : "Hidden from registration"}{!allSignupsOpen ? " · All new sign-ups are currently paused." : ""}</p>
+      )}
       <Button asChild variant="outline" size="sm"><Link to="/register">View registration <ArrowUpRight className="size-4" /></Link></Button>
     </AdminCard>
   );
