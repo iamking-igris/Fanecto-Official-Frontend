@@ -1,4 +1,4 @@
-import { Loading } from "@/components/fanecto/loading";
+import { PageSkeleton } from "@/components/fanecto/page-loading";
 import { createRouter } from "@tanstack/react-router";
 import { AppErrorComponent } from "@/lib/error-component";
 import { routeTree } from "./routeTree.gen";
@@ -9,11 +9,7 @@ export function getRouter() {
     routeTree,
     defaultPendingMs: 220,
     defaultPendingMinMs: 180,
-    defaultPendingComponent: () => (
-      <div className="mx-auto max-w-3xl p-6">
-        <Loading />
-      </div>
-    ),
+    defaultPendingComponent: PageSkeleton,
     defaultErrorComponent: AppErrorComponent,
     defaultNotFoundComponent: NotFoundPage,
     defaultPreload: "intent",
