@@ -1,9 +1,4 @@
-// This is a public frontend rollout flag, not an authorization boundary.
-// Existing accounts, sign-in, role permissions and API contracts are unchanged.
-export function isApartmentSeekerSignupVisible(value: unknown): boolean {
-  return value === true || (typeof value === "string" && value.trim().toLowerCase() === "true");
-}
-
+// The backend owns the registration rollout. This module only describes the UI options.
 export type RegistrationRole = "student" | "seeker" | "landlord" | "agent" | "inspector";
 
 export const REGISTRATION_ROLES: readonly {
@@ -25,7 +20,3 @@ export function registrationRoles(showSeeker: boolean) {
 export function isRegistrationRoleVisible(role: unknown, showSeeker: boolean): role is RegistrationRole {
   return registrationRoles(showSeeker).some((option) => option.value === role);
 }
-
-export const APARTMENT_SEEKER_SIGNUP_VISIBLE = isApartmentSeekerSignupVisible(
-  import.meta.env?.VITE_SHOW_APARTMENT_SEEKER_SIGNUP,
-);
