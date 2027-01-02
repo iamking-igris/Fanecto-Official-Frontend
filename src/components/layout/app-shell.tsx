@@ -290,7 +290,8 @@ export function AppShell({
     return items.filter((item) => !primaryTos.has(item.to));
   }, [items, primary]);
 
-  const moreActive = moreItems.some((item) =>
+  const agreementSection = role === "agent" && isActivePath(pathname, "/agent/agreements", ROLE_HOME[role]);
+  const moreActive = !agreementSection && moreItems.some((item) =>
     isActivePath(pathname, item.to, ROLE_HOME[role]),
   );
 
@@ -320,7 +321,7 @@ export function AppShell({
     }),
     [badges, badgesLoaded, localUnreadMessages],
   );
-  const moreBadgeCount = moreMenuBadgeCount(moreItems, role, liveBadges);
+  const moreBadgeCount = moreMenuBadgeCount(moreItems.filter(item => role !== "agent" || item.to !== "/agent/agreements"), role, liveBadges);
 
   return (
     <div className={cn("min-h-[calc(100dvh-env(safe-area-inset-top))] bg-background", dark && "bg-ops")}>
@@ -569,7 +570,7 @@ export function AppShell({
         )}
       >
         {primary.map((item) => {
-          const active = isActivePath(pathname, item.to, ROLE_HOME[role]);
+          const active = isActivePath(pathname, item.to, ROLE_HOME[role]) || (agreementSection && item.to === "/agent/leads");
           const Icon = item.icon;
           return (
             <Link
