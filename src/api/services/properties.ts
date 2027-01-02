@@ -41,6 +41,12 @@ export interface PropertyImageDto {
   url: string;
   is_cover: boolean;
   sort_order: number;
+  /** Optional ~480px WebP. Null or absent until resized variants ship. */
+  thumb_url?: string | null;
+  /** Optional ~1280px WebP. Null or absent until resized variants ship. */
+  medium_url?: string | null;
+  thumbUrl?: string | null;
+  mediumUrl?: string | null;
 }
 
 export interface PropertyDto {
@@ -195,6 +201,14 @@ const PROPERTY_STATUSES: readonly string[] = [
   "deleted",
 ];
 
+function optionalImageUrl(...values: Array<string | null | undefined>): string | null {
+  for (const value of values) {
+    const trimmed = value?.trim();
+    if (trimmed) return trimmed;
+  }
+  return null;
+}
+
 /** Gallery rows in sort order. Cover is a flag, not a position. */
 export function toPhotos(images: PropertyImageDto[] | null | undefined): PropertyPhoto[] {
   return [...(images ?? [])]
@@ -204,6 +218,8 @@ export function toPhotos(images: PropertyImageDto[] | null | undefined): Propert
       url: img.url,
       isCover: img.is_cover,
       sortOrder: img.sort_order,
+      thumbUrl: optionalImageUrl(img.thumb_url, img.thumbUrl),
+      mediumUrl: optionalImageUrl(img.medium_url, img.mediumUrl),
     }));
 }
 
