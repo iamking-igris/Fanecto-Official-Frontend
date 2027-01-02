@@ -1,7 +1,7 @@
 import { useEffect, useState } from "react";
 import { AlertTriangle, CheckCircle2, Cloud, Database, Download, Clock, HardDrive, LockKeyhole, Loader2, ShieldCheck } from "lucide-react";
 import { toast } from "sonner";
-import { createBackup, getBackupDownload, getBackupStatus, type BackupRun } from "@/api/services/backups";
+import { backupStartErrorMessage, createBackup, getBackupDownload, getBackupStatus, type BackupRun } from "@/api/services/backups";
 import { AdminCard, AdminPageHeader } from "@/components/fanecto/admin/chrome";
 import { Button } from "@/components/ui/button";
 import { useAdminQuery } from "@/lib/fanecto/use-admin-query";
@@ -39,7 +39,7 @@ export function AdminBackups() {
       await createBackup();
       toast.success("Backup started. Verification will appear in history.");
     } catch (err) {
-      toast.error(err instanceof Error ? err.message : "Could not start backup.");
+      toast.error(backupStartErrorMessage(err));
     } finally {
       setCreating(false);
       refresh();
