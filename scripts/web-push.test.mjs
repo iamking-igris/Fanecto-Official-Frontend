@@ -9,11 +9,11 @@ test("Fanecto manifest provides actual standard and maskable install icons", () 
   const manifest = JSON.parse(renderWebManifest("fanecto.com", config));
   assert.equal(manifest.name, "Fanecto");
   assert.equal(manifest.display, "standalone");
-  assert.equal(manifest.theme_color, "#F4F0EA");
+  assert.equal(manifest.theme_color, "#F8FAFC");
   assert.equal(manifest.background_color, manifest.theme_color);
   assert.equal(config.color, "A1112B", "brand colour is unchanged");
   const tags = Object.fromEntries(grokPwaHeadTags("Fanecto", config));
-  assert.match(tags["theme-color"], /#F4F0EA/);
+  assert.match(tags["theme-color"], /#F8FAFC/);
   assert.match(tags["apple-mobile-web-app-status-bar-style"], /content="default"/);
   assert.match(readFileSync("src/routes/__root.tsx", "utf8"), /viewport-fit=cover/);
   const css = readFileSync("src/styles.css", "utf8");
@@ -22,7 +22,12 @@ test("Fanecto manifest provides actual standard and maskable install icons", () 
   assert.match(css, /env\(safe-area-inset-bottom\)/);
   assert.match(shell, /pb-\[calc\(0\.35rem\+env\(safe-area-inset-bottom\)\)\]/);
   assert.match(shell, /"#141210" : "#f8fafc"/);
-  assert.match(shell, /"#fffdf9"/);
+  assert.match(css, /--color-background: #f8fafc;/);
+  assert.match(css, /--color-card: #ffffff;/);
+  assert.match(css, /--color-foreground: #0f172a;/);
+  assert.match(css, /--color-muted-foreground: #475569;/);
+  assert.match(css, /--color-border: #e2e8f0;/);
+  assert.doesNotMatch(shell, /#fffdf9/i);
   for (const icon of manifest.icons) {
     const png = readFileSync("public" + icon.src);
     const size = Number(icon.sizes.split("x")[0]);
