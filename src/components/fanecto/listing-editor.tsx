@@ -37,7 +37,7 @@ import {
   DialogHeader,
   DialogTitle,
 } from "@/components/ui/dialog";
-import { AMENITIES, PROPERTY_TYPES } from "@/lib/fanecto/constants";
+import { propertyAmenityOptions, PROPERTY_TYPES } from "@/lib/fanecto/constants";
 import { formatDate, formatNaira, formatPlace, rentPeriodLabel } from "@/lib/fanecto/format";
 import { hasValidCoordinates, type PinUpdate } from "@/lib/fanecto/location";
 import { rememberProperty, useCurrentFanectoUser, useFanecto } from "@/lib/fanecto/store";
@@ -766,7 +766,7 @@ export function ListingEditor({ propertyId }: { propertyId: string }) {
         <fieldset>
           <legend className="text-sm font-medium">Amenities</legend>
           <div className="mt-2 grid grid-cols-1 gap-2 min-[420px]:grid-cols-2">
-            {AMENITIES.map((amenity) => (
+            {propertyAmenityOptions(form.amenities).map((amenity) => (
               <label key={amenity} className="flex min-h-11 items-center gap-2 text-sm">
                 <Checkbox
                   checked={form.amenities.includes(amenity)}
