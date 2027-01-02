@@ -1,3 +1,4 @@
+import { AgreementSkeleton, CardRows } from "@/components/fanecto/page-loading";
 import { Link } from "@tanstack/react-router";
 import { useEffect, useState } from "react";
 import { ArrowLeft, ChevronRight, MessageCircle } from "lucide-react";
@@ -99,7 +100,6 @@ export function AgreementList({
         Management begins only when both parties agree. Each agreement covers
         one listing.
       </p>
-      {loading && <p role="status">Loading agreements…</p>}
       {error && (
         <div role="alert">
           {error}{" "}
@@ -113,6 +113,7 @@ export function AgreementList({
       )}
       {role === "agent" && <div className="flex flex-wrap gap-2">{(["all", "pending", "active", "rejected", "ended"] as const).map(status => <Button key={status} size="sm" className="capitalize" variant={filter === status ? "default" : "outline"} onClick={() => setFilter(status)} aria-pressed={filter === status}>{status} · {status === "all" ? rows.length : rows.filter(a => a.status === status).length}</Button>)}</div>}
       {role === "agent" && !loading && !error && rows.length > 0 && visible.length === 0 && <p className="text-sm text-muted-foreground">No {filter} agreements.</p>}
+      {loading && !rows.length && <div role="status" aria-label="Loading agreements" aria-busy="true"><CardRows avatar={role === "agent"} actions={role === "agent"} /></div>}
       {visible.map((a) => {
         const content = (
           <>
@@ -189,7 +190,7 @@ export function AgreementDetail({
     };
   }, [id, liveRevision]);
   const a = (fetched?.id === id ? fetched : null) ?? rows.find((x) => x.id === id);
-  if (!a && (loading || fetching)) return <p role="status">Loading agreement…</p>;
+  if (!a && (loading || fetching)) return <div role="status" aria-label="Loading agreement" aria-busy="true"><AgreementSkeleton /></div>;
   if (error && !a)
     return (
       <div role="alert">
